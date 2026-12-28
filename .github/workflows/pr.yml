@@ -1,0 +1,236 @@
+name: pr
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pacotes:
+    name: pacotes
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      node: ${{ steps.lista.outputs.node }}
+      python: ${{ steps.lista.outputs.python }}
+      infra: ${{ steps.lista.outputs.infra }}
+      agente: ${{ steps.lista.outputs.agente }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Listar os pacotes que já existem
+        id: lista
+        run: |
+          list_pacotes() {
+            git ls-files "*/$1" | awk -F/ 'NF == 2 { print $1 }' | jq -Rnc '[inputs]'
+          }
+          {
+            echo "node=$(list_pacotes package.json)"
+            echo "python=$(list_pacotes pyproject.toml)"
+            echo "infra=$([ -f infra/package.json ] && echo true || echo false)"
+            echo "agente=$([ -f agente/Dockerfile ] && echo true || echo false)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  quality-node:
+    name: quality-node (${{ matrix.package }})
+    needs: pacotes
+    if: needs.pacotes.outputs.node != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.pacotes.outputs.node) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ${{ matrix.package }}/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build --if-present
+
+  quality-python:
+    name: quality-python (${{ matrix.package }})
+    needs: pacotes
+    if: needs.pacotes.outputs.python != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.pacotes.outputs.python) }}
+    env:
+      UV_LOCKED: '1'
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.12.23'
+          working-directory: ${{ matrix.package }}
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.package }}/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run pytest
+
+  container-agente:
+    name: container-agente
+    needs: pacotes
+    if: needs.pacotes.outputs.agente == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construir a imagem do agente, sem publicar
+        run: docker build --platform linux/arm64 -t agente-sismo:ci agente
+
+  infra:
+    name: infra
+    needs: pacotes
+    if: needs.pacotes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run synth
+
+  quality:
+    name: quality
+    if: always()
+    needs: [pacotes, quality-node, quality-python, container-agente, infra]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Exigir todos os pacotes verdes
+        env:
+          PACOTES: ${{ needs.pacotes.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Resultados: $RESULTS"
+          [ "$PACOTES" = "success" ] || exit 1
+          for result in $RESULTS; do
+            [ "$result" = "success" ] || [ "$result" = "skipped" ] || exit 1
+          done
+
+  semgrep:
+    name: semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    container:
+      image: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Testar regras próprias
+        run: |
+          for regra in .semgrep/*.yml; do
+            base="${regra%.yml}"
+            for alvo in "$base.ts" "$base.py"; do
+              if [ -f "$alvo" ]; then
+                semgrep --test --metrics=off --config "$regra" "$alvo"
+              fi
+            done
+          done
+      - run: semgrep scan --metrics=off --config p/default --config .semgrep/ --sarif-output=semgrep.sarif
+      - name: Retirar do SARIF os achados suprimidos no código
+        run: |
+          python3 - <<'PY'
+          import json
+          with open("semgrep.sarif", encoding="utf-8") as arquivo:
+              sarif = json.load(arquivo)
+          for execucao in sarif["runs"]:
+              execucao["results"] = [r for r in execucao["results"] if not r.get("suppressions")]
+          with open("semgrep.sarif", "w", encoding="utf-8") as arquivo:
+              json.dump(sarif, arquivo)
+          PY
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: always() && hashFiles('semgrep.sarif') != ''
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+      - run: semgrep scan --metrics=off --config p/default --config .semgrep/ --severity ERROR --error
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Procurar segredos em todo o histórico
+        run: >
+          docker run --rm -v "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --no-banner --verbose
+
+  workflows:
+    name: workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx run zizmor==1.33.1 --format=github .
+
+  dependency-review:
+    name: dependency-review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure

@@ -45,6 +45,24 @@
           },
           {
             "context": "testes"
+          },
+          {
+            "context": "quality"
+          },
+          {
+            "context": "semgrep"
+          },
+          {
+            "context": "secrets"
+          },
+          {
+            "context": "workflows"
+          },
+          {
+            "context": "dependency-review"
+          },
+          {
+            "context": "pr-title"
           }
         ]
       }
