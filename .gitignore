@@ -1,0 +1,38 @@
+# Node
+node_modules/
+coverage/
+dist/
+dist-lambda/
+*.tsbuildinfo
+
+# CDK
+cdk.out/
+.cdk.staging/
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+
+# Segredos e chaves
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+keystore*.json
+
+# Relatórios
+*.sarif
+
+# Sistema e editor
+.DS_Store
+.idea/
+.vscode/
+.claude/settings.local.json
+.claude/worktrees/
+.sismo/

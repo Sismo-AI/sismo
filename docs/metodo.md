@@ -1,0 +1,116 @@
+# Método de trabalho
+
+O **AI-PDLC** orienta o que construir e por quê. O **AI-DLC** orienta como construir. Nos dois, **a IA conduz o trabalho e as pessoas decidem**.
+
+## 1. Do problema à entrega
+
+| Etapa | Método | O que acontece | Onde fica |
+|---|---|---|---|
+| Descobrir | AI-PDLC | Entender o cliente, o problema e as alternativas | `README.md` |
+| Definir | AI-PDLC | Escolher KPI, escopo e cenários | `README.md` |
+| Inception | AI-DLC | Resolver dúvidas e escrever a spec de cada frente | `specs/`, `docs/adr/` e issues |
+| Construction | AI-DLC | Implementar, testar e revisar | Código e PRs |
+| Operations | AI-DLC | Publicar, observar e reunir evidências | `infra/` e `docs/evidencias/` |
+| Medir | AI-PDLC | Comparar o KPI e decidir o próximo passo | `kpi/` e `README.md` |
+
+## 2. Organização
+
+| Termo | O que é | No GitHub |
+|---|---|---|
+| **Frente** | Parte que pode ser entregue de forma independente (a unidade de trabalho do AI-DLC) | Issue com a label `unidade-de-trabalho` |
+| **Tarefa** | Passo concreto, entregue em um PR | Sub-issue com a label `tarefa` |
+| **Bolt** | Ciclo curto, de um a dois dias | Campo `Bolt` no quadro |
+
+Frentes, divisão e calendário estão no [`README.md`](../README.md#10-como-trabalhamos).
+
+## 3. Ciclo de uma frente
+
+1. **`grilling`:** a IA pergunta, com uma recomendação para cada dúvida, até não sobrar decisão escondida.
+2. **`to-spec`:** as respostas viram `specs/<NN>-<slug>/spec.md` e `plan.md`; as tarefas viram sub-issues.
+3. **Aprovação:** a pessoa responsável e a PO aprovam a spec.
+4. **`pegar-tarefa`:** o agente reserva a tarefa e os arquivos dela.
+5. **Implementação:** uma tarefa por vez, com plano aprovado e testes.
+6. **`pr-review`:** convenções, arquitetura, segurança e fidelidade à spec.
+7. **Publicação:** o dono da tarefa aprova, e o agente abre o PR.
+8. **Merge:** um colega revisa, e as verificações precisam passar.
+
+## 4. Esteira dos agentes
+
+```mermaid
+flowchart TD
+  L["Lista as tarefas"] --> E{"Arquivos livres?"}
+  E -- não --> L
+  E -- sim --> R["Reserva a tarefa e os arquivos"]
+  R --> T["Planeja, implementa e testa"]
+  T --> D{"Dono aprova a publicação?"}
+  D -- não --> T
+  D -- sim --> P["Abre o PR"]
+  P --> C{"Verificações e colega aprovam?"}
+  C -- não --> T
+  C -- sim --> M["Merge"]
+  M --> S["Arquivos liberados"]
+```
+
+### Quem aprova
+
+| Ação | Quem aprova |
+|---|---|
+| Enviar a branch e abrir o PR | **Dono da tarefa:** a pessoa que comanda o agente |
+| Merge na `main` | **Outra pessoa da equipe**, pela página do GitHub |
+| Publicar na AWS | **PO** (será configurado na frente 2) |
+
+### Comandos
+
+| Comando | O que faz |
+|---|---|
+| `node scripts/tarefa.mjs listar` | Mostra o que está livre, em uso ou esperando |
+| `node scripts/tarefa.mjs pegar 12` | Reserva a tarefa #12 |
+| `node scripts/tarefa.mjs ampliar web/a.tsx` | Acrescenta um arquivo, se estiver livre |
+| `node scripts/tarefa.mjs soltar 12` | Desiste da tarefa; pede aprovação |
+
+A PO pode liberar uma tarefa abandonada com `soltar 12 --forcar`.
+
+### Preparar o repositório, uma única vez
+
+Depois que a `main` estiver no GitHub, nesta ordem:
+
+1. `node scripts/tarefa.mjs iniciar` cria a lista de reservas.
+2. `scripts/apply-ruleset.sh Sismo-AI/sismo` protege a `main`.
+3. Cada pessoa instala Node 24 e `gh`, entra com a própria conta e aceita as configurações do projeto ao abrir o Claude Code.
+
+### O que cada barreira cobre
+
+| Barreira | Onde | Limite |
+|---|---|---|
+| Reserva única | GitHub | Depende de a tarefa listar os arquivos certos |
+| Guarda de edição e publicação | Claude Code | Não reconhece toda forma de comando no terminal |
+| Verificação `reserva` | PR | Obrigatória só depois do passo 2 |
+| Revisão de um colega | GitHub | Só funciona se ninguém compartilhar a conta |
+
+## 5. Quadro
+
+| Estado | Significa |
+|---|---|
+| `Todo` | Ainda não começou |
+| `In Progress` | Plano aprovado e branch criada |
+| `In Review` | PR aberto |
+| `Done` | Merge feito, com testes e documentação |
+
+## 6. O que sempre passa por uma pessoa
+
+- Problema, KPI, escopo e cenários.
+- Spec de cada frente e plano de cada tarefa.
+- Decisões de arquitetura.
+- Revisão e merge de PR.
+- Publicação e comandos que mudam a AWS.
+
+## 7. Mudança de formato entre serviços
+
+1. Avise a equipe e altere o arquivo em `contratos/`.
+2. Atualize quem envia e quem recebe no mesmo PR.
+3. Peça revisão de uma pessoa de cada lado.
+
+## Referências
+
+- [AWS, AI-DLC](https://aws.amazon.com/blogs/devops/ai-driven-development-life-cycle/)
+- [AWS, AI-PDLC](https://aws.amazon.com/blogs/machine-learning/accelerating-product-development-with-ai-driven-lifecycle-management-ai-pdlc-in-aws-quick/)

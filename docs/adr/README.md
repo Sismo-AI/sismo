@@ -1,0 +1,28 @@
+# Registro de decisões (ADR)
+
+Um ADR registra uma decisão e o motivo dela. Copie o [`TEMPLATE.md`](TEMPLATE.md) para `NNNN-titulo-curto.md`.
+
+## Quando abrir
+
+- Muda o formato de dados entre serviços.
+- Adiciona ou troca uma dependência externa importante.
+- Define uma regra de negócio difícil de reverter.
+- Trata de segurança, chaves ou permissões.
+- Escolhe entre caminhos concorrentes.
+- Diverge do enunciado ou preenche algo que ele não define.
+
+Correção de bug e detalhe interno de um pacote não precisam de ADR.
+
+## Estados
+
+- **proposta:** escrita, aguardando a equipe;
+- **aceita:** aprovada e em vigor;
+- **substituída por ADR-NNNN:** outra decisão a trocou. A antiga continua no histórico.
+
+## Índice
+
+| ADR | Decisão | Estado |
+|---|---|---|
+| [0001](0001-usar-monorepo-com-servicos-por-fronteira-de-confianca.md) | Usar monorepo com serviços separados por fronteira de confiança | proposta |
+| [0002](0002-usar-ap2-para-autorizar-e-x402-para-pagar.md) | Usar AP2 para autorizar e x402 para pagar | proposta |
+| [0003](0003-reservar-arquivos-antes-de-trabalhar.md) | Reservar os arquivos antes de trabalhar em uma tarefa | proposta |
