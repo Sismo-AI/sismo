@@ -14,7 +14,7 @@ Quatro pessoas vão trabalhar com agentes em computadores diferentes. Dois agent
 - A própria issue mostra a reserva: o agente vira responsável e deixa um comentário de "em andamento". Os arquivos em uso são os da seção `Arquivos` das tarefas em andamento.
 - Se dois agentes tentarem juntos, vale o comentário mais antigo. O outro desfaz a própria reserva.
 - Uma guarda local bloqueia edições fora da reserva, e uma verificação obrigatória confere o PR.
-- O merge fecha a issue, e isso libera os arquivos.
+- O merge na `develop` fecha a issue, e isso libera os arquivos.
 
 ## Alternativas consideradas
 

@@ -3,7 +3,7 @@ name: pr-review
 description: Revisão de PR em quatro frentes independentes — convenções do repositório, arquitetura (agente revisor-arquitetura), correção e segurança do código (agente revisor-codigo) e fidelidade à spec da unidade — antes de abrir ou fazer merge do PR.
 ---
 
-Revisa as mudanças desde um ponto fixo (normalmente a `main`, ou um commit
+Revisa as mudanças desde um ponto fixo (normalmente a `develop`, ou um commit
 informado pelo usuário) em quatro frentes **independentes**. Não misture as
 frentes nem deixe uma esconder os problemas da outra.
 
@@ -24,7 +24,7 @@ as frentes "Convenções" e "Spec" enquanto eles trabalham.
 
 ## 1. Fixar o diff
 
-Confirme a referência (padrão: merge-base com a `main`) e garanta que o diff
+Confirme a referência (padrão: merge-base com a `develop`) e garanta que o diff
 não está vazio. Se não houver mudanças, diga isso e pare.
 
 ## 2. Frente "Convenções"

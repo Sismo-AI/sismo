@@ -23,7 +23,7 @@ confirmar. Uma recusa é definitiva para aquela tentativa: volte ao passo 1.
 
 ## 3. Trabalhar
 
-1. Com autorização da pessoa, atualize a `main` e crie a branch
+1. Com autorização da pessoa, atualize a `develop` e crie a branch
    `<tipo>/<número>-<descricao>`. A atualização vem **depois** da reserva,
    para incluir o que a tarefa anterior mudou.
 2. Apresente o plano e espere a aprovação.
@@ -41,7 +41,8 @@ compara todos os arquivos com a reserva e recusa a diferença.
    riscos.
 3. Pergunte se pode publicar e **espere um sim claro**. Aprovação do plano
    não é aprovação para publicar, e um sim vale só para o que foi mostrado.
-4. Depois do sim, envie a branch e abra o PR com `Closes #<número>`.
+4. Depois do sim, envie a branch e abra o PR para a `develop`, com
+   `Closes #<número>`. Nunca abra PR de tarefa para a `main`.
 
 Você nunca aprova PR. O merge exige a aprovação de outra pessoa da equipe,
 pela página do GitHub.

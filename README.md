@@ -343,11 +343,12 @@ As skills dos desafios anteriores estão em [`.claude/skills/`](.claude/skills/)
 
 ### Fluxo de uma tarefa
 
-`reserva → plano → código e testes → pr-review → aprovação do dono → PR → revisão de um colega → merge`
+`reserva → plano → código e testes → pr-review → aprovação do dono → PR → revisão de um colega → develop → aprovação → main`
 
 - **Um agente por arquivo:** pegar a tarefa reserva os arquivos dela. Se algum estiver em uso, o agente precisa escolher outra tarefa.
 - **Publicar exige aprovação:** o agente só envia a branch e abre o PR depois do sim do dono da tarefa.
-- **O merge libera os arquivos** para o próximo agente.
+- **O merge na `develop` libera os arquivos** para o próximo agente.
+- **A `main` só recebe a `develop`**, depois de outra aprovação.
 
 Detalhes e comandos em [Esteira dos agentes](docs/metodo.md#4-esteira-dos-agentes).
 
@@ -366,7 +367,7 @@ Ainda não há código do produto. A esteira dos agentes já pode ser testada co
 | Publicação e remoção na AWS | `infra/README.md` | 2 |
 | Endereço e acesso à aplicação | Esta seção | 2 e 6 |
 
-**Publicação planejada:** CDK para os serviços e Amplify para a tela. Depois do merge, o GitHub Actions publica com acesso temporário (OIDC), após aprovação. Se o Amplify não funcionar na conta, a tela será servida por uma Lambda.
+**Publicação planejada:** CDK para os serviços e Amplify para a tela. Depois do merge na `main`, o GitHub Actions publica com acesso temporário (OIDC), após aprovação. Se o Amplify não funcionar na conta, a tela será servida por uma Lambda.
 
 **Pré-requisitos previstos:** Node 24, Python 3.12, `uv`, Docker e acesso à conta AWS da equipe.
 
@@ -439,7 +440,7 @@ Estados: ⬜ não iniciado · 🟨 em andamento · ✅ concluído, com evidênci
 | O RAG devolve a página do manual? | Testar o Knowledge Bases com S3 Vectors; se não devolver, dividir o manual por página | Bolt 1 |
 | O Amplify funciona na conta? | Publicar uma página simples no primeiro dia | Bolt 1 |
 | Qual é o limite da demonstração? | R$ 5.000 por chamado | Bolt 1 |
-| O repositório será público? | Sim, após revisar segredos: no plano gratuito, a proteção da `main` só vale para repositório público | Antes do primeiro PR |
+| O repositório será público? | Sim, após revisar segredos: no plano gratuito, a proteção das branches só vale para repositório público | Antes do primeiro PR |
 
 ## 14. Equipe e contribuições
 

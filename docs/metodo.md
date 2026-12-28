@@ -32,7 +32,8 @@ Frentes, divisão e calendário estão no [`README.md`](../README.md#10-como-tra
 5. **Implementação:** uma tarefa por vez, com plano aprovado e testes.
 6. **`pr-review`:** convenções, arquitetura, segurança e fidelidade à spec.
 7. **Publicação:** o dono da tarefa aprova, e o agente abre o PR.
-8. **Merge:** um colega revisa, e as verificações precisam passar.
+8. **Merge na `develop`:** um colega revisa, e as verificações precisam passar.
+9. **Merge na `main`:** a `develop` aprovada vai para a `main` em outro PR.
 
 ## 4. Esteira dos agentes
 
@@ -47,8 +48,10 @@ flowchart TD
   D -- sim --> P["Abre o PR"]
   P --> C{"Verificações e colega aprovam?"}
   C -- não --> T
-  C -- sim --> M["Merge"]
+  C -- sim --> M["Merge na develop"]
   M --> S["Arquivos liberados"]
+  M --> V{"Develop aprovada?"}
+  V -- sim --> N["Merge na main"]
 ```
 
 ### Quem aprova
@@ -56,7 +59,8 @@ flowchart TD
 | Ação | Quem aprova |
 |---|---|
 | Enviar a branch e abrir o PR | **Dono da tarefa:** a pessoa que comanda o agente |
-| Merge na `main` | **Outra pessoa da equipe**, pela página do GitHub |
+| Merge na `develop` | **Outra pessoa da equipe**, pela página do GitHub |
+| Levar a `develop` para a `main` | **Outra pessoa da equipe**, em um PR aberto quando a PO decidir |
 | Publicar na AWS | **PO** (será configurado na frente 2) |
 
 ### Como a issue mostra o que está em uso
@@ -65,7 +69,7 @@ flowchart TD
 - Quem pega vira responsável, e o agente comenta "Em andamento".
 - Antes de pegar outra, o agente compara os arquivos dela com os das tarefas em andamento.
 - Se dois tentarem juntos, vale o comentário mais antigo.
-- O merge fecha a issue e libera os arquivos.
+- O merge na `develop` fecha a issue e libera os arquivos.
 
 ### Comandos
 
@@ -80,9 +84,9 @@ A PO pode liberar uma tarefa abandonada com `soltar 12 --forcar`.
 
 ### Preparar o repositório, uma única vez
 
-Depois que a `main` estiver no GitHub, nesta ordem:
+Com a `develop` criada e definida como branch padrão, nesta ordem:
 
-1. `scripts/apply-ruleset.sh Sismo-AI/sismo` protege a `main`.
+1. `scripts/apply-ruleset.sh Sismo-AI/sismo` protege a `develop` e a `main`.
 2. Cada pessoa instala Node 24 e `gh`, entra com a própria conta e aceita as configurações do projeto ao abrir o Claude Code.
 
 ### O que cada barreira cobre
@@ -93,6 +97,16 @@ Depois que a `main` estiver no GitHub, nesta ordem:
 | Guarda de edição e publicação | Claude Code | Não reconhece toda forma de comando no terminal |
 | Verificação `reserva` | PR | Obrigatória só depois do passo 1 |
 | Revisão de um colega | GitHub | Só funciona se ninguém compartilhar a conta |
+
+### Branches
+
+| Branch | Recebe | Como entra |
+|---|---|---|
+| `<tipo>/<número>-<descricao>` | O trabalho de uma tarefa | Commits do agente |
+| `develop` | Branches de tarefa | PR aprovado, com *Squash and merge* |
+| `main` | Só a `develop` | PR aprovado, com *Create a merge commit* |
+
+A `develop` é a branch padrão porque o GitHub só fecha a issue quando o merge entra na branch padrão. O PR para a `main` usa merge commit para as duas não divergirem.
 
 ### Verificações de cada PR
 
@@ -118,7 +132,7 @@ Um pacote entra na verificação quando ganha `package.json` ou `pyproject.toml`
 | `Todo` | Ainda não começou |
 | `In Progress` | Plano aprovado e branch criada |
 | `In Review` | PR aberto |
-| `Done` | Merge feito, com testes e documentação |
+| `Done` | Merge na `develop`, com testes e documentação |
 
 ## 6. O que sempre passa por uma pessoa
 

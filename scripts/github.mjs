@@ -61,6 +61,8 @@ export function createRepositorio() {
     async getPr(numero) {
       const [pr, arquivos] = await Promise.all([ghJson(`${base}/pulls/${numero}`), ghLista(`${base}/pulls/${numero}/files?per_page=100`)]);
       return {
+        destino: pr.base.ref,
+        mesmoRepositorio: pr.head.repo?.full_name === pr.base.repo.full_name,
         branch: pr.head.ref,
         autor: pr.user.login,
         corpo: pr.body,
