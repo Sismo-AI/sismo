@@ -48,6 +48,6 @@ pela página do GitHub.
 
 ## 5. Encerrar
 
-O merge libera a reserva sozinho. Se a tarefa for abandonada, peça
+O merge fecha a issue, e isso libera os arquivos. Se a tarefa for abandonada, peça
 autorização e rode `node scripts/tarefa.mjs soltar <número>`. Nunca libere
 a reserva de outra pessoa sem ordem da PO.

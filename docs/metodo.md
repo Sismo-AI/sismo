@@ -59,6 +59,14 @@ flowchart TD
 | Merge na `main` | **Outra pessoa da equipe**, pela página do GitHub |
 | Publicar na AWS | **PO** (será configurado na frente 2) |
 
+### Como a issue mostra o que está em uso
+
+- A tarefa lista os arquivos na seção `Arquivos`.
+- Quem pega vira responsável, e o agente comenta "Em andamento".
+- Antes de pegar outra, o agente compara os arquivos dela com os das tarefas em andamento.
+- Se dois tentarem juntos, vale o comentário mais antigo.
+- O merge fecha a issue e libera os arquivos.
+
 ### Comandos
 
 | Comando | O que faz |
@@ -74,9 +82,8 @@ A PO pode liberar uma tarefa abandonada com `soltar 12 --forcar`.
 
 Depois que a `main` estiver no GitHub, nesta ordem:
 
-1. `node scripts/tarefa.mjs iniciar` cria a lista de reservas.
-2. `scripts/apply-ruleset.sh Sismo-AI/sismo` protege a `main`.
-3. Cada pessoa instala Node 24 e `gh`, entra com a própria conta e aceita as configurações do projeto ao abrir o Claude Code.
+1. `scripts/apply-ruleset.sh Sismo-AI/sismo` protege a `main`.
+2. Cada pessoa instala Node 24 e `gh`, entra com a própria conta e aceita as configurações do projeto ao abrir o Claude Code.
 
 ### O que cada barreira cobre
 
@@ -84,7 +91,7 @@ Depois que a `main` estiver no GitHub, nesta ordem:
 |---|---|---|
 | Reserva única | GitHub | Depende de a tarefa listar os arquivos certos |
 | Guarda de edição e publicação | Claude Code | Não reconhece toda forma de comando no terminal |
-| Verificação `reserva` | PR | Obrigatória só depois do passo 2 |
+| Verificação `reserva` | PR | Obrigatória só depois do passo 1 |
 | Revisão de um colega | GitHub | Só funciona se ninguém compartilhar a conta |
 
 ## 5. Quadro

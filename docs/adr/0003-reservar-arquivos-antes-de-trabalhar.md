@@ -11,13 +11,15 @@ Quatro pessoas vão trabalhar com agentes em computadores diferentes. Dois agent
 ## Decisão
 
 - Cada tarefa lista os arquivos que vai mudar. Pegar a tarefa reserva todos de uma vez, ou nenhum.
-- As reservas ficam em `reservas.json`, na branch `coordenacao`. O GitHub só aceita a gravação de quem leu a versão mais recente; quem perde a disputa lê de novo e refaz a conferência.
+- A própria issue mostra a reserva: o agente vira responsável e deixa um comentário de "em andamento". Os arquivos em uso são os da seção `Arquivos` das tarefas em andamento.
+- Se dois agentes tentarem juntos, vale o comentário mais antigo. O outro desfaz a própria reserva.
 - Uma guarda local bloqueia edições fora da reserva, e uma verificação obrigatória confere o PR.
-- O merge libera os arquivos.
+- O merge fecha a issue, e isso libera os arquivos.
 
 ## Alternativas consideradas
 
-- **Label ou responsável na issue:** dois agentes podem marcar ao mesmo tempo, e isso não mostra o conflito de arquivos.
+- **Só o responsável na issue:** dois agentes podem marcar ao mesmo tempo, sem saber quem chegou primeiro.
+- **Lista de reservas em um arquivo separado:** funciona, mas cria um segundo lugar para consultar além das issues.
 - **Arquivo de trava no computador:** não alcança os outros computadores.
 - **Só resolver conflitos no merge:** descobre o problema depois do trabalho feito.
 - **Tabela no DynamoDB:** também evita a disputa, mas faz a organização da equipe depender da AWS.

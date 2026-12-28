@@ -68,19 +68,40 @@ function requireLivre(reservas, tarefa, arquivos) {
   throw new Recusa(`Arquivo em uso. Escolha outra tarefa:\n${detalhes.join('\n')}`);
 }
 
-async function updateReservas(repositorio, mudar, mensagem) {
-  for (let tentativa = 0; tentativa < 8; tentativa += 1) {
-    const { reservas, versao } = await repositorio.readReservas();
-    const novas = mudar(reservas);
-    if (await repositorio.writeReservas(novas, versao, mensagem)) return novas;
-    await new Promise((continuar) => setTimeout(continuar, repositorio.espera ?? 200 + Math.random() * 600));
-  }
-  throw new Recusa('Muitas reservas ao mesmo tempo. Nada foi reservado; tente de novo.');
+export function addArquivos(corpo, arquivos) {
+  const linhas = corpo.split(/\r?\n/);
+  const inicio = linhas.findIndex((linha) => /^#{2,3}\s+Arquivos\s*$/i.test(linha));
+  linhas.splice(inicio + 1, 0, '', ...arquivos.map((arquivo) => `- \`${arquivo}\``));
+  return linhas.join('\n');
 }
 
-export async function takeTarefa(repositorio, { tarefa, pessoa, agora }) {
+function getSinais(issue) {
+  return issue.sinais.filter((sinal) => issue.responsaveis.includes(sinal.pessoa)).sort((a, b) => a.id - b.id);
+}
+
+export async function listReservas(repositorio) {
+  const issues = await repositorio.listAtribuidas();
+  return issues.flatMap((issue) => {
+    const [sinal] = getSinais(issue);
+    if (!sinal) return [];
+    return [{ tarefa: issue.numero, pessoa: sinal.pessoa, sinal: sinal.id, desde: sinal.desde, arquivos: parseTarefa(issue.corpo).arquivos }];
+  });
+}
+
+async function undoReserva(repositorio, { tarefa, pessoa, sinal, manterResponsavel }) {
+  await repositorio.deleteSinal(sinal);
+  const issue = await repositorio.getIssue(tarefa);
+  const outroAgente = getSinais(issue).some((item) => item.pessoa === pessoa);
+  if (!manterResponsavel && !outroAgente) await repositorio.removeResponsavel(tarefa, pessoa);
+}
+
+export async function takeTarefa(repositorio, { tarefa, pessoa }) {
   const issue = await repositorio.getIssue(tarefa);
   if (!issue.aberta) throw new Recusa(`A tarefa #${tarefa} já está fechada.`);
+  if (!issue.tarefa) throw new Recusa(`A issue #${tarefa} não tem a label "tarefa".`);
+  if (!issue.daEquipe) throw new Recusa(`A issue #${tarefa} não foi criada pela equipe.`);
+  const [ocupante] = getSinais(issue);
+  if (ocupante) throw new Recusa(`A tarefa #${tarefa} já foi pega por ${ocupante.pessoa}.`);
   if (issue.responsaveis.length > 0 && !issue.responsaveis.includes(pessoa)) {
     throw new Recusa(`A tarefa #${tarefa} é de ${issue.responsaveis.join(', ')}.`);
   }
@@ -91,62 +112,69 @@ export async function takeTarefa(repositorio, { tarefa, pessoa, agora }) {
       throw new Recusa(`A tarefa #${tarefa} depende da #${dependencia}, que ainda está aberta.`);
     }
   }
-  const nova = { tarefa, pessoa, arquivos, desde: agora };
-  await updateReservas(
-    repositorio,
-    (reservas) => {
-      const atual = reservas.find((reserva) => reserva.tarefa === tarefa);
-      if (atual) throw new Recusa(`A tarefa #${tarefa} já foi pega por ${atual.pessoa}.`);
-      requireLivre(reservas, tarefa, arquivos);
-      return [...reservas, nova];
-    },
-    `chore: reserva a tarefa #${tarefa}`,
-  );
-  return nova;
+  requireLivre(await listReservas(repositorio), tarefa, arquivos);
+
+  await repositorio.addResponsavel(tarefa, pessoa);
+  const sinal = await repositorio.createSinal(tarefa, pessoa);
+  try {
+    await repositorio.wait();
+    const reservas = await listReservas(repositorio);
+    const minha = reservas.find((reserva) => reserva.tarefa === tarefa);
+    if (!minha) throw new Recusa(`Não consegui confirmar a tarefa #${tarefa}. Tente de novo.`);
+    if (minha.sinal !== sinal) throw new Recusa(`A tarefa #${tarefa} já foi pega por ${minha.pessoa}.`);
+    requireLivre(reservas.filter((reserva) => reserva.sinal < sinal), tarefa, minha.arquivos);
+    return minha;
+  } catch (erro) {
+    await undoReserva(repositorio, { tarefa, pessoa, sinal, manterResponsavel: issue.responsaveis.includes(pessoa) });
+    throw erro;
+  }
 }
 
 export async function extendTarefa(repositorio, { tarefa, pessoa, arquivos }) {
   const pedidos = arquivos.map(normalizeCaminho);
   if (pedidos.length === 0) throw new Recusa('Informe os arquivos que faltam.');
-  const novas = await updateReservas(
-    repositorio,
-    (reservas) => {
-      const atual = reservas.find((reserva) => reserva.tarefa === tarefa && reserva.pessoa === pessoa);
-      if (!atual) throw new Recusa(`Você não tem a reserva da tarefa #${tarefa}.`);
-      requireLivre(reservas, tarefa, pedidos);
-      const ampliada = { ...atual, arquivos: [...new Set([...atual.arquivos, ...pedidos])] };
-      return reservas.map((reserva) => (reserva === atual ? ampliada : reserva));
-    },
-    `chore: amplia a reserva da tarefa #${tarefa}`,
-  );
-  return novas.find((reserva) => reserva.tarefa === tarefa);
+  const reservas = await listReservas(repositorio);
+  const atual = reservas.find((reserva) => reserva.tarefa === tarefa && reserva.pessoa === pessoa);
+  if (!atual) throw new Recusa(`A tarefa #${tarefa} não está com você.`);
+  requireLivre(reservas, tarefa, pedidos);
+  const novos = pedidos.filter((pedido) => !atual.arquivos.includes(pedido));
+  if (novos.length === 0) return atual;
+  const { corpo } = await repositorio.getIssue(tarefa);
+  await repositorio.updateCorpo(tarefa, addArquivos(corpo, novos));
+  try {
+    await repositorio.wait();
+    requireLivre(await listReservas(repositorio), tarefa, novos);
+  } catch (erro) {
+    await repositorio.updateCorpo(tarefa, corpo);
+    throw erro;
+  }
+  return { ...atual, arquivos: [...atual.arquivos, ...novos] };
 }
 
 export async function releaseTarefa(repositorio, { tarefa, pessoa, forcar = false }) {
-  const { reservas } = await repositorio.readReservas();
-  if (!reservas.some((reserva) => reserva.tarefa === tarefa)) return false;
-  await updateReservas(
-    repositorio,
-    (atuais) => {
-      const atual = atuais.find((reserva) => reserva.tarefa === tarefa);
-      if (atual && atual.pessoa !== pessoa && !forcar) {
-        throw new Recusa(`A reserva da tarefa #${tarefa} é de ${atual.pessoa}.`);
-      }
-      return atuais.filter((reserva) => reserva.tarefa !== tarefa);
-    },
-    `chore: libera a tarefa #${tarefa}`,
-  );
+  const sinais = getSinais(await repositorio.getIssue(tarefa));
+  if (sinais.length === 0) return false;
+  if (sinais[0].pessoa !== pessoa && !forcar) throw new Recusa(`A tarefa #${tarefa} está com ${sinais[0].pessoa}.`);
+  for (const sinal of sinais) {
+    await repositorio.deleteSinal(sinal.id);
+    await repositorio.removeResponsavel(tarefa, sinal.pessoa);
+  }
   return true;
 }
 
-export function checkPr(reservas, { branch, autor, arquivos }) {
+export function checkPr(reservas, { branch, autor, corpo, arquivos }) {
   const tarefa = getTarefaDaBranch(branch);
   if (!tarefa) return [`A branch "${branch}" precisa seguir o formato tipo/numero-descricao.`];
   const reserva = reservas.find((item) => item.tarefa === tarefa);
-  if (!reserva) return [`A tarefa #${tarefa} não está reservada.`];
-  const problemas = arquivos
-    .filter((arquivo) => !isCoberto(arquivo, reserva.arquivos))
-    .map((arquivo) => `${arquivo} não está na reserva da tarefa #${tarefa}.`);
-  if (reserva.pessoa !== autor) problemas.unshift(`A tarefa #${tarefa} está reservada por ${reserva.pessoa}, não por ${autor}.`);
+  if (!reserva) return [`Ninguém pegou a tarefa #${tarefa}, ou ela já foi fechada.`];
+  const problemas = [];
+  if (reserva.pessoa !== autor) problemas.push(`A tarefa #${tarefa} está com ${reserva.pessoa}, não com ${autor}.`);
+  if (!new RegExp(`\\bcloses\\s+#${tarefa}\\b`, 'i').test(corpo ?? '')) problemas.push(`Escreva "Closes #${tarefa}" na descrição do PR.`);
+  for (const arquivo of arquivos) {
+    if (!isCoberto(arquivo, reserva.arquivos)) problemas.push(`${arquivo} não está na seção "Arquivos" da tarefa #${tarefa}.`);
+  }
+  for (const c of listConflitos(reservas, tarefa, reserva.arquivos)) {
+    problemas.push(`${c.pedido} conflita com ${c.ocupado}, da tarefa #${c.tarefa} (${c.pessoa}).`);
+  }
   return problemas;
 }

@@ -11,7 +11,7 @@ const PUBLICACOES = [
   /\b(cdk|sam|amplify)\b[^;&|\n]*\b(deploy|destroy|publish|bootstrap)\b/,
   /\bnpm\b[^;&|\n]*\b(deploy|destroy|publish)/,
   /(^|[\s;&|(])aws\s/,
-  /\btarefa\.mjs\s+(soltar|iniciar|liberar)\b/,
+  /\btarefa\.mjs\s+soltar\b/,
   /\bapply-ruleset\.sh\b/,
 ];
 
@@ -42,12 +42,12 @@ function checkEdicao(caminho) {
   const raiz = getRaiz(caminho);
   if (!raiz) return;
   const arquivo = relative(raiz, caminho).split(sep).join('/');
-  if (arquivo.startsWith('.sismo/')) return decide('deny', 'A reserva só muda pelo comando scripts/tarefa.mjs.');
+  if (arquivo.startsWith('.sismo/')) return decide('deny', 'A tarefa desta pasta só muda pelo comando scripts/tarefa.mjs.');
   const local = join(raiz, '.sismo', 'tarefa.json');
-  if (!existsSync(local)) return decide('deny', 'Nenhuma tarefa reservada nesta pasta. Use a skill pegar-tarefa.');
+  if (!existsSync(local)) return decide('deny', 'Nenhuma tarefa em andamento nesta pasta. Use a skill pegar-tarefa.');
   const reserva = JSON.parse(readFileSync(local, 'utf8'));
   if (!isCoberto(arquivo, reserva.arquivos)) {
-    decide('deny', `${arquivo} não está na reserva da tarefa #${reserva.tarefa}. Rode: node scripts/tarefa.mjs ampliar ${arquivo}`);
+    decide('deny', `${arquivo} não está nos arquivos da tarefa #${reserva.tarefa}. Rode: node scripts/tarefa.mjs ampliar ${arquivo}`);
   }
 }
 
