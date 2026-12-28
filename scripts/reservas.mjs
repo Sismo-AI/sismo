@@ -40,7 +40,7 @@ export function listConflitos(reservas, tarefa, arquivos) {
 
 function getSecao(corpo, titulo) {
   const linhas = (corpo ?? '').replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/);
-  const inicio = linhas.findIndex((linha) => new RegExp(`^#{2,3}\\s+${titulo}\\s*$`, 'i').test(linha));
+  const inicio = linhas.findIndex((linha) => linha.match(/^#{2,3}\s+(.+?)\s*$/)?.[1].toLowerCase() === titulo.toLowerCase());
   if (inicio === -1) return [];
   const resto = linhas.slice(inicio + 1);
   const fim = resto.findIndex((linha) => /^#{1,3}\s/.test(linha));
@@ -169,7 +169,7 @@ export function checkPr(reservas, { branch, autor, corpo, arquivos }) {
   if (!reserva) return [`Ninguém pegou a tarefa #${tarefa}, ou ela já foi fechada.`];
   const problemas = [];
   if (reserva.pessoa !== autor) problemas.push(`A tarefa #${tarefa} está com ${reserva.pessoa}, não com ${autor}.`);
-  if (!new RegExp(`\\bcloses\\s+#${tarefa}\\b`, 'i').test(corpo ?? '')) problemas.push(`Escreva "Closes #${tarefa}" na descrição do PR.`);
+  if (![...(corpo ?? '').matchAll(/\bcloses\s+#(\d+)\b/gi)].some((item) => Number(item[1]) === tarefa)) problemas.push(`Escreva "Closes #${tarefa}" na descrição do PR.`);
   for (const arquivo of arquivos) {
     if (!isCoberto(arquivo, reserva.arquivos)) problemas.push(`${arquivo} não está na seção "Arquivos" da tarefa #${tarefa}.`);
   }

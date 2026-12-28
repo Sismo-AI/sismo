@@ -94,6 +94,23 @@ Depois que a `main` estiver no GitHub, nesta ordem:
 | Verificação `reserva` | PR | Obrigatória só depois do passo 1 |
 | Revisão de um colega | GitHub | Só funciona se ninguém compartilhar a conta |
 
+### Verificações de cada PR
+
+| Verificação | O que confere |
+|---|---|
+| `reserva` | O PR só mexe nos arquivos da própria tarefa |
+| `testes` | As regras da esteira continuam funcionando |
+| `quality` | Formato, lint, tipos e testes de cada pacote, imagem do agente e CDK |
+| `semgrep` | Código inseguro, chave privada no código e assinatura em log |
+| `secrets` | Senhas e chaves em todo o histórico |
+| `workflows` | Segurança das próprias esteiras |
+| `dependency-review` | Dependências com falha grave conhecida |
+| `pr-title` | Título no formato `tipo(escopo): descrição` |
+
+Todas são obrigatórias. `codeql` e `pr-size` também rodam, mas não impedem o merge.
+
+Um pacote entra na verificação quando ganha `package.json` ou `pyproject.toml`. Pacotes Node precisam dos comandos `format:check`, `lint`, `typecheck` e `test`; os de Python usam `ruff`, `mypy` e `pytest`. Ao criar um pacote, inclua a pasta em `.github/dependabot.yml`.
+
 ## 5. Quadro
 
 | Estado | Significa |
