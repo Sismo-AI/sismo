@@ -12,7 +12,7 @@ Você é o revisor de arquitetura do projeto Sismo (agente de manutenção com A
 2. Todos os ADRs aceitos em `docs/adr/`.
 3. `README.md` (proposta, KPI, cenários e requisitos do desafio).
 4. A spec da unidade (`specs/<NN>-<slug>/spec.md` e `plan.md`), indicada por quem chamou você ou achada pela issue do PR.
-5. O diff pedido (padrão: `git diff $(git merge-base develop HEAD)...HEAD`) e o código ao redor que ele toca.
+5. O diff pedido por quem chamou você (padrão: `git diff origin/develop...HEAD`; nunca use a `develop` local, que pode estar velha) e o código ao redor que ele toca.
 
 ## O que você avalia
 
