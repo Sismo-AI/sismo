@@ -1,0 +1,5 @@
+# Plano técnico — Vendedor
+
+1. **Bootstrap, catálogo e consulta de ofertas (#20):** pacote TypeScript/Node 24 em `vendedor/` alinhado às ferramentas de `contratos/` (`eslint`, `prettier`, `tsc`, `node --test`, `ajv`), catálogo determinístico de ofertas, controle de cenário de diagnóstico e rotas `GET /ofertas`, `GET /ofertas/:ofertaId` e `POST /simulacao/cenario`, incluindo `/vendedor` em `.github/dependabot.yml`.
+2. **Cobrança x402 v2, facilitadores plugáveis e entregas idempotentes (#21):** porta `FacilitadorX402` (`http`, `onchain-viem` sem chaves locais e `memoria`), rota `POST /ofertas/:ofertaId/comprar` com `PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`, repositório de entregas em memória e rota `GET /entregas/:identificador`.
+3. **Handler AWS Lambda, persistência DynamoDB e documentação (#22):** entrypoint Lambda (`vendedor/src/handler.ts`) e servidor local (`vendedor/src/server.ts`), adaptador DynamoDB para entregas, suíte de integração contra `contratos/` e `vendedor/README.md`.
