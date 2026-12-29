@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/entrega.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["comprovanteId", "ofertaId", "fornecedorId", "tipo", "entregueEm"],
+  "properties": {
+    "comprovanteId": {
+      "$ref": "comum.schema.json#/$defs/comprovanteId"
+    },
+    "ofertaId": {
+      "$ref": "comum.schema.json#/$defs/ofertaId"
+    },
+    "fornecedorId": {
+      "$ref": "comum.schema.json#/$defs/fornecedorId"
+    },
+    "tipo": {
+      "$ref": "comum.schema.json#/$defs/tipoCompra"
+    },
+    "entregueEm": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    },
+    "diagnostico": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["causaProvavel", "confianca", "diasAteFalha"],
+      "properties": {
+        "causaProvavel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "confianca": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "diasAteFalha": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "codigoPeca": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      }
+    },
+    "previsaoEntregaEm": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    },
+    "agendadoPara": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "diagnostico"
+          }
+        },
+        "required": ["tipo"]
+      },
+      "then": {
+        "required": ["diagnostico"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "peca"
+          }
+        },
+        "required": ["tipo"]
+      },
+      "then": {
+        "required": ["previsaoEntregaEm"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "tecnico"
+          }
+        },
+        "required": ["tipo"]
+      },
+      "then": {
+        "required": ["agendadoPara"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/alerta.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["alertaId", "chamadoId", "empresaId", "maquinaId", "detectadoEm", "medida"],
+  "properties": {
+    "alertaId": {
+      "$ref": "comum.schema.json#/$defs/alertaId"
+    },
+    "chamadoId": {
+      "$ref": "comum.schema.json#/$defs/chamadoId"
+    },
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "maquinaId": {
+      "$ref": "comum.schema.json#/$defs/maquinaId"
+    },
+    "detectadoEm": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    },
+    "medida": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grandeza", "valor", "limiteNormal"],
+      "properties": {
+        "grandeza": {
+          "enum": ["vibracao_rms_mm_s"]
+        },
+        "valor": {
+          "type": "number",
+          "minimum": 0
+        },
+        "limiteNormal": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    }
+  }
+}

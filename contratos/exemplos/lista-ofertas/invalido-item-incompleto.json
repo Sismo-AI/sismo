@@ -1,0 +1,12 @@
+{
+  "ofertas": [
+    {
+      "ofertaId": "ofe-diag-01",
+      "fornecedorId": "forn-manutencao",
+      "tipo": "diagnostico",
+      "descricao": "Diagnóstico remoto de vibração",
+      "prazoHoras": 1,
+      "validaAte": "2027-01-31T23:59:59Z"
+    }
+  ]
+}

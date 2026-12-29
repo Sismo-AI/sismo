@@ -1,0 +1,9 @@
+{
+  "ofertaId": "ofe-peca-01",
+  "fornecedorId": "forn-rolamentos",
+  "tipo": "peca",
+  "descricao": "Rolamento do motor M-204",
+  "precoCentavos": 280000,
+  "prazoHoras": 48,
+  "validaAte": "2027-01-31T23:59:59Z"
+}

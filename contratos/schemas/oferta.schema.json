@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/oferta.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ofertaId", "fornecedorId", "tipo", "descricao", "precoCentavos", "prazoHoras", "validaAte"],
+  "properties": {
+    "ofertaId": {
+      "$ref": "comum.schema.json#/$defs/ofertaId"
+    },
+    "fornecedorId": {
+      "$ref": "comum.schema.json#/$defs/fornecedorId"
+    },
+    "tipo": {
+      "$ref": "comum.schema.json#/$defs/tipoCompra"
+    },
+    "descricao": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "precoCentavos": {
+      "$ref": "comum.schema.json#/$defs/centavos"
+    },
+    "prazoHoras": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "validaAte": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    },
+    "codigoPeca": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "peca"
+          }
+        },
+        "required": ["tipo"]
+      },
+      "then": {
+        "required": ["codigoPeca"]
+      }
+    }
+  ]
+}

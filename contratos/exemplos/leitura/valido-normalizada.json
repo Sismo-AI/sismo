@@ -1,0 +1,11 @@
+{
+  "empresaId": "emp-alimentos-ficticia",
+  "maquinaId": "maq-m204",
+  "medidoEm": "2026-12-29T12:30:00Z",
+  "medida": {
+    "grandeza": "vibracao_rms_mm_s",
+    "valor": 2.1,
+    "limiteNormal": 4.5
+  },
+  "normal": true
+}
