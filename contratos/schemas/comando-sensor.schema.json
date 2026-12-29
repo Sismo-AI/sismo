@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/comando-sensor.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresaId", "maquinaId", "acao"],
+  "properties": {
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "maquinaId": {
+      "$ref": "comum.schema.json#/$defs/maquinaId"
+    },
+    "acao": {
+      "enum": ["simular_falha", "normalizar"]
+    }
+  }
+}

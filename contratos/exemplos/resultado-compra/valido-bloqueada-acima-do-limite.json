@@ -1,0 +1,10 @@
+{
+  "chaveCompra": "cha-0001:peca",
+  "chamadoId": "cha-0001",
+  "atualizadoEm": "2026-12-29T12:01:00Z",
+  "estado": "aguardando_aprovacao",
+  "motivo": "acima_do_limite_por_compra",
+  "autorizacaoId": "aut-0001",
+  "aprovacaoId": "apr-0001",
+  "valorCentavos": 900000
+}

@@ -1,0 +1,19 @@
+{
+  "chaveCompra": "cha-0001:peca",
+  "chamadoId": "cha-0001",
+  "atualizadoEm": "2026-12-29T12:01:00Z",
+  "estado": "confirmada",
+  "motivo": "dentro_do_limite",
+  "autorizacaoId": "aut-0001",
+  "valorCentavos": 280000,
+  "valorUsdcAtomico": "280000",
+  "txHash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+  "entrega": {
+    "comprovanteId": "comp-0002",
+    "ofertaId": "ofe-peca-01",
+    "fornecedorId": "forn-rolamentos",
+    "tipo": "peca",
+    "entregueEm": "2026-12-29T12:01:00Z",
+    "previsaoEntregaEm": "2026-12-31T18:00:00Z"
+  }
+}

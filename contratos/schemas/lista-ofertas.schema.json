@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/lista-ofertas.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ofertas"],
+  "properties": {
+    "ofertas": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "oferta.schema.json"
+      }
+    }
+  }
+}

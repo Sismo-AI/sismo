@@ -1,0 +1,8 @@
+{
+  "empresaId": "emp-alimentos-ficticia",
+  "maquinaId": "maq-m204",
+  "chamadoId": "cha-0001",
+  "fornecedorId": "forn-rolamentos",
+  "ofertaId": "ofe-peca-01",
+  "justificativa": "Diagnóstico indica desgaste do rolamento com falha provável em 5 dias"
+}

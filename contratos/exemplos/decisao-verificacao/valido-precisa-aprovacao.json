@@ -1,0 +1,7 @@
+{
+  "decisao": "precisa_aprovacao",
+  "motivo": "acima_do_limite_por_compra",
+  "autorizacaoId": "aut-0001",
+  "aprovacaoId": "apr-0001",
+  "expiraEm": "2026-12-29T12:30:00Z"
+}

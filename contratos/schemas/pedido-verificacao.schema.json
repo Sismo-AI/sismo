@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/pedido-verificacao.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresaId", "maquinaId", "chaveCompra", "fornecedorId", "ofertaId", "valorCentavos", "gastoCentavos"],
+  "properties": {
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "maquinaId": {
+      "$ref": "comum.schema.json#/$defs/maquinaId"
+    },
+    "chaveCompra": {
+      "$ref": "comum.schema.json#/$defs/chaveCompra"
+    },
+    "fornecedorId": {
+      "$ref": "comum.schema.json#/$defs/fornecedorId"
+    },
+    "ofertaId": {
+      "$ref": "comum.schema.json#/$defs/ofertaId"
+    },
+    "valorCentavos": {
+      "$ref": "comum.schema.json#/$defs/centavos"
+    },
+    "gastoCentavos": {
+      "$ref": "comum.schema.json#/$defs/centavosOuZero"
+    },
+    "aprovacaoId": {
+      "$ref": "comum.schema.json#/$defs/aprovacaoId"
+    }
+  }
+}

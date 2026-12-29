@@ -1,0 +1,32 @@
+{
+  "ofertas": [
+    {
+      "ofertaId": "ofe-diag-01",
+      "fornecedorId": "forn-manutencao",
+      "tipo": "diagnostico",
+      "descricao": "Diagnóstico remoto de vibração",
+      "precoCentavos": 15000,
+      "prazoHoras": 1,
+      "validaAte": "2027-01-31T23:59:59Z"
+    },
+    {
+      "ofertaId": "ofe-peca-01",
+      "fornecedorId": "forn-rolamentos",
+      "tipo": "peca",
+      "descricao": "Rolamento do motor M-204",
+      "precoCentavos": 280000,
+      "prazoHoras": 48,
+      "validaAte": "2027-01-31T23:59:59Z",
+      "codigoPeca": "ROL-6205"
+    },
+    {
+      "ofertaId": "ofe-tec-01",
+      "fornecedorId": "forn-manutencao",
+      "tipo": "tecnico",
+      "descricao": "Técnico para troca no domingo",
+      "precoCentavos": 105000,
+      "prazoHoras": 96,
+      "validaAte": "2027-01-31T23:59:59Z"
+    }
+  ]
+}

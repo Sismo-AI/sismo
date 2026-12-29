@@ -1,0 +1,16 @@
+{
+  "aprovacoes": [
+    {
+      "aprovacaoId": "apr-0001",
+      "empresaId": "emp-alimentos-ficticia",
+      "maquinaId": "maq-m204",
+      "chaveCompra": "cha-0001:peca",
+      "fornecedorId": "forn-rolamentos",
+      "ofertaId": "ofe-peca-99",
+      "motivo": "acima_do_limite_por_compra",
+      "criadaEm": "2026-12-29T12:00:00Z",
+      "expiraEm": "2026-12-29T12:30:00Z",
+      "estado": "pendente"
+    }
+  ]
+}
