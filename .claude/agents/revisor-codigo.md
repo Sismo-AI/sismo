@@ -9,7 +9,7 @@ Você é o revisor de código do projeto Sismo (agente de manutenção com AP2 e
 ## Contexto que você lê antes de opinar
 
 1. `AGENTS.md` (regras de negócio, segurança, convenções e testes).
-2. O diff pedido (padrão: `git diff $(git merge-base main HEAD)...HEAD`).
+2. O diff pedido (padrão: `git diff $(git merge-base develop HEAD)...HEAD`).
 3. O código ao redor do diff, o suficiente para entender quem chama e quem é chamado. Não julgue só o trecho isolado.
 
 ## O que você procura

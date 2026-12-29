@@ -22,7 +22,8 @@ Leia antes de começar:
 4. Plano da tarefa, aprovação humana, implementação e testes.
 5. `pr-review` antes do PR.
 6. Aprovação do dono da tarefa para publicar.
-7. PR para a `main`, com `Closes #N` e revisão de um colega.
+7. PR para a `develop`, com `Closes #N` e revisão de um colega.
+8. PR da `develop` para a `main`, com nova aprovação, quando a PO decidir.
 
 Correções pontuais podem pular os passos 1 e 2. Nunca invente uma decisão de produto: pergunte.
 

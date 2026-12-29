@@ -162,7 +162,11 @@ export async function releaseTarefa(repositorio, { tarefa, pessoa, forcar = fals
   return true;
 }
 
-export function checkPr(reservas, { branch, autor, corpo, arquivos }) {
+export function checkPr(reservas, { destino, mesmoRepositorio, branch, autor, corpo, arquivos }) {
+  if (destino === 'main') {
+    return branch === 'develop' && mesmoRepositorio ? [] : ['A main só recebe PR da develop. Mude o destino deste PR para a develop.'];
+  }
+  if (destino !== 'develop') return ['O destino do PR precisa ser a develop.'];
   const tarefa = getTarefaDaBranch(branch);
   if (!tarefa) return [`A branch "${branch}" precisa seguir o formato tipo/numero-descricao.`];
   const reserva = reservas.find((item) => item.tarefa === tarefa);

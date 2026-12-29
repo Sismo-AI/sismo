@@ -132,7 +132,7 @@ test('ampliar respeita os outros, e soltar ou fechar libera', async () => {
 
 test('o PR só passa com arquivos da própria tarefa', () => {
   const reservas = [{ tarefa: 1, pessoa: 'ana', arquivos: ['api/'] }];
-  const pr = { branch: 'feat/1-login', autor: 'ana', corpo: 'Closes #1', arquivos: ['api/a.ts'] };
+  const pr = { destino: 'develop', mesmoRepositorio: true, branch: 'feat/1-login', autor: 'ana', corpo: 'Closes #1', arquivos: ['api/a.ts'] };
   assert.deepEqual(checkPr(reservas, pr), []);
   assert.equal(checkPr(reservas, { ...pr, arquivos: ['api/a.ts', 'web/b.ts'] }).length, 1);
   assert.equal(checkPr(reservas, { ...pr, autor: 'bia' }).length, 1);
@@ -140,6 +140,14 @@ test('o PR só passa com arquivos da própria tarefa', () => {
   assert.equal(checkPr(reservas, { ...pr, corpo: 'Closes #12' }).length, 1);
   assert.equal(checkPr([...reservas, { tarefa: 2, pessoa: 'bia', arquivos: ['api/a.ts'] }], pr).length, 1);
   assert.equal(checkPr([], pr).length, 1);
+});
+
+test('a main só recebe PR da develop do próprio repositório', () => {
+  const pr = { destino: 'main', mesmoRepositorio: true, branch: 'develop', autor: 'ana', corpo: '', arquivos: ['api/a.ts'] };
+  assert.deepEqual(checkPr([], pr), []);
+  assert.equal(checkPr([], { ...pr, branch: 'feat/1-login' }).length, 1);
+  assert.equal(checkPr([], { ...pr, mesmoRepositorio: false }).length, 1);
+  assert.equal(checkPr([], { ...pr, destino: 'outra' }).length, 1);
 });
 
 function runGuarda(pasta, entrada) {
