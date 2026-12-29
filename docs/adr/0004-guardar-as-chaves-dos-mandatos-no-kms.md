@@ -1,6 +1,6 @@
 # 0004 — Guardar as chaves dos mandatos no KMS
 
-Status: proposta
+Status: aceita
 
 Data: 2026-12-29
 

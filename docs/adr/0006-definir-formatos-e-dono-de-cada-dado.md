@@ -1,6 +1,6 @@
 # 0006 — Definir os formatos entre serviços e o dono de cada dado
 
-Status: proposta
+Status: aceita
 
 Data: 2026-12-29
 
