@@ -30,3 +30,6 @@ updates:
     groups:
       contratos:
         patterns: ['*']
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
