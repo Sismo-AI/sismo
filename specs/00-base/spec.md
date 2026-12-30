@@ -1,16 +1,16 @@
 # 00 — Base e formatos
 
-Issue: a criar
+Issue: #1
 
-Estado: **proposta**. Nada aqui vale antes de a equipe aprovar.
+Estado: **aceita** pela PO em 2026-12-29. Os testes na conta AWS ainda não foram feitos.
 
 ## Base
 
 O documento principal do estágio é o enunciado "Projeto final - Agentic Payments". O PDF da Trilha B serve de referência e não cria exigência. O trabalho sai da `develop`, e a `main` só recebe a `develop`.
 
-## Para a equipe confirmar
+## Decisões aprovadas
 
-| # | Decisão | Proposta | Onde |
+| # | Decisão | Escolha | Onde |
 |---|---|---|---|
 | 1 | Limites da demonstração | R$ 5.000 por compra e R$ 8.000 no total, com validade | [ADR 0005](../../docs/adr/0005-definir-limites-aprovacao-e-revogacao.md) |
 | 2 | Compra acima do limite | Aprovação única na tela, válida por 30 minutos | ADR 0005 |
@@ -22,11 +22,11 @@ O documento principal do estágio é o enunciado "Projeto final - Agentic Paymen
 
 ## Depende de teste na conta AWS
 
-| Pergunta | Como testar | Frente | Se falhar |
-|---|---|---|---|
-| O KMS assina o mandato AP2? | Assinar e verificar um mandato com uma chave `ECC_NIST_P256` | 1 | Secrets Manager, com novo ADR |
-| O Amplify funciona? | Publicar uma página simples | 2 | Servir a tela por Lambda |
-| O RAG devolve a página do manual? | Indexar 3 páginas no Knowledge Bases com S3 Vectors | 4 | Dividir o manual por página |
+| Pergunta | Como testar | Frente | Tarefa | Se falhar |
+|---|---|---|---|---|
+| O KMS assina o mandato AP2? | Assinar e verificar um mandato com uma chave `ECC_NIST_P256` | 1 | #30 | Secrets Manager, com novo ADR |
+| O Amplify funciona? | Publicar uma página simples | 2 | #31 | Servir a tela por Lambda |
+| O RAG devolve a página do manual? | Indexar 3 páginas, um arquivo por página, no Knowledge Bases com S3 Vectors | 4 | #32 | Usar a consulta local ao manual paginado (ADR 0008, proposta) |
 
 ## Problema
 
@@ -50,7 +50,7 @@ Cada frente recebe o formato do que envia e recebe, com exemplos que servem de r
 - [ ] Pedido de compra com valor, destinatário ou chave é recusado.
 - [ ] Valor com casas decimais, zero ou negativo é recusado.
 - [ ] `contratos/` passa em formato, lint, tipos e testes.
-- [ ] As decisões 1 a 7 têm resposta, e os ADRs aceitos mudam de estado.
+- [x] As decisões 1 a 7 têm resposta, e os ADRs aceitos mudam de estado.
 
 ## Decisões de implementação
 

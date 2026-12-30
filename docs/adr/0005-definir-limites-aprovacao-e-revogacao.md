@@ -1,6 +1,6 @@
 # 0005 — Definir limites, aprovação e revogação da autorização
 
-Status: proposta
+Status: aceita
 
 Data: 2026-12-29
 
@@ -25,4 +25,4 @@ O enunciado do projeto final pede regras de gasto, destinatários permitidos e s
 ## Consequências
 
 - `pagamentos` confere a autorização ativa e o saldo na mesma transação do DynamoDB que cria a reserva.
-- No cenário "operação bloqueada", o resultado é `aguardando_aprovacao`, sem pagamento. O enunciado aceita exigir aprovação ou bloquear. O README diz "recusada" e precisa ser ajustado se esta proposta for aceita.
+- No cenário "operação bloqueada", o resultado é `aguardando_aprovacao`, sem pagamento. O enunciado aceita exigir aprovação ou bloquear.
