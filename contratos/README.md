@@ -1,6 +1,6 @@
 # Contratos
 
-Formatos trocados entre os serviços, em JSON Schema (2020-12). Estado: **proposta**, até a equipe aprovar.
+Formatos trocados entre os serviços, em JSON Schema (2020-12). Estado: **aceitos** ([ADR 0006](../docs/adr/0006-definir-formatos-e-dono-de-cada-dado.md)).
 
 ## Quem envia o quê
 

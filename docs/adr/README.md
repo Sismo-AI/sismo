@@ -26,8 +26,8 @@ Correção de bug e detalhe interno de um pacote não precisam de ADR.
 | [0001](0001-usar-monorepo-com-servicos-por-fronteira-de-confianca.md) | Usar monorepo com serviços separados por fronteira de confiança | proposta |
 | [0002](0002-usar-ap2-para-autorizar-e-x402-para-pagar.md) | Usar AP2 para autorizar e x402 para pagar | proposta |
 | [0003](0003-reservar-arquivos-antes-de-trabalhar.md) | Reservar os arquivos antes de trabalhar em uma tarefa | proposta |
-| [0004](0004-guardar-as-chaves-dos-mandatos-no-kms.md) | Guardar as chaves dos mandatos no KMS | proposta |
-| [0005](0005-definir-limites-aprovacao-e-revogacao.md) | Definir limites, aprovação e revogação da autorização | proposta |
-| [0006](0006-definir-formatos-e-dono-de-cada-dado.md) | Definir os formatos entre serviços e o dono de cada dado | proposta |
+| [0004](0004-guardar-as-chaves-dos-mandatos-no-kms.md) | Guardar as chaves dos mandatos no KMS | aceita |
+| [0005](0005-definir-limites-aprovacao-e-revogacao.md) | Definir limites, aprovação e revogação da autorização | aceita |
+| [0006](0006-definir-formatos-e-dono-de-cada-dado.md) | Definir os formatos entre serviços e o dono de cada dado | aceita |
 | [0007](0007-usar-facilitador-x402-plugavel-no-vendedor.md) | Usar porta plugável de facilitador x402 no vendedor | proposta |
 | [0008](0008-separar-motor-deterministico-e-rag-paginado-no-agente.md) | Separar motor determinístico de decisão e RAG paginado da orquestração Strands | proposta |
