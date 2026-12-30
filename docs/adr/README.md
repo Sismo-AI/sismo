@@ -31,3 +31,5 @@ Correção de bug e detalhe interno de um pacote não precisam de ADR.
 | [0006](0006-definir-formatos-e-dono-de-cada-dado.md) | Definir os formatos entre serviços e o dono de cada dado | aceita |
 | [0007](0007-usar-facilitador-x402-plugavel-no-vendedor.md) | Usar porta plugável de facilitador x402 no vendedor | proposta |
 | [0008](0008-separar-motor-deterministico-e-rag-paginado-no-agente.md) | Separar motor determinístico de decisão e RAG paginado da orquestração Strands | proposta |
+| [0009](0009-recuperar-compra-com-resultado-incerto.md) | Recuperar a compra com resultado incerto | proposta |
+| [0010](0010-definir-uso-da-aprovacao-e-troca-de-autorizacao.md) | Definir o uso da aprovação e a troca da autorização ativa | proposta |
