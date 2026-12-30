@@ -281,6 +281,7 @@ def run_criar(sessao: boto3.Session, regiao: str, caminho_estado: Path) -> None:
     ds_resp = bedrock_agent.create_data_source(
         knowledgeBaseId=kb_id,
         name=nome_fonte,
+        dataDeletionPolicy="RETAIN",
         dataSourceConfiguration={
             "type": "S3",
             "s3Configuration": {
@@ -367,12 +368,28 @@ def run_consultar(sessao: boto3.Session, caminho_estado: Path) -> int:
     return falhas
 
 
-def run_limpar(sessao: boto3.Session, caminho_estado: Path) -> None:
+CODIGOS_JA_REMOVIDOS = frozenset({"ResourceNotFoundException", "NoSuchBucket", "NoSuchEntity", "NoSuchKey"})
+
+
+def wait_remocao_kb(bedrock_agent: Any, kb_id: str) -> bool:
+    for _ in range(18):
+        try:
+            bedrock_agent.get_knowledge_base(knowledgeBaseId=kb_id)
+        except ClientError as erro:
+            if erro.response.get("Error", {}).get("Code") == "ResourceNotFoundException":
+                return True
+            raise
+        time.sleep(5)
+    return False
+
+
+def run_limpar(sessao: boto3.Session, caminho_estado: Path) -> int:
     estado = read_estado(caminho_estado)
     bedrock_agent = sessao.client("bedrock-agent")
     s3vectors = sessao.client("s3vectors")
     s3 = sessao.client("s3")
     iam = sessao.client("iam")
+    falhas = 0
 
     kb_id = estado.get("kb_id")
     ds_id = estado.get("ds_id")
@@ -381,13 +398,23 @@ def run_limpar(sessao: boto3.Session, caminho_estado: Path) -> None:
             bedrock_agent.delete_data_source(knowledgeBaseId=kb_id, dataSourceId=ds_id)
             print("Data Source removido.")
         except ClientError as erro:
-            print(f"Aviso ao remover Data Source: {erro.response.get('Error', {}).get('Code')}")
+            codigo = str(erro.response.get("Error", {}).get("Code", ""))
+            if codigo not in CODIGOS_JA_REMOVIDOS:
+                falhas += 1
+                print(f"Erro ao remover Data Source: {codigo}")
     if kb_id:
         try:
             bedrock_agent.delete_knowledge_base(knowledgeBaseId=kb_id)
-            print("Knowledge Base removida.")
+            if not wait_remocao_kb(bedrock_agent, kb_id):
+                falhas += 1
+                print("Erro: tempo esgotado aguardando remoção da Knowledge Base.")
+            else:
+                print("Knowledge Base removida e confirmada.")
         except ClientError as erro:
-            print(f"Aviso ao remover Knowledge Base: {erro.response.get('Error', {}).get('Code')}")
+            codigo = str(erro.response.get("Error", {}).get("Code", ""))
+            if codigo not in CODIGOS_JA_REMOVIDOS:
+                falhas += 1
+                print(f"Erro ao remover Knowledge Base: {codigo}")
 
     bucket_vetores = estado.get("bucket_vetores")
     nome_indice = estado.get("nome_indice")
@@ -396,13 +423,19 @@ def run_limpar(sessao: boto3.Session, caminho_estado: Path) -> None:
             s3vectors.delete_index(vectorBucketName=bucket_vetores, indexName=nome_indice)
             print("Índice S3 Vectors removido.")
         except ClientError as erro:
-            print(f"Aviso ao remover índice S3 Vectors: {erro.response.get('Error', {}).get('Code')}")
+            codigo = str(erro.response.get("Error", {}).get("Code", ""))
+            if codigo not in CODIGOS_JA_REMOVIDOS:
+                falhas += 1
+                print(f"Erro ao remover índice S3 Vectors: {codigo}")
     if bucket_vetores:
         try:
             s3vectors.delete_vector_bucket(vectorBucketName=bucket_vetores)
             print("Bucket S3 Vectors removido.")
         except ClientError as erro:
-            print(f"Aviso ao remover bucket S3 Vectors: {erro.response.get('Error', {}).get('Code')}")
+            codigo = str(erro.response.get("Error", {}).get("Code", ""))
+            if codigo not in CODIGOS_JA_REMOVIDOS:
+                falhas += 1
+                print(f"Erro ao remover bucket S3 Vectors: {codigo}")
 
     bucket_origem = estado.get("bucket_origem")
     if bucket_origem:
@@ -416,7 +449,10 @@ def run_limpar(sessao: boto3.Session, caminho_estado: Path) -> None:
             s3.delete_bucket(Bucket=bucket_origem)
             print("Bucket S3 de origem esvaziado e removido.")
         except ClientError as erro:
-            print(f"Aviso ao remover bucket S3 de origem: {erro.response.get('Error', {}).get('Code')}")
+            codigo = str(erro.response.get("Error", {}).get("Code", ""))
+            if codigo not in CODIGOS_JA_REMOVIDOS:
+                falhas += 1
+                print(f"Erro ao remover bucket S3 de origem: {codigo}")
 
     nome_role = estado.get("nome_role")
     nome_politica = estado.get("nome_politica")
@@ -425,13 +461,21 @@ def run_limpar(sessao: boto3.Session, caminho_estado: Path) -> None:
             iam.delete_role_policy(RoleName=nome_role, PolicyName=nome_politica)
             print("Política inline da role removida.")
         except ClientError as erro:
-            print(f"Aviso ao remover política inline: {erro.response.get('Error', {}).get('Code')}")
+            codigo = str(erro.response.get("Error", {}).get("Code", ""))
+            if codigo not in CODIGOS_JA_REMOVIDOS:
+                falhas += 1
+                print(f"Erro ao remover política inline: {codigo}")
     if nome_role:
         try:
             iam.delete_role(RoleName=nome_role)
             print("Role IAM removida.")
         except ClientError as erro:
-            print(f"Aviso ao remover role IAM: {erro.response.get('Error', {}).get('Code')}")
+            codigo = str(erro.response.get("Error", {}).get("Code", ""))
+            if codigo not in CODIGOS_JA_REMOVIDOS:
+                falhas += 1
+                print(f"Erro ao remover role IAM: {codigo}")
+
+    return falhas
 
 
 def parse_args() -> argparse.Namespace:
@@ -453,8 +497,8 @@ def main() -> int:
     if args.acao == "consultar":
         falhas = run_consultar(sessao, caminho_estado)
         return 0 if falhas == 0 else 1
-    run_limpar(sessao, caminho_estado)
-    return 0
+    falhas = run_limpar(sessao, caminho_estado)
+    return 0 if falhas == 0 else 1
 
 
 if __name__ == "__main__":

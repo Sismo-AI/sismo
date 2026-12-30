@@ -26,15 +26,12 @@ A prova **passou em 3/3 consultas**. O Bedrock Knowledge Bases com **S3 Vectors*
 
 ## Recursos temporários e limpeza
 
-Todos os recursos temporários foram criados com identificadores mascarados neste documento (`<CONTA_AWS>`, `<KB_ID>`, `<DS_ID>`, `<BUCKET_ORIGEM>`, `<BUCKET_VETORES>`, `<INDICE_VETORES>`, `<ROLE_IAM>`) e **removidos imediatamente ao final da execução** (`EXIT_LIMPAR=0`):
+Todos os recursos temporários foram criados com identificadores mascarados neste documento (`<CONTA_AWS>`, `<KB_ID>`, `<DS_ID>`, `<BUCKET_ORIGEM>`, `<BUCKET_VETORES>`, `<INDICE_VETORES>`, `<ROLE_IAM>`).
 
-- Data Source (`<DS_ID>`) removido;
-- Knowledge Base (`<KB_ID>`) removida;
-- Índice S3 Vectors (`<INDICE_VETORES>`) removido;
-- Bucket S3 Vectors (`<BUCKET_VETORES>`) removido;
-- Bucket S3 de origem (`<BUCKET_ORIGEM>`) esvaziado e removido;
-- Política inline da role (`<ROLE_IAM>`) removida;
-- Role IAM temporária (`<ROLE_IAM>`) removida.
+Na primeira execução, o script encerrou a limpeza antes da exclusão assíncrona da Knowledge Base terminar (`DELETE_UNSUCCESSFUL` por ausência de `dataDeletionPolicy: RETAIN` antes da remoção do índice vetorial e da role IAM). O achado foi corrigido:
+
+- A fonte de dados órfã foi atualizada para `dataDeletionPolicy: RETAIN`, a Knowledge Base foi removida e uma nova listagem na conta confirmou **0 recursos `sismo-prova-rag-*` restantes** em Bedrock Knowledge Bases, S3 Vectors, S3 e IAM.
+- O script `run_prova_rag.py` passou a criar o Data Source com `dataDeletionPolicy: RETAIN`, aguardar `ResourceNotFoundException` em `get_knowledge_base` antes de remover índice/bucket/role e retornar código de saída diferente de zero se qualquer remoção falhar (ignorando apenas códigos de recurso já inexistente).
 
 ## Como reproduzir
 
@@ -42,9 +39,9 @@ Todos os recursos temporários foram criados com identificadores mascarados nest
 $script = "agente/provas/rag/run_prova_rag.py"
 $estado = "<caminho-fora-do-repo>/estado-prova-rag.json"
 
-uv run python $script criar --perfil <PERFIL_AWS> --regiao us-east-1 --estado $estado
-uv run python $script consultar --perfil <PERFIL_AWS> --regiao us-east-1 --estado $estado
-uv run python $script limpar --perfil <PERFIL_AWS> --regiao us-east-1 --estado $estado
+uv run --with boto3 python $script criar --perfil <PERFIL_AWS> --regiao us-east-1 --estado $estado
+uv run --with boto3 python $script consultar --perfil <PERFIL_AWS> --regiao us-east-1 --estado $estado
+uv run --with boto3 python $script limpar --perfil <PERFIL_AWS> --regiao us-east-1 --estado $estado
 ```
 
 Os arquivos de entrada e seus sidecars estão em `agente/provas/rag/`:
@@ -54,4 +51,4 @@ Os arquivos de entrada e seus sidecars estão em `agente/provas/rag/`:
 
 ## Conclusão
 
-O caminho **Bedrock Knowledge Bases + S3 Vectors** com **1 arquivo por página + sidecar `.metadata.json`** funciona de forma confiável para o caso de uso do Sismo e devolve `documento`, `maquinaId` e `pagina` exatos para auditoria no contrato `evento-chamado.schema.json`. Recomenda-se manter a regra da `#23` de indexar `documento`, `maquinaId` e `pagina` explicitamente nos sidecars em vez de depender de `x-amz-bedrock-kb-document-page-number`.
+Nas 3 perguntas testadas (todas próximas ao texto das páginas 3, 8 e 12), o **Bedrock Knowledge Bases + S3 Vectors** com **1 arquivo por página + sidecar `.metadata.json`** preservou `documento`, `maquinaId` e `pagina` exatos para auditoria no contrato `evento-chamado.schema.json`. Como a prova não incluiu perguntas fora do assunto, a calibração do limiar `0.65` ainda precisa ser validada em um teste complementar. Recomenda-se manter a regra da `#23` de indexar `documento`, `maquinaId` e `pagina` explicitamente nos sidecars em vez de depender de `x-amz-bedrock-kb-document-page-number`.
