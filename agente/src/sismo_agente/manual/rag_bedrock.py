@@ -55,8 +55,8 @@ class AdaptadorBoto3BedrockRuntime:
 
 def extract_documento(metadata: Mapping[str, Any], location: Mapping[str, Any]) -> str | None:
     candidatos: list[object] = [
-        metadata.get("x-amz-bedrock-kb-source-uri"),
         metadata.get("documento"),
+        metadata.get("x-amz-bedrock-kb-source-uri"),
     ]
     s3_location = location.get("s3Location")
     if isinstance(s3_location, Mapping):

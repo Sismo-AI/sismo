@@ -26,6 +26,7 @@ RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
 CAMINHO_CONTRATO_COMUM = RAIZ_REPOSITORIO / "contratos" / "schemas" / "comum.schema.json"
 CAMINHO_EXEMPLO_MANUAL = RAIZ_REPOSITORIO / "contratos" / "exemplos" / "evento-chamado" / "valido-manual.json"
 CAMINHO_EXEMPLO_ALERTA = RAIZ_REPOSITORIO / "contratos" / "exemplos" / "alerta" / "valido-vibracao-alta.json"
+CAMINHO_EXEMPLO_DIAGNOSTICO = RAIZ_REPOSITORIO / "contratos" / "exemplos" / "entrega" / "valido-diagnostico.json"
 
 
 class ClienteBedrockSimulado:
@@ -151,6 +152,45 @@ def test_search_manual_local_negacao_sem_rolamento_nao_confirma_pagina_12() -> N
 
     assert resultado.confiavel is False
     assert resultado.trecho is None
+
+
+@pytest.mark.parametrize("consulta", ["motor", "vibração alta", "motor vibração alta"])
+def test_search_manual_local_consulta_vaga_nao_confirma_recomendacao(consulta: str) -> None:
+    rag = RagLocalPaginado()
+
+    resultado = rag.search_manual("maq-m204", consulta)
+
+    assert resultado.encontrado is False
+    assert resultado.confiavel is False
+    assert resultado.trecho is None
+    assert resultado.motivo_incerteza == "Consulta ao manual muito genérica; informe mais detalhes técnicos."
+
+
+def test_search_manual_local_desgaste_do_rolamento_retorna_pagina_12() -> None:
+    rag = RagLocalPaginado()
+    exemplo_diagnostico = json.loads(CAMINHO_EXEMPLO_DIAGNOSTICO.read_text(encoding="utf-8"))
+    causa = exemplo_diagnostico["diagnostico"]["causaProvavel"]
+
+    resultado = rag.search_manual("maq-m204", causa)
+
+    assert resultado.encontrado is True
+    assert resultado.confiavel is True
+    assert resultado.trecho is not None
+    assert resultado.trecho.documento == "manual-m204.pdf"
+    assert resultado.trecho.pagina == 12
+    assert "ROL-6205" in resultado.trecho.codigos_peca_citados
+
+
+def test_search_manual_local_pagina_15_alinhada_com_zonas_da_pagina_3() -> None:
+    rag = RagLocalPaginado()
+
+    resultado = rag.search_manual("maq-m204", "comissionamento verificação pós-reparo")
+
+    assert resultado.confiavel is True
+    assert resultado.trecho is not None
+    assert resultado.trecho.pagina == 15
+    assert "Zona D (abaixo de 4,5 mm/s RMS)" in resultado.trecho.texto
+    assert "Zona A/B (até 2,8 mm/s RMS)" in resultado.trecho.texto
 
 
 def test_search_manual_local_consulta_vazia_retorna_nao_confiavel() -> None:
@@ -312,6 +352,17 @@ def test_extract_documento_ignora_candidato_invalido_e_usa_proximo() -> None:
     documento = extract_documento(
         metadata={"x-amz-bedrock-kb-source-uri": "\x00", "documento": "s3://bucket/"},
         location={"s3Location": {"uri": "s3://bucket/manuais/manual-m204.pdf"}},
+    )
+    assert documento == "manual-m204.pdf"
+
+
+def test_extract_documento_prioriza_metadata_documento_sobre_source_uri() -> None:
+    documento = extract_documento(
+        metadata={
+            "documento": "manual-m204.pdf",
+            "x-amz-bedrock-kb-source-uri": "s3://bucket/manual/pagina-12.md",
+        },
+        location={"s3Location": {"uri": "s3://bucket/manual/pagina-12.md"}},
     )
     assert documento == "manual-m204.pdf"
 

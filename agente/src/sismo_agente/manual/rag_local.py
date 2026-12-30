@@ -44,6 +44,23 @@ PALAVRAS_IGNORADAS = frozenset(
     }
 )
 
+TERMOS_GENERICOS = frozenset(
+    {
+        "alerta",
+        "alta",
+        "anormal",
+        "baixa",
+        "baixo",
+        "erro",
+        "falha",
+        "maquina",
+        "motor",
+        "normal",
+        "problema",
+        "vibracao",
+    }
+)
+
 PADRAO_TOKENS = re.compile(r"[a-z0-9]+")
 
 
@@ -163,6 +180,13 @@ class RagLocalPaginado:
                 confiavel=False,
                 trecho=None,
                 motivo_incerteza="Consulta ao manual vazia.",
+            )
+        if not (tokens_consulta - TERMOS_GENERICOS):
+            return ResultadoConsultaManual(
+                encontrado=False,
+                confiavel=False,
+                trecho=None,
+                motivo_incerteza="Consulta ao manual muito genérica; informe mais detalhes técnicos.",
             )
 
         melhor_pagina: PaginaManual | None = None

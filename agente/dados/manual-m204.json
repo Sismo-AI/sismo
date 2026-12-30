@@ -50,10 +50,11 @@
     {
       "pagina": 12,
       "titulo_secao": "Fadiga por Contato Rolante BPFO/BPFI e Lubrificação do Mancal",
-      "texto": "Quando a vibração alta do motor ultrapassa a faixa de alerta da ISO 20816-3 acompanhada de picos de aceleração acima de 1 kHz, elevação de curtose e energia no espectro de envelope nas frequências BPFO (pista externa) ou BPFI (pista interna), confirma-se fadiga por contato rolante (spalling) no conjunto de rolamentos do eixo. Especifica-se o kit homologado ROL-6205 (conjunto de rolamentos rígidos de esferas blindados folga C3 com cartucho de graxa sintética de poliureia EM para motores elétricos). Cada aumento de 15 °C acima da referência de 70 °C reduz pela metade o intervalo de relubrificação. Tempo médio de troca e alinhamento: 1 hora; com vida residual igual ou superior a 3 dias, agendar na janela de linha parada aos domingos.",
+      "texto": "Quando a vibração alta do motor ultrapassa a faixa de alerta da ISO 20816-3 acompanhada de picos de aceleração acima de 1 kHz, elevação de curtose e energia no espectro de envelope nas frequências BPFO (pista externa) ou BPFI (pista interna), confirma-se fadiga e desgaste por contato rolante (spalling) no conjunto de rolamentos do eixo. Especifica-se o kit homologado ROL-6205 (conjunto de rolamentos rígidos de esferas blindados folga C3 com cartucho de graxa sintética de poliureia EM para motores elétricos). Cada aumento de 15 °C acima da referência de 70 °C reduz pela metade o intervalo de relubrificação. Tempo médio de troca e alinhamento: 1 hora; com vida residual igual ou superior a 3 dias, agendar na janela de linha parada aos domingos.",
       "palavras_chave": [
         "vibracao",
         "alta",
+        "desgaste",
         "rolamento",
         "motor",
         "bpfo",
@@ -101,7 +102,7 @@
     {
       "pagina": 15,
       "titulo_secao": "Comissionamento e Verificação Pós-Reparo",
-      "texto": "Após o reaperto da base ou a substituição do kit ROL-6205 ou do conjunto CJ-EST-M204, estabilizar o motor em rotação nominal fora da rampa do inversor, ler vibracao_rms_mm_s e confirmar o retorno à Zona A/B (abaixo de 4,5 mm/s, idealmente até 2,8 mm/s) antes de encerrar o chamado.",
+      "texto": "Após o reaperto da base ou a substituição do kit ROL-6205 ou do conjunto CJ-EST-M204, estabilizar o motor em rotação nominal fora da rampa do inversor, ler vibracao_rms_mm_s e confirmar que a vibração saiu da Zona D (abaixo de 4,5 mm/s RMS) e retornou à Zona A/B (até 2,8 mm/s RMS) antes de encerrar o chamado.",
       "palavras_chave": [
         "comissionamento",
         "verificacao",
