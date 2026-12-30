@@ -408,13 +408,14 @@ def run_limpar(sessao: boto3.Session, caminho_estado: Path) -> int:
             if not wait_remocao_kb(bedrock_agent, kb_id):
                 falhas += 1
                 print("Erro: tempo esgotado aguardando remoção da Knowledge Base.")
-            else:
-                print("Knowledge Base removida e confirmada.")
+                return falhas
+            print("Knowledge Base removida e confirmada.")
         except ClientError as erro:
             codigo = str(erro.response.get("Error", {}).get("Code", ""))
             if codigo not in CODIGOS_JA_REMOVIDOS:
                 falhas += 1
                 print(f"Erro ao remover Knowledge Base: {codigo}")
+                return falhas
 
     bucket_vetores = estado.get("bucket_vetores")
     nome_indice = estado.get("nome_indice")
