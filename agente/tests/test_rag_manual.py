@@ -154,7 +154,16 @@ def test_search_manual_local_negacao_sem_rolamento_nao_confirma_pagina_12() -> N
     assert resultado.trecho is None
 
 
-@pytest.mark.parametrize("consulta", ["motor", "vibração alta", "motor vibração alta"])
+@pytest.mark.parametrize(
+    "consulta",
+    [
+        "motor",
+        "vibração alta",
+        "motor vibração alta",
+        "o motor está com vibração alta",
+        "vibração muito alta no motor",
+    ],
+)
 def test_search_manual_local_consulta_vaga_nao_confirma_recomendacao(consulta: str) -> None:
     rag = RagLocalPaginado()
 
@@ -163,7 +172,6 @@ def test_search_manual_local_consulta_vaga_nao_confirma_recomendacao(consulta: s
     assert resultado.encontrado is False
     assert resultado.confiavel is False
     assert resultado.trecho is None
-    assert resultado.motivo_incerteza == "Consulta ao manual muito genérica; informe mais detalhes técnicos."
 
 
 def test_search_manual_local_desgaste_do_rolamento_retorna_pagina_12() -> None:

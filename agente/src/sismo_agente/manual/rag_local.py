@@ -181,7 +181,8 @@ class RagLocalPaginado:
                 trecho=None,
                 motivo_incerteza="Consulta ao manual vazia.",
             )
-        if not (tokens_consulta - TERMOS_GENERICOS):
+        tokens_especificos = tokens_consulta - TERMOS_GENERICOS
+        if not tokens_especificos:
             return ResultadoConsultaManual(
                 encontrado=False,
                 confiavel=False,
@@ -195,6 +196,8 @@ class RagLocalPaginado:
         total_tokens = float(len(tokens_consulta))
 
         for pagina, termos_fortes, termos_completos in paginas_maquina:
+            if not (tokens_especificos & termos_completos):
+                continue
             soma_pesos = 0.0
             acertos_fortes = 0
             for token in tokens_consulta:
