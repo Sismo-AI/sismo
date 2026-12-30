@@ -1,0 +1,123 @@
+{
+  "documento": "manual-m204.pdf",
+  "maquinaId": "maq-m204",
+  "titulo": "Manual Técnico — Motor Elétrico Trifásico de Indução M-204 (Carcaça IEC 200L, Rotor de Gaiola, Rendimento IR3 Premium, Grupo 2 da ISO 20816-3 em base rígida)",
+  "paginas": [
+    {
+      "pagina": 3,
+      "titulo_secao": "Zonas de Severidade de Vibração — ISO 20816-3 Grupo 2",
+      "texto": "Motor Elétrico Trifásico de Indução M-204 (Carcaça IEC 200L, Rotor de Gaiola, Rendimento IR3 Premium, Grupo 2 da ISO 20816-3 em base rígida). A medição broadband entre 10 e 1000 Hz (vibracao_rms_mm_s) deve ser coletada nos planos ortogonais dos mancais. Zona A/B (operação contínua irrestrita): até 2,8 mm/s RMS. Zona C (alerta e degradação em evolução): de 2,8 a 4,5 mm/s RMS. Zona D (severidade crítica e risco de dano): acima de 4,5 mm/s RMS. Qualquer degrau repentino superior a 0,7 mm/s exige diagnóstico espectral remoto de envelope.",
+      "palavras_chave": [
+        "iso 20816-3",
+        "grupo 2",
+        "zona a",
+        "zona b",
+        "zona c",
+        "zona d",
+        "vibracao_rms_mm_s",
+        "severidade",
+        "broadband",
+        "mancal",
+        "base rigida",
+        "degrau",
+        "envelope"
+      ],
+      "codigos_peca_citados": []
+    },
+    {
+      "pagina": 8,
+      "titulo_secao": "Causas Não-Rolantes: Folga de Fixação e Rampa Transitória de Inversor",
+      "texto": "Vibração predominante em 1x RPM sem energia de alta frequência acima de 1 kHz e sem picos BPFO ou BPFI indica parafuso de fixação da base solto. O procedimento indicado é o reaperto interno com torquímetro a 85 N·m, sem compra de peça. Conforme a norma ISO 20816-3, picos transitórios de curta duração menores que 15 s durante a rampa de aceleração do inversor de frequência (20% a 90% da rotação nominal) são tolerados até 1,0x o limite C/D e não justificam compra de peças.",
+      "palavras_chave": [
+        "parafuso",
+        "fixacao",
+        "base",
+        "solto",
+        "folga",
+        "torquimetro",
+        "reaperto",
+        "1x rpm",
+        "rampa",
+        "transitoria",
+        "aceleracao",
+        "inversor",
+        "frequencia",
+        "iso 20816-3",
+        "sem compra"
+      ],
+      "codigos_peca_citados": []
+    },
+    {
+      "pagina": 12,
+      "titulo_secao": "Fadiga por Contato Rolante BPFO/BPFI e Lubrificação do Mancal",
+      "texto": "Quando a vibração alta do motor ultrapassa a faixa de alerta da ISO 20816-3 acompanhada de picos de aceleração acima de 1 kHz, elevação de curtose e energia no espectro de envelope nas frequências BPFO (pista externa) ou BPFI (pista interna), confirma-se fadiga por contato rolante (spalling) no conjunto de rolamentos do eixo. Especifica-se o kit homologado ROL-6205 (conjunto de rolamentos rígidos de esferas blindados folga C3 com cartucho de graxa sintética de poliureia EM para motores elétricos). Cada aumento de 15 °C acima da referência de 70 °C reduz pela metade o intervalo de relubrificação. Tempo médio de troca e alinhamento: 1 hora; com vida residual igual ou superior a 3 dias, agendar na janela de linha parada aos domingos.",
+      "palavras_chave": [
+        "vibracao",
+        "alta",
+        "rolamento",
+        "motor",
+        "bpfo",
+        "bpfi",
+        "iso 20816-3",
+        "fadiga",
+        "spalling",
+        "curtose",
+        "envelope",
+        "lubrificacao",
+        "mancal",
+        "graxa",
+        "poliureia",
+        "c3",
+        "domingo",
+        "rol-6205"
+      ],
+      "codigos_peca_citados": [
+        "ROL-6205"
+      ]
+    },
+    {
+      "pagina": 14,
+      "titulo_secao": "Falha Eletromagnética e Isolação Classe F do Estator — Acima da Alçada Autônoma",
+      "texto": "Assimetria magnética combinada a degradação térmica de isolação Classe F (alarme em 130 °C e trip em 155 °C) exige substituição do conjunto estator bobinado e rotor completo (CJ-EST-M204). O custo desse conjunto ultrapassa a alçada de compra autônoma (HNP) e requer escalonamento para aprovação humana na superfície confiável.",
+      "palavras_chave": [
+        "eletromagnetica",
+        "degradacao",
+        "termica",
+        "isolacao",
+        "classe f",
+        "estator",
+        "rotor",
+        "bobinado",
+        "130",
+        "155",
+        "alcada",
+        "aprovacao humana",
+        "cj-est-m204"
+      ],
+      "codigos_peca_citados": [
+        "CJ-EST-M204"
+      ]
+    },
+    {
+      "pagina": 15,
+      "titulo_secao": "Comissionamento e Verificação Pós-Reparo",
+      "texto": "Após o reaperto da base ou a substituição do kit ROL-6205 ou do conjunto CJ-EST-M204, estabilizar o motor em rotação nominal fora da rampa do inversor, ler vibracao_rms_mm_s e confirmar o retorno à Zona A/B (abaixo de 4,5 mm/s, idealmente até 2,8 mm/s) antes de encerrar o chamado.",
+      "palavras_chave": [
+        "comissionamento",
+        "verificacao",
+        "pos-reparo",
+        "estabilizar",
+        "rotacao nominal",
+        "vibracao_rms_mm_s",
+        "normalizacao",
+        "encerrar chamado",
+        "zona a",
+        "zona b"
+      ],
+      "codigos_peca_citados": [
+        "ROL-6205",
+        "CJ-EST-M204"
+      ]
+    }
+  ]
+}
