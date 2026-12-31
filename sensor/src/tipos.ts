@@ -26,9 +26,46 @@ export type Alerta = Maquina &
     medida: Medida;
   };
 
-export type EstadoMaquina = { situacao: 'normal' } | { situacao: 'falha'; alerta: Alerta };
+export type EstadoFalha = { situacao: 'falha'; alerta: Alerta; alertaEnviado: boolean };
+
+export type EstadoMaquina = { situacao: 'normal' } | EstadoFalha;
 
 export type ResultadoDeteccao = {
   estado: EstadoMaquina;
   alertaNovo: Alerta | null;
+};
+
+export type AcaoSensor = 'simular_falha' | 'normalizar';
+
+export type ComandoSensor = Maquina & { acao: AcaoSensor };
+
+export type ErroPedido = { erro: 'pedido_invalido' | 'maquina_desconhecida' };
+
+export type ResultadoComando =
+  | { resultado: 'alerta_enviado' | 'alerta_ja_enviado'; chamadoId: string }
+  | { resultado: 'normalizada' | 'ja_normal' }
+  | { erro: 'envio_falhou' | 'estado_mudou' }
+  | ErroPedido;
+
+export type RepositorioEstado = {
+  getEstado: (maquina: Maquina) => Promise<EstadoMaquina>;
+  openFalha: (alerta: Alerta) => Promise<boolean>;
+  confirmEnvio: (alerta: Alerta) => Promise<boolean>;
+  closeFalha: (alerta: Alerta) => Promise<EstadoFalha | null>;
+};
+
+export type FilaAlertas = {
+  sendAlerta: (alerta: Alerta) => Promise<boolean>;
+};
+
+export type ResultadoLeitura = Leitura | ErroPedido;
+
+export type Registro = { evento: string } & Record<string, unknown>;
+
+export type Dependencias = {
+  repositorio: RepositorioEstado;
+  fila: FilaAlertas;
+  getInstante: () => Date;
+  createIdentificadores: () => Identificadores;
+  writeRegistro: (registro: Registro) => void;
 };

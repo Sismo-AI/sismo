@@ -53,7 +53,7 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 - [ ] Depois de "normalizar", a leitura é de 2,1 mm/s, e uma nova falha abre outro chamado.
 - [ ] Repetir "normalizar" não causa erro.
 - [ ] Se o envio à fila falhar, repetir "simular falha" envia o mesmo alerta, com os mesmos identificadores.
-- [ ] Se o alerta ainda não foi enviado, "normalizar" o descarta e registra o descarte. O alerta antigo não é enviado depois, para o agente não comprar com a máquina já normal.
+- [ ] Se o alerta ainda não foi enviado, "normalizar" o descarta e registra o descarte. O alerta antigo não é reenviado depois, para o agente não comprar com a máquina já normal. Se o envio já estiver em andamento, ele ainda pode chegar à fila, e isso fica registrado.
 - [ ] O fim atrasado de um envio antigo não marca como enviado o alerta de uma falha mais nova.
 - [ ] Comando fora do formato, máquina desconhecida ou máquina de outra empresa é recusado, sem mudar o estado.
 - [ ] A leitura de máquina desconhecida ou de outra empresa é recusada.
@@ -88,7 +88,7 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 | Entrada da leitura em `contratos/README.md`, que hoje traz só `maquinaId` | Tarefa #46, com as frentes 4 e 6 | Acrescentar `empresaId` |
 | Resposta do comando, hoje sem formato | Tarefa #46, com a frente 6 | A `api` precisa distinguir sucesso, recusa e falha no envio |
 | Alerta repetido na fila | Frentes 2 e 4 | Reconhecer o mesmo `chamadoId` para não investigar duas vezes |
-| Alerta que chega com a máquina já normal, por atraso na fila | Frente 4 | Proposta: o agente lê a vibração antes da primeira compra e não compra se ela estiver normal |
+| Alerta que chega com a máquina já normal, por atraso na fila ou envio em andamento | Frente 4 | Proposta: o agente lê a vibração antes da primeira compra e não compra se ela estiver normal |
 | "Normalizar" e simular de novo com um chamado em andamento | Frentes 4 e 6 | São dois chamados, e a chave `chamadoId:tipo` não impede comprar a mesma peça em cada um. Falta definir se o chamado anterior é encerrado antes de o novo comprar |
 | Momento em que o agente relê a vibração | Frentes 4 e 6 | A máquina só normaliza pelo botão, depois da contratação do técnico |
 | Lista de leituras da última hora | Tarefa #46 | Entra depois que o formato existir |

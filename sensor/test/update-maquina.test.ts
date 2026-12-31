@@ -39,7 +39,7 @@ test('a falha abre um alerta no formato do contrato', () => {
     detectadoEm: '2026-12-30T12:00:00.000Z',
     medida: { grandeza: 'vibracao_rms_mm_s', valor: 7.8, limiteNormal: 4.5 },
   });
-  assert.deepEqual(estado, { situacao: 'falha', alerta: alertaNovo });
+  assert.deepEqual(estado, { situacao: 'falha', alerta: alertaNovo, alertaEnviado: false });
 });
 
 test('leitura normal e pico curto não abrem alerta', () => {
