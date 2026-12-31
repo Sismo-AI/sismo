@@ -1,0 +1,8 @@
+export const LIMITE_NORMAL_MM_S = 4.5;
+export const VIBRACAO_NORMAL_MM_S = 2.1;
+export const VIBRACAO_FALHA_MM_S = 7.8;
+export const LEITURAS_POR_ALERTA = 4;
+export const INTERVALO_LEITURAS_MS = 5_000;
+export const DURACAO_MINIMA_FALHA_MS = 15_000;
+
+export const isNormal = (valor: number): boolean => valor <= LIMITE_NORMAL_MM_S;
