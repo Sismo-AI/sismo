@@ -14,6 +14,14 @@ Data: 2026-12-30
 - `mandatos` guarda o bloqueio e nega a verificação com `aprovacao_recusada`. Reabrir remove o bloqueio, mas não aprova nada: o agente pede de novo, e a compra passa por todas as regras.
 - Falha técnica, como `vendedor_indisponivel`, não bloqueia. O contrato atual continua valendo.
 - Com a aprovação vencida, a mesma chave aceita nova verificação e gera outra aprovação. Dois pedidos ao mesmo tempo geram uma só.
+- Ao repetir uma compra `aguardando_aprovacao`, `pagamentos` consulta `mandatos` de novo, em vez de devolver o resultado guardado:
+
+| Aprovação | Resultado |
+| --- | --- |
+| `pendente` | Continua `aguardando_aprovacao`, sem criar outro pedido |
+| `aprovada` ou `usada`, dentro do prazo | A compra continua, sem segunda assinatura |
+| `recusada` | Fica `recusada`, até um administrador reabrir |
+| `expirada` | Gera outra aprovação, com a oferta e o preço atuais |
 
 ## Alternativas consideradas
 
@@ -23,5 +31,5 @@ Data: 2026-12-30
 
 ## Consequências
 
-- `contratos/README.md` e a frente 1 precisam refletir as duas regras.
+- `contratos/README.md` e a frente 1 precisam refletir estas regras. Hoje, repetir uma compra `aguardando_aprovacao` devolve o mesmo resultado.
 - O chamado recusado fica em "Precisa de uma pessoa", e o motor pode continuar com defeito até alguém agir.
