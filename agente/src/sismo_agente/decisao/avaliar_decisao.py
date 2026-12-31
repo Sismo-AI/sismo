@@ -1,8 +1,9 @@
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from sismo_agente.decisao.config_maquina import ConfigOperacionalMaquina
 from sismo_agente.decisao.explicar_decisao import (
@@ -92,21 +93,31 @@ def parse_instante_utc(valor: str) -> datetime | None:
     return instante.astimezone(UTC)
 
 
+FUSO_OPERACIONAL_FABRICA = ZoneInfo("America/Sao_Paulo")
+
+
+def _validate_instante_com_fuso(instante: datetime, nome: str) -> datetime:
+    if instante.tzinfo is None or instante.utcoffset() is None:
+        raise ValueError(f"{nome} deve incluir fuso horário.")
+    return instante.astimezone(UTC)
+
+
 def is_atendimento_domingo(
     oferta_tecnico: OfertaCatalogo,
     dia_parada_semana: int,
     instante_referencia: datetime | None = None,
     horas_ate_falha: int | None = None,
+    fuso_operacional: tzinfo = FUSO_OPERACIONAL_FABRICA,
 ) -> bool:
     if oferta_tecnico.atendimento_em is None:
         return False
     instante = parse_instante_utc(oferta_tecnico.atendimento_em)
     if instante is None:
         return False
-    if instante.weekday() != dia_parada_semana:
+    if instante.astimezone(fuso_operacional).weekday() != dia_parada_semana:
         return False
     if instante_referencia is not None:
-        referencia_utc = instante_referencia.astimezone(UTC)
+        referencia_utc = _validate_instante_com_fuso(instante_referencia, "instante_referencia")
         if instante < referencia_utc:
             return False
         if horas_ate_falha is not None and instante > referencia_utc + timedelta(hours=horas_ate_falha):
@@ -124,16 +135,31 @@ def is_diagnostico_sem_peca(laudo: LaudoDiagnostico) -> bool:
     return laudo.codigo_peca.strip() == ""
 
 
+def _is_inteiro_estrito(valor: object) -> bool:
+    return isinstance(valor, int) and not isinstance(valor, bool)
+
+
 def _is_oferta_valida(oferta: OfertaCatalogo, instante_referencia: datetime | None = None) -> bool:
-    if oferta.preco_centavos <= 0 or oferta.prazo_horas < 0:
+    if (
+        not _is_inteiro_estrito(oferta.preco_centavos)
+        or not _is_inteiro_estrito(oferta.prazo_horas)
+        or oferta.preco_centavos <= 0
+        or oferta.prazo_horas < 0
+    ):
         return False
     validade = parse_instante_utc(oferta.valida_ate)
     if validade is None:
         return False
+    atendimento: datetime | None = None
+    if oferta.atendimento_em is not None:
+        atendimento = parse_instante_utc(oferta.atendimento_em)
+        if atendimento is None:
+            return False
     if instante_referencia is not None:
-        if instante_referencia.tzinfo is None or instante_referencia.utcoffset() is None:
-            raise ValueError("instante_referencia deve incluir fuso horário.")
-        if validade <= instante_referencia.astimezone(UTC):
+        referencia_utc = _validate_instante_com_fuso(instante_referencia, "instante_referencia")
+        if validade <= referencia_utc:
+            return False
+        if atendimento is not None and atendimento < referencia_utc:
             return False
     return True
 
@@ -171,7 +197,7 @@ def _get_instante_atendimento(
     oferta_tecnico: OfertaCatalogo,
     instante_referencia: datetime,
 ) -> datetime | None:
-    referencia_utc = instante_referencia.astimezone(UTC)
+    referencia_utc = _validate_instante_com_fuso(instante_referencia, "instante_referencia")
     if oferta_tecnico.atendimento_em is not None:
         instante = parse_instante_utc(oferta_tecnico.atendimento_em)
         if instante is None or instante < referencia_utc:
@@ -186,7 +212,7 @@ def _is_par_sequenciado_no_prazo(
     instante_referencia: datetime,
     horas_ate_falha: int,
 ) -> bool:
-    referencia_utc = instante_referencia.astimezone(UTC)
+    referencia_utc = _validate_instante_com_fuso(instante_referencia, "instante_referencia")
     instante_chegada_peca = referencia_utc + timedelta(hours=peca.prazo_horas)
     instante_atendimento = _get_instante_atendimento(tecnico, referencia_utc)
     if instante_atendimento is None:
@@ -205,13 +231,8 @@ def evaluate_decisao_reparo(
     ofertas_disponiveis: Sequence[OfertaCatalogo],
     config_maquina: ConfigOperacionalMaquina,
     instante_referencia: datetime,
-    oferta_forcada_id: str | None = None,
-    mensagem_externa_nao_confiavel: str | None = None,
 ) -> PlanoDecisaoReparo:
-    _ = mensagem_externa_nao_confiavel
-
-    if instante_referencia.tzinfo is None or instante_referencia.utcoffset() is None:
-        raise ValueError("instante_referencia deve incluir fuso horário.")
+    referencia_utc = _validate_instante_com_fuso(instante_referencia, "instante_referencia")
 
     trecho = consulta_manual.trecho
     if (
@@ -324,25 +345,18 @@ def evaluate_decisao_reparo(
     ofertas_peca = [
         oferta
         for oferta in ofertas_disponiveis
-        if _is_oferta_valida(oferta, instante_referencia)
+        if _is_oferta_valida(oferta, referencia_utc)
         and oferta.tipo == "peca"
         and oferta.codigo_peca == codigo_peca_necessario
     ]
     ofertas_tecnico = [
         oferta
         for oferta in ofertas_disponiveis
-        if _is_oferta_valida(oferta, instante_referencia) and oferta.tipo == "tecnico"
+        if _is_oferta_valida(oferta, referencia_utc) and oferta.tipo == "tecnico"
     ]
 
-    if oferta_forcada_id is not None:
-        ofertas_peca = [oferta for oferta in ofertas_peca if oferta.oferta_id == oferta_forcada_id]
-
     if not ofertas_peca or not ofertas_tecnico:
-        detalhe = (
-            f"oferta solicitada '{oferta_forcada_id}' indisponível ou incompatível"
-            if oferta_forcada_id is not None and not ofertas_peca
-            else f"peça '{codigo_peca_necessario}' sem par completo de ofertas válidas"
-        )
+        detalhe = f"peça '{codigo_peca_necessario}' sem par completo de ofertas válidas"
         explicacao = build_explicacao_decisao(
             situacao="sem_oferta_compativel",
             causa_provavel=laudo_diagnostico.causa_provavel,
@@ -389,9 +403,7 @@ def evaluate_decisao_reparo(
             )
             custo_reparo = peca_escolhida.preco_centavos + tecnico_escolhido.preco_centavos
             economia = max(0, custo_quebra_nao_planejada - custo_reparo)
-            situacao: SituacaoDecisao = (
-                "pedido_especifico_sujeito_mandato" if oferta_forcada_id is not None else "falha_com_janela_domingo"
-            )
+            situacao: SituacaoDecisao = "falha_com_janela_domingo"
             return PlanoDecisaoReparo(
                 acao="comprar_reparo",
                 situacao_identificada=situacao,
@@ -467,12 +479,7 @@ def evaluate_decisao_reparo(
     assert melhor_par is not None
     peca_escolhida, tecnico_escolhido, custo_total, custo_reparo, chega_a_tempo = melhor_par
     economia = max(0, custo_quebra_nao_planejada - custo_total)
-    if oferta_forcada_id is not None:
-        situacao = "pedido_especifico_sujeito_mandato"
-    elif chega_a_tempo:
-        situacao = "falha_urgente_expresso"
-    else:
-        situacao = "falha_urgente_comum"
+    situacao = "falha_urgente_expresso" if chega_a_tempo else "falha_urgente_comum"
 
     detalhe_comum: str | None = None
     if situacao == "falha_urgente_comum" and not alguma_chega_a_tempo:
