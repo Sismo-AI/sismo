@@ -33,3 +33,7 @@ Correção de bug e detalhe interno de um pacote não precisam de ADR.
 | [0008](0008-separar-motor-deterministico-e-rag-paginado-no-agente.md) | Separar motor determinístico de decisão e RAG paginado da orquestração Strands | proposta |
 | [0009](0009-recuperar-compra-com-resultado-incerto.md) | Recuperar a compra com resultado incerto | proposta |
 | [0010](0010-definir-uso-da-aprovacao-e-troca-de-autorizacao.md) | Definir o uso da aprovação e a troca da autorização ativa | proposta |
+| [0011](0011-gravar-historico-em-tabela-unica.md) | Gravar o histórico do chamado em uma tabela única | proposta |
+| [0012](0012-separar-papeis-de-acesso.md) | Separar os papéis de acesso | proposta |
+| [0013](0013-avisar-por-email-a-partir-do-historico.md) | Avisar por e-mail a partir do histórico | proposta |
+| [0014](0014-manter-recusa-ate-administrador-reabrir.md) | Manter a recusa até um administrador reabrir | proposta |
