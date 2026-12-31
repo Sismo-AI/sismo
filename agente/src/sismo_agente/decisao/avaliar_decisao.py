@@ -1,0 +1,472 @@
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+
+from sismo_agente.decisao.config_maquina import ConfigOperacionalMaquina
+from sismo_agente.decisao.explicar_decisao import (
+    build_explicacao_decisao,
+    build_justificativa_pedido,
+)
+from sismo_agente.tipos import ReferenciaTrechoManual, ResultadoConsultaManual
+
+AcaoDecisao = Literal["comprar_reparo", "dispensar_compra", "escalar_humano"]
+SituacaoDecisao = Literal[
+    "falha_com_janela_domingo",
+    "falha_urgente_expresso",
+    "falha_urgente_comum",
+    "ajuste_interno_sem_peca",
+    "manual_inconclusivo",
+    "diagnostico_incerto",
+    "sem_oferta_compativel",
+    "pedido_especifico_sujeito_mandato",
+]
+TipoOferta = Literal["diagnostico", "peca", "tecnico"]
+
+
+@dataclass(frozen=True)
+class LaudoDiagnostico:
+    causa_provavel: str
+    confianca: float
+    dias_ate_falha: int
+    codigo_peca: str | None = None
+    precisa_peca: bool | None = None
+
+
+@dataclass(frozen=True)
+class OfertaCatalogo:
+    oferta_id: str
+    fornecedor_id: str
+    tipo: TipoOferta
+    descricao: str
+    preco_centavos: int
+    prazo_horas: int
+    valida_ate: str
+    codigo_peca: str | None = None
+    atendimento_em: str | None = None
+
+
+@dataclass(frozen=True)
+class PedidoCompraProposto:
+    empresa_id: str
+    maquina_id: str
+    chamado_id: str
+    fornecedor_id: str
+    oferta_id: str
+    justificativa: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "empresaId": self.empresa_id,
+            "maquinaId": self.maquina_id,
+            "chamadoId": self.chamado_id,
+            "fornecedorId": self.fornecedor_id,
+            "ofertaId": self.oferta_id,
+            "justificativa": self.justificativa,
+        }
+
+
+@dataclass(frozen=True)
+class PlanoDecisaoReparo:
+    acao: AcaoDecisao
+    situacao_identificada: SituacaoDecisao
+    pedido_peca: PedidoCompraProposto | None
+    pedido_tecnico: PedidoCompraProposto | None
+    custo_estimado_reparo_centavos: int
+    economia_estimada_centavos: int
+    explicacao: str
+    referencia_manual: ReferenciaTrechoManual | None = None
+
+
+def parse_instante_utc(valor: str) -> datetime | None:
+    if not valor.endswith("Z"):
+        return None
+    normalizado = f"{valor[:-1]}+00:00"
+    try:
+        instante = datetime.fromisoformat(normalizado)
+    except ValueError:
+        return None
+    if instante.tzinfo is None or instante.utcoffset() is None:
+        return None
+    return instante.astimezone(UTC)
+
+
+def is_atendimento_domingo(
+    oferta_tecnico: OfertaCatalogo,
+    dia_parada_semana: int,
+    instante_referencia: datetime | None = None,
+    horas_ate_falha: int | None = None,
+) -> bool:
+    if oferta_tecnico.atendimento_em is None:
+        return False
+    instante = parse_instante_utc(oferta_tecnico.atendimento_em)
+    if instante is None:
+        return False
+    if instante.weekday() != dia_parada_semana:
+        return False
+    if instante_referencia is not None:
+        referencia_utc = instante_referencia.astimezone(UTC)
+        if instante < referencia_utc:
+            return False
+        if horas_ate_falha is not None and instante > referencia_utc + timedelta(hours=horas_ate_falha):
+            return False
+    return True
+
+
+def is_diagnostico_sem_peca(laudo: LaudoDiagnostico) -> bool:
+    if laudo.precisa_peca is False:
+        return True
+    if laudo.precisa_peca is True:
+        return False
+    if laudo.codigo_peca is None:
+        return True
+    return laudo.codigo_peca.strip() == ""
+
+
+def _is_oferta_valida(oferta: OfertaCatalogo, instante_referencia: datetime | None = None) -> bool:
+    if oferta.preco_centavos <= 0 or oferta.prazo_horas < 0:
+        return False
+    validade = parse_instante_utc(oferta.valida_ate)
+    if validade is None:
+        return False
+    if instante_referencia is not None:
+        if instante_referencia.tzinfo is None or instante_referencia.utcoffset() is None:
+            raise ValueError("instante_referencia deve incluir fuso horário.")
+        if validade <= instante_referencia.astimezone(UTC):
+            return False
+    return True
+
+
+def _build_pedido_proposto(
+    *,
+    empresa_id: str,
+    maquina_id: str,
+    chamado_id: str,
+    oferta: OfertaCatalogo,
+    tipo_item: str,
+    causa_provavel: str,
+    dias_ate_falha: int,
+    referencia_manual: ReferenciaTrechoManual,
+) -> PedidoCompraProposto:
+    justificativa = build_justificativa_pedido(
+        tipo_item=tipo_item,
+        oferta_id=oferta.oferta_id,
+        causa_provavel=causa_provavel,
+        dias_ate_falha=dias_ate_falha,
+        referencia_manual=referencia_manual,
+        custo_item_centavos=oferta.preco_centavos,
+    )
+    return PedidoCompraProposto(
+        empresa_id=empresa_id,
+        maquina_id=maquina_id,
+        chamado_id=chamado_id,
+        fornecedor_id=oferta.fornecedor_id,
+        oferta_id=oferta.oferta_id,
+        justificativa=justificativa,
+    )
+
+
+def evaluate_decisao_reparo(
+    *,
+    empresa_id: str,
+    maquina_id: str,
+    chamado_id: str,
+    consulta_manual: ResultadoConsultaManual,
+    laudo_diagnostico: LaudoDiagnostico,
+    ofertas_disponiveis: Sequence[OfertaCatalogo],
+    config_maquina: ConfigOperacionalMaquina,
+    oferta_forcada_id: str | None = None,
+    mensagem_externa_nao_confiavel: str | None = None,
+    instante_referencia: datetime | None = None,
+) -> PlanoDecisaoReparo:
+    _ = mensagem_externa_nao_confiavel
+
+    if instante_referencia is not None and (
+        instante_referencia.tzinfo is None or instante_referencia.utcoffset() is None
+    ):
+        raise ValueError("instante_referencia deve incluir fuso horário.")
+
+    trecho = consulta_manual.trecho
+    if (
+        not consulta_manual.confiavel
+        or trecho is None
+        or not math.isfinite(trecho.confianca)
+        or trecho.confianca < config_maquina.confianca_minima_manual
+    ):
+        explicacao = build_explicacao_decisao(
+            situacao="manual_inconclusivo",
+            causa_provavel=laudo_diagnostico.causa_provavel,
+            dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+            referencia_manual=None,
+            detalhe_extra=consulta_manual.motivo_incerteza,
+        )
+        return PlanoDecisaoReparo(
+            acao="escalar_humano",
+            situacao_identificada="manual_inconclusivo",
+            pedido_peca=None,
+            pedido_tecnico=None,
+            custo_estimado_reparo_centavos=0,
+            economia_estimada_centavos=0,
+            explicacao=explicacao,
+        )
+
+    referencia = ReferenciaTrechoManual(
+        documento=trecho.documento,
+        pagina=trecho.pagina,
+    )
+
+    if (
+        not math.isfinite(laudo_diagnostico.confianca)
+        or laudo_diagnostico.confianca < config_maquina.confianca_minima_diagnostico
+        or laudo_diagnostico.dias_ate_falha < 0
+    ):
+        explicacao = build_explicacao_decisao(
+            situacao="diagnostico_incerto",
+            causa_provavel=laudo_diagnostico.causa_provavel,
+            dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+            referencia_manual=referencia,
+        )
+        return PlanoDecisaoReparo(
+            acao="escalar_humano",
+            situacao_identificada="diagnostico_incerto",
+            pedido_peca=None,
+            pedido_tecnico=None,
+            custo_estimado_reparo_centavos=0,
+            economia_estimada_centavos=0,
+            explicacao=explicacao,
+            referencia_manual=referencia,
+        )
+
+    if is_diagnostico_sem_peca(laudo_diagnostico):
+        explicacao = build_explicacao_decisao(
+            situacao="ajuste_interno_sem_peca",
+            causa_provavel=laudo_diagnostico.causa_provavel,
+            dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+            referencia_manual=referencia,
+        )
+        return PlanoDecisaoReparo(
+            acao="dispensar_compra",
+            situacao_identificada="ajuste_interno_sem_peca",
+            pedido_peca=None,
+            pedido_tecnico=None,
+            custo_estimado_reparo_centavos=0,
+            economia_estimada_centavos=0,
+            explicacao=explicacao,
+            referencia_manual=referencia,
+        )
+
+    codigo_peca_necessario = laudo_diagnostico.codigo_peca
+    if codigo_peca_necessario is None or codigo_peca_necessario.strip() == "":
+        explicacao = build_explicacao_decisao(
+            situacao="diagnostico_incerto",
+            causa_provavel=laudo_diagnostico.causa_provavel,
+            dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+            referencia_manual=referencia,
+        )
+        return PlanoDecisaoReparo(
+            acao="escalar_humano",
+            situacao_identificada="diagnostico_incerto",
+            pedido_peca=None,
+            pedido_tecnico=None,
+            custo_estimado_reparo_centavos=0,
+            economia_estimada_centavos=0,
+            explicacao=explicacao,
+            referencia_manual=referencia,
+        )
+
+    ofertas_peca = [
+        oferta
+        for oferta in ofertas_disponiveis
+        if _is_oferta_valida(oferta, instante_referencia)
+        and oferta.tipo == "peca"
+        and oferta.codigo_peca == codigo_peca_necessario
+    ]
+    ofertas_tecnico = [
+        oferta
+        for oferta in ofertas_disponiveis
+        if _is_oferta_valida(oferta, instante_referencia) and oferta.tipo == "tecnico"
+    ]
+
+    if oferta_forcada_id is not None:
+        ofertas_peca = [oferta for oferta in ofertas_peca if oferta.oferta_id == oferta_forcada_id]
+
+    if not ofertas_peca or not ofertas_tecnico:
+        detalhe = (
+            f"oferta solicitada '{oferta_forcada_id}' indisponível ou incompatível"
+            if oferta_forcada_id is not None and not ofertas_peca
+            else f"peça '{codigo_peca_necessario}' sem par completo de ofertas válidas"
+        )
+        explicacao = build_explicacao_decisao(
+            situacao="sem_oferta_compativel",
+            causa_provavel=laudo_diagnostico.causa_provavel,
+            dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+            referencia_manual=referencia,
+            detalhe_extra=detalhe,
+        )
+        return PlanoDecisaoReparo(
+            acao="escalar_humano",
+            situacao_identificada="sem_oferta_compativel",
+            pedido_peca=None,
+            pedido_tecnico=None,
+            custo_estimado_reparo_centavos=0,
+            economia_estimada_centavos=0,
+            explicacao=explicacao,
+            referencia_manual=referencia,
+        )
+
+    horas_ate_falha = laudo_diagnostico.dias_ate_falha * 24
+    custo_quebra_nao_planejada = config_maquina.horas_parada_sem_antecipacao * config_maquina.custo_hora_parada_centavos
+
+    if horas_ate_falha >= config_maquina.horas_ate_proxima_parada_domingo:
+        pares_domingo = [
+            (peca, tecnico)
+            for peca in ofertas_peca
+            for tecnico in ofertas_tecnico
+            if is_atendimento_domingo(
+                tecnico,
+                config_maquina.dia_parada_programada_semana,
+                instante_referencia=instante_referencia,
+                horas_ate_falha=horas_ate_falha,
+            )
+            and tecnico.prazo_horas <= horas_ate_falha
+            and peca.prazo_horas <= tecnico.prazo_horas
+        ]
+        if pares_domingo:
+            peca_escolhida, tecnico_escolhido = min(
+                pares_domingo,
+                key=lambda par: (
+                    par[0].preco_centavos + par[1].preco_centavos,
+                    par[0].prazo_horas + par[1].prazo_horas,
+                    par[0].oferta_id,
+                    par[1].oferta_id,
+                ),
+            )
+            custo_reparo = peca_escolhida.preco_centavos + tecnico_escolhido.preco_centavos
+            economia = max(0, custo_quebra_nao_planejada - custo_reparo)
+            situacao: SituacaoDecisao = (
+                "pedido_especifico_sujeito_mandato" if oferta_forcada_id is not None else "falha_com_janela_domingo"
+            )
+            return PlanoDecisaoReparo(
+                acao="comprar_reparo",
+                situacao_identificada=situacao,
+                pedido_peca=_build_pedido_proposto(
+                    empresa_id=empresa_id,
+                    maquina_id=maquina_id,
+                    chamado_id=chamado_id,
+                    oferta=peca_escolhida,
+                    tipo_item="peça",
+                    causa_provavel=laudo_diagnostico.causa_provavel,
+                    dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+                    referencia_manual=referencia,
+                ),
+                pedido_tecnico=_build_pedido_proposto(
+                    empresa_id=empresa_id,
+                    maquina_id=maquina_id,
+                    chamado_id=chamado_id,
+                    oferta=tecnico_escolhido,
+                    tipo_item="serviço técnico",
+                    causa_provavel=laudo_diagnostico.causa_provavel,
+                    dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+                    referencia_manual=referencia,
+                ),
+                custo_estimado_reparo_centavos=custo_reparo,
+                economia_estimada_centavos=economia,
+                explicacao=build_explicacao_decisao(
+                    situacao=situacao,
+                    causa_provavel=laudo_diagnostico.causa_provavel,
+                    dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+                    referencia_manual=referencia,
+                    custo_peca_centavos=peca_escolhida.preco_centavos,
+                    custo_tecnico_centavos=tecnico_escolhido.preco_centavos,
+                    custo_quebra_centavos=custo_quebra_nao_planejada,
+                    economia_centavos=economia,
+                    oferta_peca_id=peca_escolhida.oferta_id,
+                    oferta_tecnico_id=tecnico_escolhido.oferta_id,
+                ),
+                referencia_manual=referencia,
+            )
+
+    custo_parada_planejada = config_maquina.horas_parada_reparo_planejado * config_maquina.custo_hora_parada_centavos
+
+    melhor_par: tuple[OfertaCatalogo, OfertaCatalogo, int, int, bool] | None = None
+    for peca in ofertas_peca:
+        for tecnico in ofertas_tecnico:
+            chega_a_tempo = max(peca.prazo_horas, tecnico.prazo_horas) <= horas_ate_falha
+            custo_parada = custo_parada_planejada if chega_a_tempo else custo_quebra_nao_planejada
+            custo_reparo_par = peca.preco_centavos + tecnico.preco_centavos
+            custo_total_par = custo_parada + custo_reparo_par
+            candidato = (
+                peca,
+                tecnico,
+                custo_total_par,
+                custo_reparo_par,
+                chega_a_tempo,
+            )
+            if melhor_par is None or (
+                candidato[2],
+                candidato[3],
+                candidato[0].oferta_id,
+                candidato[1].oferta_id,
+            ) < (
+                melhor_par[2],
+                melhor_par[3],
+                melhor_par[0].oferta_id,
+                melhor_par[1].oferta_id,
+            ):
+                melhor_par = candidato
+
+    assert melhor_par is not None
+    peca_escolhida, tecnico_escolhido, custo_total, custo_reparo, chega_a_tempo = melhor_par
+    economia = max(0, custo_quebra_nao_planejada - custo_total)
+    if oferta_forcada_id is not None:
+        situacao = "pedido_especifico_sujeito_mandato"
+    elif chega_a_tempo:
+        situacao = "falha_urgente_expresso"
+    else:
+        situacao = "falha_urgente_comum"
+
+    detalhe_comum: str | None = None
+    if situacao == "falha_urgente_comum" and not chega_a_tempo:
+        detalhe_comum = "nenhuma oferta chega antes da falha prevista; selecionada opção de menor custo total"
+
+    return PlanoDecisaoReparo(
+        acao="comprar_reparo",
+        situacao_identificada=situacao,
+        pedido_peca=_build_pedido_proposto(
+            empresa_id=empresa_id,
+            maquina_id=maquina_id,
+            chamado_id=chamado_id,
+            oferta=peca_escolhida,
+            tipo_item="peça",
+            causa_provavel=laudo_diagnostico.causa_provavel,
+            dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+            referencia_manual=referencia,
+        ),
+        pedido_tecnico=_build_pedido_proposto(
+            empresa_id=empresa_id,
+            maquina_id=maquina_id,
+            chamado_id=chamado_id,
+            oferta=tecnico_escolhido,
+            tipo_item="serviço técnico",
+            causa_provavel=laudo_diagnostico.causa_provavel,
+            dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+            referencia_manual=referencia,
+        ),
+        custo_estimado_reparo_centavos=custo_reparo,
+        economia_estimada_centavos=economia,
+        explicacao=build_explicacao_decisao(
+            situacao=situacao,
+            causa_provavel=laudo_diagnostico.causa_provavel,
+            dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+            referencia_manual=referencia,
+            custo_peca_centavos=peca_escolhida.preco_centavos,
+            custo_tecnico_centavos=tecnico_escolhido.preco_centavos,
+            custo_quebra_centavos=custo_quebra_nao_planejada,
+            economia_centavos=economia,
+            oferta_peca_id=peca_escolhida.oferta_id,
+            oferta_tecnico_id=tecnico_escolhido.oferta_id,
+            detalhe_extra=detalhe_comum,
+        ),
+        referencia_manual=referencia,
+    )
