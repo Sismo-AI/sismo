@@ -33,7 +33,13 @@ A decisão do [ADR 0004](../adr/0004-guardar-as-chaves-dos-mandatos-no-kms.md) s
 1. **O log do SDK sai de três módulos.** Desligar `_log_event` em `mandate`, `payment_mandate_chain` e `checkout_mandate_chain`. Desligar só o primeiro não basta.
 2. **`payment.agent_recurrence` precisa ser convertido para JSON** antes de serializar.
 3. **A assinatura usa um detalhe interno do `jwcrypto`** (`get_op_key`). Manter a versão fixada e um teste que assina e verifica.
-4. **Mandato alterado gera erros diferentes.** O SDK recusa com `InvalidJWSSignature` ou com `ValueError`, conforme o trecho alterado. A verificação precisa tratar os dois como recusa.
+4. **O `verify` do SDK pode não dar erro com um mandato alterado.** A recusa precisa ser tratada no `verify` e no `PaymentMandateChain.parse`:
+
+   | Alteração | Onde é recusada | Erro |
+   |---|---|---|
+   | Valor da compra | `parse` (o `verify` retorna com `delegate_payload` vazio) | `ValidationError` |
+   | Limite da autorização | `verify` | `ValueError` |
+   | Conteúdo assinado (`iat`) | `verify` | `InvalidJWSSignature` |
 
 ## Limites da prova
 

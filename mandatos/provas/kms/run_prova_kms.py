@@ -249,7 +249,8 @@ def run_prova(kms: Any) -> int:
         agente = load_chave(kms, chaves[1])
         resultados = check_mandatos(usuario, agente)
         total = usuario.assinador.total_assinaturas + agente.assinador.total_assinaturas
-        resultados.append(("As assinaturas passaram pelas duas chaves", total >= 2))
+        usou_as_duas = all(chave.assinador.total_assinaturas > 0 for chave in (usuario, agente))
+        resultados.append(("As assinaturas passaram pelas duas chaves", usou_as_duas))
         resultados.append(("O SDK não gravou o mandato em log", read_tamanho_log() == log_antes))
         print(f"Chamadas de Sign no KMS: {total}")
     except (BotoCoreError, ClientError) as erro:
