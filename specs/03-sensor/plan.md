@@ -33,7 +33,7 @@ Duas Lambdas internas, com permissões separadas: `comando` (simular falha e nor
 
 - **Estado:** uma linha por máquina no DynamoDB, com situação, chamado, alerta e se o envio terminou.
 - **Simular falha:** grava o estado só se a máquina estiver normal, envia o alerta e marca o envio, com a condição de o `chamadoId` ainda ser o mesmo. Se já houver falha sem envio concluído, repete o mesmo alerta.
-- **Normalizar:** envia antes o alerta que faltar, volta a máquina ao normal e libera uma nova falha. A mudança só vale se o `chamadoId` ainda for o mesmo.
+- **Normalizar:** volta a máquina ao normal e libera uma nova falha. Se o alerta ainda não foi enviado, descarta e registra o motivo. A mudança só vale se o `chamadoId` ainda for o mesmo.
 - **Ler:** monta a leitura a partir do estado.
 - **Fila:** endereço em `ALERTAS_FILA_URL`, combinado com a frente 2.
 

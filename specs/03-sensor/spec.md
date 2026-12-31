@@ -21,7 +21,7 @@ Regra da frente: usar o valor que o repositório já define. Quando não há um,
 | Limite normal | 4,5 mm/s | `limiteNormal` nos exemplos de `contratos/` e início da Zona D na página 3 do manual | Definido no repositório |
 | Vibração na falha | 7,8 mm/s | Exemplo de alerta em `contratos/` | Definido no repositório |
 | Vibração normal | 2,1 mm/s | Exemplo de leitura em `contratos/`. Fica dentro dos 2,8 mm/s que a página 15 do manual pede para encerrar o chamado | Definido no repositório |
-| Botões "simular falha" e "normalizar" | Os dois comandos do formato `comando-sensor` | `contratos/` e spec da frente 6 (PR #45, ainda sem merge) | Definido no repositório |
+| Botões "simular falha" e "normalizar" | Os dois comandos do formato `comando-sensor` | `contratos/` e spec da frente 6 | Definido no repositório |
 | Tempo acima do limite | 15 segundos | O número vem da página 8 do manual, que tolera picos menores que 15 s só na rampa de aceleração e até o limite C/D (4,5 mm/s). Esperar 15 s em qualquer situação, com qualquer valor acima de 4,5, é escolha nossa | Inspirado no manual |
 | Leituras por alerta | 4, uma a cada 5 segundos | Cobre os 15 segundos do início ao fim | Escolha da frente |
 | Alertas por falha | 1, até a máquina normalizar | Combina com a regra de não cobrar duas vezes | Escolha da frente |
@@ -40,7 +40,7 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 4. Como agente, eu quero ler a vibração atual, para confirmar que o reparo funcionou, sem poder normalizar a máquina.
 5. Como pessoa que apresenta, eu quero simular a falha e a volta ao normal na hora, para mostrar a jornada em poucos minutos.
 6. Como fábrica, eu quero que um comando ou uma leitura para uma máquina de outra empresa seja recusado, para ninguém ver nem mexer nos meus dados.
-7. Como equipe de manutenção, eu quero que um alerta que não chegou à fila possa ser reenviado, para a falha não passar despercebida.
+7. Como equipe de manutenção, eu quero que um alerta que não chegou à fila possa ser reenviado enquanto a máquina estiver em falha, para ela não passar despercebida.
 
 ## Critérios de aceite
 
@@ -53,7 +53,7 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 - [ ] Depois de "normalizar", a leitura é de 2,1 mm/s, e uma nova falha abre outro chamado.
 - [ ] Repetir "normalizar" não causa erro.
 - [ ] Se o envio à fila falhar, repetir "simular falha" envia o mesmo alerta, com os mesmos identificadores.
-- [ ] Se o alerta ainda não foi enviado, "normalizar" envia antes. Se o envio falhar, a máquina continua em falha, e o erro é devolvido.
+- [ ] Se o alerta ainda não foi enviado, "normalizar" o descarta e registra o descarte. O alerta antigo não é enviado depois, para o agente não comprar com a máquina já normal.
 - [ ] O fim atrasado de um envio antigo não marca como enviado o alerta de uma falha mais nova.
 - [ ] Comando fora do formato, máquina desconhecida ou máquina de outra empresa é recusado, sem mudar o estado.
 - [ ] A leitura de máquina desconhecida ou de outra empresa é recusada.
@@ -88,9 +88,11 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 | Entrada da leitura em `contratos/README.md`, que hoje traz só `maquinaId` | Tarefa #46, com as frentes 4 e 6 | Acrescentar `empresaId` |
 | Resposta do comando, hoje sem formato | Tarefa #46, com a frente 6 | A `api` precisa distinguir sucesso, recusa e falha no envio |
 | Alerta repetido na fila | Frentes 2 e 4 | Reconhecer o mesmo `chamadoId` para não investigar duas vezes |
+| Alerta que chega com a máquina já normal, por atraso na fila | Frente 4 | Proposta: o agente lê a vibração antes da primeira compra e não compra se ela estiver normal |
+| "Normalizar" e simular de novo com um chamado em andamento | Frentes 4 e 6 | São dois chamados, e a chave `chamadoId:tipo` não impede comprar a mesma peça em cada um. Falta definir se o chamado anterior é encerrado antes de o novo comprar |
 | Momento em que o agente relê a vibração | Frentes 4 e 6 | A máquina só normaliza pelo botão, depois da contratação do técnico |
 | Lista de leituras da última hora | Tarefa #46 | Entra depois que o formato existir |
-| Etapas do sensor no histórico | Tarefa #35 e ADR 0011 (proposta, PR #45) | Entra depois que o formato mudar |
+| Etapas do sensor no histórico | Tarefa #35 e ADR 0011 | Entra depois que o formato mudar |
 
 ## Fora de escopo
 
