@@ -56,9 +56,9 @@ def build_explicacao_decisao(
             f"para orientar o reparo de '{causa_provavel}'.{extra}"
         )
     elif situacao == "diagnostico_incerto":
+        motivo = detalhe_extra or "apresentou confiança abaixo do mínimo exigido"
         texto = (
-            f"Escalonado para equipe humana: diagnóstico '{causa_provavel}' ({ref}) "
-            f"apresentou confiança abaixo do mínimo exigido. Nenhuma compra proposta."
+            f"Escalonado para equipe humana: diagnóstico '{causa_provavel}' ({ref}) {motivo}. Nenhuma compra proposta."
         )
     elif situacao == "ajuste_interno_sem_peca":
         texto = (
@@ -82,8 +82,8 @@ def build_explicacao_decisao(
         )
     elif situacao == "falha_urgente_expresso":
         texto = (
-            f"Falha iminente em {dias_ate_falha} dia(s) por '{causa_provavel}' ({ref}). "
-            f"Atendimento expresso {oferta_peca_id} "
+            f"Falha prevista em {dias_ate_falha} dia(s) por '{causa_provavel}' ({ref}). "
+            f"Reparo antes da falha com {oferta_peca_id} "
             f"({format_centavos_brl(custo_peca_centavos)}) e {oferta_tecnico_id} "
             f"({format_centavos_brl(custo_tecnico_centavos)}) evita parada longa "
             f"({format_centavos_brl(custo_quebra_centavos)}), economia líquida de "

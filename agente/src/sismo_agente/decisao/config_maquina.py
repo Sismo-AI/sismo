@@ -9,7 +9,7 @@ class ConfigOperacionalMaquina:
     horas_parada_sem_antecipacao: int = 8
     horas_parada_reparo_planejado: int = 1
     dia_parada_programada_semana: int = 6
-    horas_ate_proxima_parada_domingo: int = 96
+    horas_ate_proxima_parada_domingo: int = 72
     confianca_minima_manual: float = 0.65
     confianca_minima_diagnostico: float = 0.70
 
@@ -35,7 +35,7 @@ CONFIGS_MAQUINAS: dict[str, ConfigOperacionalMaquina] = {
         horas_parada_sem_antecipacao=8,
         horas_parada_reparo_planejado=1,
         dia_parada_programada_semana=6,
-        horas_ate_proxima_parada_domingo=96,
+        horas_ate_proxima_parada_domingo=72,
         confianca_minima_manual=0.65,
         confianca_minima_diagnostico=0.70,
     )

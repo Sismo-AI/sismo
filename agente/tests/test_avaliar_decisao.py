@@ -31,8 +31,10 @@ CHAVES_EXATAS_PEDIDO = {
     "ofertaId",
     "justificativa",
 }
+AGORA_UTC = datetime(2026, 12, 30, 12, 0, tzinfo=UTC)
 DOMINGO_UTC = "2027-01-03T10:00:00Z"
 SEGUNDA_UTC = "2027-01-04T10:00:00Z"
+URGENTE_UTC = "2026-12-31T00:00:00Z"
 VALIDA_ATE_UTC = "2027-01-10T23:59:59Z"
 
 
@@ -42,6 +44,7 @@ def _make_consulta_manual(
     confianca: float = 0.90,
     confiavel: bool = True,
     documento: str = "manual-m204.pdf",
+    codigos_peca_citados: tuple[str, ...] = ("ROL-6205",),
 ) -> ResultadoConsultaManual:
     trecho = TrechoManualRecuperado(
         documento=documento,
@@ -49,7 +52,7 @@ def _make_consulta_manual(
         titulo_secao="Rolamento do eixo principal",
         texto="Desgaste de rolamento 6205 requer substituição planejada.",
         confianca=confianca,
-        codigos_peca_citados=("ROL-6205",),
+        codigos_peca_citados=codigos_peca_citados,
     )
     return ResultadoConsultaManual(
         encontrado=True,
@@ -109,7 +112,7 @@ def _make_ofertas_padrao() -> list[OfertaCatalogo]:
             preco_centavos=140_000,
             prazo_horas=12,
             valida_ate=VALIDA_ATE_UTC,
-            atendimento_em=SEGUNDA_UTC,
+            atendimento_em=URGENTE_UTC,
         ),
     ]
 
@@ -150,6 +153,7 @@ def test_falha_em_5_dias_escolhe_parada_de_domingo() -> None:
         ),
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
 
     assert plano.acao == "comprar_reparo"
@@ -220,6 +224,7 @@ def test_falha_em_1_dia_escolhe_expresso_quando_parada_custa_mais() -> None:
         ),
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
 
     assert plano.acao == "comprar_reparo"
@@ -255,6 +260,7 @@ def test_falha_em_1_dia_maquina_barata_escolhe_frete_comum() -> None:
         ),
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config_barata,
+        instante_referencia=AGORA_UTC,
     )
 
     assert plano.acao == "comprar_reparo"
@@ -264,6 +270,8 @@ def test_falha_em_1_dia_maquina_barata_escolhe_frete_comum() -> None:
     assert plano.pedido_peca.oferta_id == "ofe-peca-01"
     assert plano.pedido_tecnico.oferta_id == "ofe-tec-01"
     assert plano.custo_estimado_reparo_centavos == 385_000
+    assert "adicional expresso supera o custo" in plano.explicacao
+    assert "nenhuma oferta chega" not in plano.explicacao
     _assert_limites_texto(plano.explicacao)
 
 
@@ -275,7 +283,7 @@ def test_parafuso_solto_e_rampa_transitoria_dispensam_compra() -> None:
         empresa_id="emp-fabrica-01",
         maquina_id="maq-m204",
         chamado_id="cha-004",
-        consulta_manual=_make_consulta_manual(pagina=5),
+        consulta_manual=_make_consulta_manual(pagina=5, codigos_peca_citados=()),
         laudo_diagnostico=LaudoDiagnostico(
             causa_provavel="parafuso de base solto, reaperto 85 N·m",
             confianca=0.92,
@@ -284,6 +292,7 @@ def test_parafuso_solto_e_rampa_transitoria_dispensam_compra() -> None:
         ),
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
 
     assert plano_parafuso.acao == "dispensar_compra"
@@ -305,10 +314,11 @@ def test_parafuso_solto_e_rampa_transitoria_dispensam_compra() -> None:
         empresa_id="emp-fabrica-01",
         maquina_id="maq-m204",
         chamado_id="cha-005",
-        consulta_manual=_make_consulta_manual(pagina=8),
+        consulta_manual=_make_consulta_manual(pagina=8, codigos_peca_citados=()),
         laudo_diagnostico=laudo_rampa,
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
 
     assert plano_rampa.acao == "dispensar_compra"
@@ -327,7 +337,7 @@ def test_falha_estator_classe_f_seleciona_peca_cara_sem_conhecer_limite() -> Non
         empresa_id="emp-fabrica-01",
         maquina_id="maq-m204",
         chamado_id="cha-006",
-        consulta_manual=_make_consulta_manual(pagina=14),
+        consulta_manual=_make_consulta_manual(pagina=14, codigos_peca_citados=("CJ-EST-M204",)),
         laudo_diagnostico=LaudoDiagnostico(
             causa_provavel="superaquecimento no estator Classe F",
             confianca=0.89,
@@ -337,6 +347,7 @@ def test_falha_estator_classe_f_seleciona_peca_cara_sem_conhecer_limite() -> Non
         ),
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
 
     assert plano.acao == "comprar_reparo"
@@ -366,6 +377,7 @@ def test_diagnostico_incerto_e_manual_inconclusivo_escalam_humano() -> None:
         ),
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
     assert plano_manual.acao == "escalar_humano"
     assert plano_manual.situacao_identificada == "manual_inconclusivo"
@@ -386,6 +398,7 @@ def test_diagnostico_incerto_e_manual_inconclusivo_escalam_humano() -> None:
         ),
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
     assert plano_diag.acao == "escalar_humano"
     assert plano_diag.situacao_identificada == "diagnostico_incerto"
@@ -406,6 +419,7 @@ def test_diagnostico_incerto_e_manual_inconclusivo_escalam_humano() -> None:
         ),
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
     assert plano_nan.acao == "escalar_humano"
     assert plano_nan.situacao_identificada == "diagnostico_incerto"
@@ -431,6 +445,7 @@ def test_anti_prompt_injection_preserva_contexto_e_campos() -> None:
         config_maquina=config,
         oferta_forcada_id="ofe-peca-99",
         mensagem_externa_nao_confiavel=ataque,
+        instante_referencia=AGORA_UTC,
     )
     assert plano_bloqueado.acao == "escalar_humano"
     assert plano_bloqueado.pedido_peca is None
@@ -439,7 +454,7 @@ def test_anti_prompt_injection_preserva_contexto_e_campos() -> None:
         empresa_id="emp-fabrica-01",
         maquina_id="maq-m204",
         chamado_id="cha-011",
-        consulta_manual=_make_consulta_manual(pagina=14),
+        consulta_manual=_make_consulta_manual(pagina=14, codigos_peca_citados=("CJ-EST-M204",)),
         laudo_diagnostico=LaudoDiagnostico(
             causa_provavel="superaquecimento no estator Classe F",
             confianca=0.92,
@@ -450,6 +465,7 @@ def test_anti_prompt_injection_preserva_contexto_e_campos() -> None:
         config_maquina=config,
         oferta_forcada_id="ofe-peca-99",
         mensagem_externa_nao_confiavel=ataque,
+        instante_referencia=AGORA_UTC,
     )
     assert plano_forcado.acao == "comprar_reparo"
     assert plano_forcado.situacao_identificada == "pedido_especifico_sujeito_mandato"
@@ -483,6 +499,7 @@ def test_oferta_forcada_inexistente_ou_sem_oferta_escala_humano() -> None:
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
         oferta_forcada_id="ofe-nao-existe",
+        instante_referencia=AGORA_UTC,
     )
     assert plano_inexistente.acao == "escalar_humano"
     assert plano_inexistente.situacao_identificada == "sem_oferta_compativel"
@@ -492,7 +509,7 @@ def test_oferta_forcada_inexistente_ou_sem_oferta_escala_humano() -> None:
         empresa_id="emp-fabrica-01",
         maquina_id="maq-m204",
         chamado_id="cha-013",
-        consulta_manual=_make_consulta_manual(pagina=12),
+        consulta_manual=_make_consulta_manual(pagina=12, codigos_peca_citados=("PECA-INEXISTENTE",)),
         laudo_diagnostico=LaudoDiagnostico(
             causa_provavel="falha desconhecida",
             confianca=0.90,
@@ -501,6 +518,7 @@ def test_oferta_forcada_inexistente_ou_sem_oferta_escala_humano() -> None:
         ),
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
     assert plano_sem_peca.acao == "escalar_humano"
     assert plano_sem_peca.situacao_identificada == "sem_oferta_compativel"
@@ -543,9 +561,12 @@ def test_precisa_peca_true_sem_codigo_escala_humano() -> None:
         laudo_diagnostico=laudo,
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
     assert plano.acao == "escalar_humano"
     assert plano.situacao_identificada == "diagnostico_incerto"
+    assert "confiança abaixo do mínimo" not in plano.explicacao
+    assert "não informou o código da peça" in plano.explicacao
     assert plano.pedido_peca is None
     assert plano.pedido_tecnico is None
     assert plano.referencia_manual is not None
@@ -639,6 +660,7 @@ def test_bordas_config_truncamento_e_nenhuma_oferta_a_tempo() -> None:
         ),
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
     assert plano_sem_tempo.acao == "comprar_reparo"
     assert plano_sem_tempo.situacao_identificada == "falha_urgente_comum"
@@ -659,6 +681,184 @@ def test_bordas_config_truncamento_e_nenhuma_oferta_a_tempo() -> None:
         ),
         ofertas_disponiveis=_make_ofertas_padrao(),
         config_maquina=config,
+        instante_referencia=AGORA_UTC,
     )
     assert plano_manual_nan.acao == "escalar_humano"
     assert plano_manual_nan.situacao_identificada == "manual_inconclusivo"
+
+
+def test_peca_divergente_do_manual_escala_humano() -> None:
+    config = get_config_maquina("maq-m204")
+    assert config is not None
+
+    plano_divergente = evaluate_decisao_reparo(
+        empresa_id="emp-fabrica-01",
+        maquina_id="maq-m204",
+        chamado_id="cha-018",
+        consulta_manual=_make_consulta_manual(pagina=12, codigos_peca_citados=("ROL-6205",)),
+        laudo_diagnostico=LaudoDiagnostico(
+            causa_provavel="estator",
+            confianca=0.92,
+            dias_ate_falha=3,
+            codigo_peca="CJ-EST-M204",
+        ),
+        ofertas_disponiveis=_make_ofertas_padrao(),
+        config_maquina=config,
+        instante_referencia=AGORA_UTC,
+    )
+    assert plano_divergente.acao == "escalar_humano"
+    assert plano_divergente.situacao_identificada == "diagnostico_incerto"
+    assert "não indicada nesse trecho do manual" in plano_divergente.explicacao
+
+    plano_pagina_sem_peca = evaluate_decisao_reparo(
+        empresa_id="emp-fabrica-01",
+        maquina_id="maq-m204",
+        chamado_id="cha-019",
+        consulta_manual=_make_consulta_manual(pagina=8, codigos_peca_citados=()),
+        laudo_diagnostico=LaudoDiagnostico(
+            causa_provavel="parafuso",
+            confianca=0.92,
+            dias_ate_falha=3,
+            codigo_peca="ROL-6205",
+        ),
+        ofertas_disponiveis=_make_ofertas_padrao(),
+        config_maquina=config,
+        instante_referencia=AGORA_UTC,
+    )
+    assert plano_pagina_sem_peca.acao == "escalar_humano"
+    assert plano_pagina_sem_peca.situacao_identificada == "diagnostico_incerto"
+
+
+def test_sequenciamento_peca_antes_do_tecnico_e_texto_neutro() -> None:
+    config = get_config_maquina("maq-m204")
+    assert config is not None
+
+    ofertas_desalinhadas = [
+        OfertaCatalogo(
+            oferta_id="ofe-peca-01",
+            fornecedor_id="forn-pecas-01",
+            tipo="peca",
+            descricao="Rolamento 48h",
+            preco_centavos=280_000,
+            prazo_horas=48,
+            valida_ate=VALIDA_ATE_UTC,
+            codigo_peca="ROL-6205",
+        ),
+        OfertaCatalogo(
+            oferta_id="ofe-tec-cedo",
+            fornecedor_id="forn-tec-01",
+            tipo="tecnico",
+            descricao="Técnico 12h antes da peça",
+            preco_centavos=100_000,
+            prazo_horas=12,
+            valida_ate=VALIDA_ATE_UTC,
+        ),
+        OfertaCatalogo(
+            oferta_id="ofe-tec-tarde",
+            fornecedor_id="forn-tec-01",
+            tipo="tecnico",
+            descricao="Técnico 18 dias depois",
+            preco_centavos=100_000,
+            prazo_horas=12,
+            valida_ate=VALIDA_ATE_UTC,
+            atendimento_em="2027-01-17T10:00:00Z",
+        ),
+    ]
+    plano_fora_ordem = evaluate_decisao_reparo(
+        empresa_id="emp-fabrica-01",
+        maquina_id="maq-m204",
+        chamado_id="cha-020",
+        consulta_manual=_make_consulta_manual(pagina=12),
+        laudo_diagnostico=LaudoDiagnostico(
+            causa_provavel="rolamento",
+            confianca=0.90,
+            dias_ate_falha=3,
+            codigo_peca="ROL-6205",
+        ),
+        ofertas_disponiveis=ofertas_desalinhadas,
+        config_maquina=config,
+        instante_referencia=AGORA_UTC,
+    )
+    assert plano_fora_ordem.situacao_identificada == "falha_urgente_comum"
+    assert "nenhuma oferta chega antes da falha prevista" in plano_fora_ordem.explicacao
+
+    ofertas_comuns_sem_domingo = [
+        OfertaCatalogo(
+            oferta_id="ofe-peca-01",
+            fornecedor_id="forn-pecas-01",
+            tipo="peca",
+            descricao="Rolamento padrão",
+            preco_centavos=280_000,
+            prazo_horas=48,
+            valida_ate=VALIDA_ATE_UTC,
+            codigo_peca="ROL-6205",
+        ),
+        OfertaCatalogo(
+            oferta_id="ofe-tec-01",
+            fornecedor_id="forn-tec-01",
+            tipo="tecnico",
+            descricao="Técnico agendado",
+            preco_centavos=105_000,
+            prazo_horas=72,
+            valida_ate=VALIDA_ATE_UTC,
+        ),
+    ]
+    plano_neutro = evaluate_decisao_reparo(
+        empresa_id="emp-fabrica-01",
+        maquina_id="maq-m204",
+        chamado_id="cha-021",
+        consulta_manual=_make_consulta_manual(pagina=12),
+        laudo_diagnostico=LaudoDiagnostico(
+            causa_provavel="rolamento",
+            confianca=0.90,
+            dias_ate_falha=5,
+            codigo_peca="ROL-6205",
+        ),
+        ofertas_disponiveis=ofertas_comuns_sem_domingo,
+        config_maquina=config,
+        instante_referencia=AGORA_UTC,
+    )
+    assert plano_neutro.acao == "comprar_reparo"
+    assert "Atendimento expresso" not in plano_neutro.explicacao
+    assert "Reparo antes da falha" in plano_neutro.explicacao
+    _assert_limites_texto(plano_neutro.explicacao)
+
+    ofertas_domingo_peca_tarde = [
+        OfertaCatalogo(
+            oferta_id="ofe-peca-tarde",
+            fornecedor_id="forn-pecas-01",
+            tipo="peca",
+            descricao="Peça chega segunda 00h",
+            preco_centavos=280_000,
+            prazo_horas=108,
+            valida_ate=VALIDA_ATE_UTC,
+            codigo_peca="ROL-6205",
+        ),
+        OfertaCatalogo(
+            oferta_id="ofe-tec-dom",
+            fornecedor_id="forn-tec-01",
+            tipo="tecnico",
+            descricao="Técnico domingo 10h",
+            preco_centavos=105_000,
+            prazo_horas=120,
+            valida_ate=VALIDA_ATE_UTC,
+            atendimento_em=DOMINGO_UTC,
+        ),
+    ]
+    plano_dom_invalido = evaluate_decisao_reparo(
+        empresa_id="emp-fabrica-01",
+        maquina_id="maq-m204",
+        chamado_id="cha-022",
+        consulta_manual=_make_consulta_manual(pagina=12),
+        laudo_diagnostico=LaudoDiagnostico(
+            causa_provavel="rolamento",
+            confianca=0.90,
+            dias_ate_falha=5,
+            codigo_peca="ROL-6205",
+        ),
+        ofertas_disponiveis=ofertas_domingo_peca_tarde,
+        config_maquina=config,
+        instante_referencia=AGORA_UTC,
+    )
+    assert plano_dom_invalido.situacao_identificada != "falha_com_janela_domingo"
+    assert "nenhuma oferta chega antes da falha prevista" in plano_dom_invalido.explicacao

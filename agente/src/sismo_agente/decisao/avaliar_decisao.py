@@ -167,6 +167,34 @@ def _build_pedido_proposto(
     )
 
 
+def _get_instante_atendimento(
+    oferta_tecnico: OfertaCatalogo,
+    instante_referencia: datetime,
+) -> datetime | None:
+    referencia_utc = instante_referencia.astimezone(UTC)
+    if oferta_tecnico.atendimento_em is not None:
+        instante = parse_instante_utc(oferta_tecnico.atendimento_em)
+        if instante is None or instante < referencia_utc:
+            return None
+        return instante
+    return referencia_utc + timedelta(hours=oferta_tecnico.prazo_horas)
+
+
+def _is_par_sequenciado_no_prazo(
+    peca: OfertaCatalogo,
+    tecnico: OfertaCatalogo,
+    instante_referencia: datetime,
+    horas_ate_falha: int,
+) -> bool:
+    referencia_utc = instante_referencia.astimezone(UTC)
+    instante_chegada_peca = referencia_utc + timedelta(hours=peca.prazo_horas)
+    instante_atendimento = _get_instante_atendimento(tecnico, referencia_utc)
+    if instante_atendimento is None:
+        return False
+    instante_limite_falha = referencia_utc + timedelta(hours=horas_ate_falha)
+    return instante_chegada_peca <= instante_atendimento <= instante_limite_falha
+
+
 def evaluate_decisao_reparo(
     *,
     empresa_id: str,
@@ -176,15 +204,13 @@ def evaluate_decisao_reparo(
     laudo_diagnostico: LaudoDiagnostico,
     ofertas_disponiveis: Sequence[OfertaCatalogo],
     config_maquina: ConfigOperacionalMaquina,
+    instante_referencia: datetime,
     oferta_forcada_id: str | None = None,
     mensagem_externa_nao_confiavel: str | None = None,
-    instante_referencia: datetime | None = None,
 ) -> PlanoDecisaoReparo:
     _ = mensagem_externa_nao_confiavel
 
-    if instante_referencia is not None and (
-        instante_referencia.tzinfo is None or instante_referencia.utcoffset() is None
-    ):
+    if instante_referencia.tzinfo is None or instante_referencia.utcoffset() is None:
         raise ValueError("instante_referencia deve incluir fuso horário.")
 
     trecho = consulta_manual.trecho
@@ -263,6 +289,26 @@ def evaluate_decisao_reparo(
             causa_provavel=laudo_diagnostico.causa_provavel,
             dias_ate_falha=laudo_diagnostico.dias_ate_falha,
             referencia_manual=referencia,
+            detalhe_extra="indica necessidade de peça, mas não informou o código da peça",
+        )
+        return PlanoDecisaoReparo(
+            acao="escalar_humano",
+            situacao_identificada="diagnostico_incerto",
+            pedido_peca=None,
+            pedido_tecnico=None,
+            custo_estimado_reparo_centavos=0,
+            economia_estimada_centavos=0,
+            explicacao=explicacao,
+            referencia_manual=referencia,
+        )
+
+    if codigo_peca_necessario not in trecho.codigos_peca_citados:
+        explicacao = build_explicacao_decisao(
+            situacao="diagnostico_incerto",
+            causa_provavel=laudo_diagnostico.causa_provavel,
+            dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+            referencia_manual=referencia,
+            detalhe_extra=f"cita a peça '{codigo_peca_necessario}', não indicada nesse trecho do manual",
         )
         return PlanoDecisaoReparo(
             acao="escalar_humano",
@@ -329,8 +375,7 @@ def evaluate_decisao_reparo(
                 instante_referencia=instante_referencia,
                 horas_ate_falha=horas_ate_falha,
             )
-            and tecnico.prazo_horas <= horas_ate_falha
-            and peca.prazo_horas <= tecnico.prazo_horas
+            and _is_par_sequenciado_no_prazo(peca, tecnico, instante_referencia, horas_ate_falha)
         ]
         if pares_domingo:
             peca_escolhida, tecnico_escolhido = min(
@@ -390,9 +435,12 @@ def evaluate_decisao_reparo(
     custo_parada_planejada = config_maquina.horas_parada_reparo_planejado * config_maquina.custo_hora_parada_centavos
 
     melhor_par: tuple[OfertaCatalogo, OfertaCatalogo, int, int, bool] | None = None
+    alguma_chega_a_tempo = False
     for peca in ofertas_peca:
         for tecnico in ofertas_tecnico:
-            chega_a_tempo = max(peca.prazo_horas, tecnico.prazo_horas) <= horas_ate_falha
+            chega_a_tempo = _is_par_sequenciado_no_prazo(peca, tecnico, instante_referencia, horas_ate_falha)
+            if chega_a_tempo:
+                alguma_chega_a_tempo = True
             custo_parada = custo_parada_planejada if chega_a_tempo else custo_quebra_nao_planejada
             custo_reparo_par = peca.preco_centavos + tecnico.preco_centavos
             custo_total_par = custo_parada + custo_reparo_par
@@ -427,7 +475,7 @@ def evaluate_decisao_reparo(
         situacao = "falha_urgente_comum"
 
     detalhe_comum: str | None = None
-    if situacao == "falha_urgente_comum" and not chega_a_tempo:
+    if situacao == "falha_urgente_comum" and not alguma_chega_a_tempo:
         detalhe_comum = "nenhuma oferta chega antes da falha prevista; selecionada opção de menor custo total"
 
     return PlanoDecisaoReparo(
