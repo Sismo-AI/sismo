@@ -22,6 +22,9 @@ A decisão do [ADR 0004](../adr/0004-guardar-as-chaves-dos-mandatos-no-kms.md) s
 | Fornecedor fora da lista é recusado | OK |
 | Mandato fechado por outra chave é recusado | OK |
 | Autorização conferida com a chave errada é recusada | OK |
+| Valor da compra alterado depois de assinado é recusado | OK |
+| Limite da autorização alterado depois de assinado é recusado | OK |
+| Conteúdo assinado alterado é recusado | OK |
 | As assinaturas passaram pelas duas chaves | OK |
 | O SDK não gravou o mandato em log | OK |
 
@@ -30,6 +33,7 @@ A decisão do [ADR 0004](../adr/0004-guardar-as-chaves-dos-mandatos-no-kms.md) s
 1. **O log do SDK sai de três módulos.** Desligar `_log_event` em `mandate`, `payment_mandate_chain` e `checkout_mandate_chain`. Desligar só o primeiro não basta.
 2. **`payment.agent_recurrence` precisa ser convertido para JSON** antes de serializar.
 3. **A assinatura usa um detalhe interno do `jwcrypto`** (`get_op_key`). Manter a versão fixada e um teste que assina e verifica.
+4. **Mandato alterado gera erros diferentes.** O SDK recusa com `InvalidJWSSignature` ou com `ValueError`, conforme o trecho alterado. A verificação precisa tratar os dois como recusa.
 
 ## Limites da prova
 

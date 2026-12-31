@@ -12,7 +12,9 @@
 # ap2 = { git = "https://github.com/google-agentic-commerce/AP2", rev = "v0.2.0" }
 # ///
 import argparse
+import base64
 import hashlib
+import re
 import sys
 import time
 from pathlib import Path
@@ -126,6 +128,22 @@ def configure_sdk() -> None:
     )
 
 
+def change_mandato(cadeia: str, campo: bytes, valor: bytes) -> str:
+    partes = cadeia.split("~")
+    for posicao in reversed(range(len(partes))):
+        pedacos = partes[posicao].split(".")
+        alvo = 1 if len(pedacos) == 3 else 0
+        texto = pedacos[alvo]
+        dados = base64.urlsafe_b64decode(texto + "=" * (-len(texto) % 4))
+        achado = re.search(campo, dados)
+        if achado:
+            alterado = dados[: achado.start()] + valor + dados[achado.end() :]
+            pedacos[alvo] = base64.urlsafe_b64encode(alterado).rstrip(b"=").decode()
+            partes[posicao] = ".".join(pedacos)
+            return "~".join(partes)
+    raise LookupError("campo do mandato não encontrado")
+
+
 def read_tamanho_log() -> int:
     caminho = Path(mandate.LOG_FILE_PATH)
     return caminho.stat().st_size if caminho.exists() else 0
@@ -172,6 +190,12 @@ def check_mandatos(usuario: JwkKms, agente: JwkKms) -> list[tuple[str, bool]]:
         violacoes = PaymentMandateChain.parse(conteudo).verify(mandate_context=contexto)
         return "regra_recusada" if violacoes else "aceita"
 
+    def is_alteracao_recusada(campo: bytes, valor: bytes) -> bool:
+        try:
+            return check_compra(change_mandato(dentro, campo, valor), usuario) != "aceita"
+        except ValueError:
+            return True
+
     estranha = JWK.generate(kty="EC", crv="P-256")
     outro = Merchant(id="forn-estranho", name="Outro")
     dentro = create_fechado(400_000, agente)
@@ -196,6 +220,18 @@ def check_mandatos(usuario: JwkKms, agente: JwkKms) -> list[tuple[str, bool]]:
         (
             "Autorização conferida com a chave errada é recusada",
             check_compra(dentro, agente) == "assinatura_recusada",
+        ),
+        (
+            "Valor da compra alterado depois de assinado é recusado",
+            is_alteracao_recusada(rb'"amount": ?400000', b'"amount": 100000'),
+        ),
+        (
+            "Limite da autorização alterado depois de assinado é recusado",
+            is_alteracao_recusada(rb'"max": ?500000', b'"max": 900000'),
+        ),
+        (
+            "Conteúdo assinado alterado é recusado",
+            is_alteracao_recusada(rb'"iat": ?\d+', b'"iat": 1'),
         ),
     ]
 
