@@ -46,6 +46,7 @@ A decisão do [ADR 0004](../adr/0004-guardar-as-chaves-dos-mandatos-no-kms.md) s
 - Rodou com um papel de administrador. As permissões mínimas não foram testadas. As ações usadas foram `kms:CreateKey`, `kms:TagResource`, `kms:GetPublicKey`, `kms:Sign` e `kms:ScheduleKeyDeletion`.
 - Só as dependências diretas estão com versão fixada.
 - As chaves eram temporárias. A criação das chaves definitivas fica para a tarefa de AWS.
+- A validade não foi testada. O `verify` do SDK tolera 5 minutos depois do vencimento (`clock_skew_seconds=300`). A tarefa de `mandatos/` precisa conferir o prazo sem essa folga.
 
 ## Como reproduzir
 
