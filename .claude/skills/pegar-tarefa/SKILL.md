@@ -1,6 +1,6 @@
 ---
 name: pegar-tarefa
-description: Escolhe uma tarefa livre, reserva os arquivos dela e conduz o trabalho até o pedido de publicação. Use sempre antes de alterar qualquer arquivo, quando pedirem para pegar, começar ou continuar uma tarefa, ou quando uma edição for bloqueada por falta de reserva.
+description: Escolhe uma tarefa livre, reserva os arquivos dela e conduz o trabalho até o merge na develop. Use sempre antes de alterar qualquer arquivo, quando pedirem para pegar, começar ou continuar uma tarefa, ou quando uma edição for bloqueada por falta de reserva.
 ---
 
 Uma pasta de trabalho cuida de **uma tarefa por vez**. Para trabalhar em

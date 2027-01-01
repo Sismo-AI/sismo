@@ -131,4 +131,5 @@ discordar de algum, diga por quê ao lado. Não junte as listas. Sem spec
 associada: pule a seção "Spec" com uma nota explicando o motivo.
 
 Achado **bloqueante** de qualquer frente impede abrir o PR até ser
-corrigido ou até a pessoa decidir aceitá-lo de forma explícita.
+corrigido. Devolva a correção aos dois agentes, até os dois liberarem a
+versão final.
