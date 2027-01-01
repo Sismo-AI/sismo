@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/chamado-aberto.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["chamadoId", "abertoEm"],
+  "properties": {
+    "chamadoId": {
+      "$ref": "comum.schema.json#/$defs/chamadoId"
+    },
+    "abertoEm": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    }
+  }
+}

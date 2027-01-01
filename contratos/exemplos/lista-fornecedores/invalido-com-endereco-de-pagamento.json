@@ -1,0 +1,9 @@
+{
+  "fornecedores": [
+    {
+      "fornecedorId": "forn-rolamentos",
+      "nome": "Rolamentos Fictícia",
+      "payTo": "0x1111111111111111111111111111111111111111"
+    }
+  ]
+}

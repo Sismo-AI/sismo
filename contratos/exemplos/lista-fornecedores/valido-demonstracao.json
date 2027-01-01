@@ -1,0 +1,12 @@
+{
+  "fornecedores": [
+    {
+      "fornecedorId": "forn-rolamentos",
+      "nome": "Rolamentos Fictícia"
+    },
+    {
+      "fornecedorId": "forn-manutencao",
+      "nome": "Manutenção Fictícia"
+    }
+  ]
+}

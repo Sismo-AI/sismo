@@ -16,6 +16,8 @@ As frentes 1 a 6 só andam em paralelo com os formatos combinados.
 - Dinheiro trafega em centavos inteiros.
 - O aviso para continuar um chamado leva só identificadores e o motivo. O agente repete o pedido e recebe o resultado do dono do dado (acrescentado em 2027-01-01, na #35).
 - O agente guarda em uma tabela própria o que precisa para continuar: pedidos, laudo, avisos tratados e tentativas (acrescentado em 2027-01-01, na #35).
+- A tela só recebe dados pela `api`, que consulta o dono de cada um: autorização em `mandatos`; saldo, compras e fornecedores em `pagamentos`; leituras em `sensor` (acrescentado em 2027-01-01, na #46).
+- Tudo que chega ao agente vem em `chamada-agente`, com o tipo definido pelo código (acrescentado em 2027-01-01, na #46).
 
 ## Alternativas consideradas
 
