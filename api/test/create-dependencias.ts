@@ -21,12 +21,22 @@ export const CONTAS: Conta[] = [
   { empresaId: 'emp-sem-maquina', usuarioId: 'usu-eva', nome: 'Eva', email: 'eva@exemplo.com', papel: 'comum' },
 ];
 
+export const AGORA = new Date('2026-12-29T12:10:00Z');
 export const exemplo: Leitura = readContrato('exemplos/leitura/valido-normalizada.json');
+
+export type Chamada = { operacao: string; pedido: unknown };
 
 export function createDependencias(mudancas: Partial<Dependencias> = {}) {
   const registros: Registro[] = [];
   const pedidos: Maquina[] = [];
   const contas = structuredClone(CONTAS);
+  const chamadas: Chamada[] = [];
+  const registrar =
+    (operacao: string, resposta: unknown) =>
+    async (pedido: unknown): Promise<unknown> => {
+      chamadas.push({ operacao, pedido });
+      return resposta;
+    };
   const dependencias: Dependencias = {
     verifyToken,
     contas: {
@@ -39,15 +49,37 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
         return { ...exemplo, ...pedido };
       },
     },
+    mandatos: {
+      readAutorizacao: registrar('readAutorizacao', readContrato('exemplos/autorizacao-da-maquina/valido-ativa.json')),
+      createAutorizacao: registrar('createAutorizacao', readContrato('exemplos/autorizacao/valido-ativa.json')),
+      listAprovacoes: registrar('listAprovacoes', readContrato('exemplos/lista-aprovacoes/valido-uma-pendente.json')),
+      decideAprovacao: registrar('decideAprovacao', null),
+      reopenAprovacao: registrar('reopenAprovacao', null),
+    },
+    pagamentos: {
+      readSaldo: registrar('readSaldo', readContrato('exemplos/saldo/valido-com-reserva.json')),
+      listFornecedores: registrar('listFornecedores', readContrato('exemplos/lista-fornecedores/valido-demonstracao.json')),
+      listCompras: registrar('listCompras', { compras: [] }),
+      resumeCompra: registrar('resumeCompra', readContrato('exemplos/resultado-compra/valido-confirmada.json')),
+    },
+    agente: { continueChamado: registrar('continueChamado', undefined) },
     maquinas: MAQUINAS,
     origemDaTela: ORIGEM,
     prazoServicoMs: 1000,
+    prazoCompraMs: 1000,
+    getAgora: () => AGORA,
     writeRegistro: (registro) => registros.push(registro),
     ...mudancas,
   };
-  return { dependencias, app: createApp(dependencias), contas, registros, pedidos };
+  return { dependencias, app: createApp(dependencias), contas, registros, pedidos, chamadas };
 }
 
 export const loginComo = (usuarioId: string, empresaId = maquina.empresaId) => ({
   headers: { Authorization: `Bearer ${createToken({ sub: usuarioId, 'custom:empresaId': empresaId })}` },
+});
+
+export const enviar = (usuarioId: string, corpo: unknown = {}, empresaId = maquina.empresaId): RequestInit => ({
+  ...loginComo(usuarioId, empresaId),
+  method: 'POST',
+  body: JSON.stringify(corpo),
 });
