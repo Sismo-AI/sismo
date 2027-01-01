@@ -24,9 +24,9 @@ Os passos 2 e 3 mexem no mesmo `dependabot.yml`. Quem começar primeiro reserva 
 | `GET /conta` | Todos | Tabela `contas`, para a tela montar o menu |
 | `GET /painel` | Todos | `sensor` e histórico, para todas as máquinas da empresa |
 | `GET /chamados`, `GET /chamados/{id}` | Todos | Histórico, `pagamentos` e `mandatos` |
-| `GET /autorizacao` | Todos | `mandatos` e `pagamentos` |
+| `GET /autorizacao?maquinaId={id}` | Todos | `mandatos` e `pagamentos`, para uma máquina da empresa |
 | `GET /fornecedores` | Todos | `pagamentos` |
-| `POST /autorizacao` | Administrador | `mandatos` |
+| `POST /autorizacao`, com `maquinaId` | Administrador | `mandatos` |
 | `GET /aprovacoes` | Todos | `mandatos` |
 | `POST /aprovacoes/{id}/decisao` | Administrador | `mandatos`, retomada em `pagamentos` e aviso ao agente |
 | `POST /aprovacoes/{id}/pedir-de-novo` | Todos | Agente |

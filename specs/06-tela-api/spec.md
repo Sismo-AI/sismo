@@ -52,8 +52,12 @@ O Sismo avisa por e-mail quando algo importante acontece. O link abre a tela, qu
 
 ### Limites
 
+- [ ] Cada máquina tem a própria autorização (ADR 0005). O administrador escolhe a máquina, e com uma só ela já vem selecionada.
+- [ ] Mudar o limite de uma máquina não muda o das outras.
+- [ ] Máquina sem autorização mostra que o agente não pode comprar para ela.
+- [ ] Máquina de outra empresa responde `404`.
 - [ ] Mostra limite, orçamento, fornecedores, validade, valor gasto e valor reservado, com gasto e reservado separados.
-- [ ] Salvar cria uma autorização nova, com gasto zerado, e avisa que ela substitui a atual e nega as compras que esperavam aprovação.
+- [ ] Salvar cria uma autorização nova, com gasto zerado, e avisa que ela substitui a atual daquela máquina e nega as compras dela que esperavam aprovação.
 - [ ] A lista de fornecedores vem do cadastro de `pagamentos`, sem endereço de pagamento.
 - [ ] Limite maior que o orçamento, nenhum fornecedor ou validade no passado são recusados.
 
