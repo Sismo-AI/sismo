@@ -34,18 +34,21 @@ confirmar. Uma recusa é definitiva para aquela tentativa: volte ao passo 1.
 Nunca altere arquivo não reservado pelo terminal. A verificação do PR
 compara todos os arquivos com a reserva e recusa a diferença.
 
-## 4. Pedir a publicação
+## 4. Revisar, abrir o PR e fazer o merge
 
 1. Rode os testes e a skill `pr-review`.
-2. Mostre à pessoa: o que mudou, os arquivos, o resultado dos testes e os
-   riscos.
-3. Pergunte se pode publicar e **espere um sim claro**. Aprovação do plano
-   não é aprovação para publicar, e um sim vale só para o que foi mostrado.
-4. Depois do sim, envie a branch e abra o PR para a `develop`, com
-   `Closes #<número>`. Nunca abra PR de tarefa para a `main`.
+2. Corrija os bloqueios e devolva a correção aos dois revisores, até os dois
+   liberarem a versão final.
+3. Envie a branch e abra o PR para a `develop`, com `Closes #<número>`.
+   Nunca abra PR de tarefa para a `main`.
+4. Se o PR mudar `mandatos` ou `pagamentos`, espere a aprovação de um
+   colega pela página do GitHub.
+5. Com todas as verificações passando e nenhum pedido de mudança aberto,
+   faça o merge na `develop`. Se algo falhar, corrija e volte ao passo 1.
+6. Conte à pessoa o que mudou, o resultado dos testes e os riscos.
 
-Você nunca aprova PR. O merge exige a aprovação de outra pessoa da equipe,
-pela página do GitHub.
+Só faça merge de PR da sua tarefa. Você nunca aprova PR pelo GitHub, nem
+faz merge na `main` ou publica na AWS sem o sim de uma pessoa.
 
 ## 5. Encerrar
 
