@@ -1,0 +1,15 @@
+{
+  "eventoId": "cha-0001:manual:1",
+  "chamadoId": "cha-0001",
+  "empresaId": "emp-alimentos-ficticia",
+  "maquinaId": "maq-m204",
+  "instante": "2026-12-29T12:00:00Z",
+  "origem": "agente",
+  "etapa": "manual",
+  "descricao": "Trecho sobre vibração do rolamento",
+  "trechoManual": {
+    "documento": "manual-m204.pdf",
+    "pagina": 12,
+    "texto": "Vibração acima do limite normal indica desgaste do rolamento ROL-6205."
+  }
+}

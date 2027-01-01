@@ -16,6 +16,30 @@
     },
     "decisao": {
       "enum": ["aprovar", "recusar"]
+    },
+    "motivoRecusa": {
+      "$ref": "comum.schema.json#/$defs/motivoRecusa"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "decisao": {
+            "const": "aprovar"
+          }
+        },
+        "required": ["decisao"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": ["motivoRecusa"]
+            }
+          ]
+        }
+      }
+    }
+  ]
 }
