@@ -754,6 +754,8 @@ def test_sequenciamento_peca_antes_do_tecnico_e_texto_neutro() -> None:
         instante_referencia=AGORA_UTC,
     )
     assert plano_fora_ordem.situacao_identificada == "falha_urgente_comum"
+    assert plano_fora_ordem.pedido_tecnico is not None
+    assert plano_fora_ordem.pedido_tecnico.oferta_id == "ofe-tec-tarde"
     assert "nenhuma oferta chega antes da falha prevista" in plano_fora_ordem.explicacao
 
     ofertas_comuns_sem_domingo = [
@@ -834,8 +836,107 @@ def test_sequenciamento_peca_antes_do_tecnico_e_texto_neutro() -> None:
         config_maquina=config,
         instante_referencia=AGORA_UTC,
     )
-    assert plano_dom_invalido.situacao_identificada != "falha_com_janela_domingo"
-    assert "nenhuma oferta chega antes da falha prevista" in plano_dom_invalido.explicacao
+    assert plano_dom_invalido.acao == "escalar_humano"
+    assert plano_dom_invalido.situacao_identificada == "sem_oferta_compativel"
+    assert "antes da chegada da peça" in plano_dom_invalido.explicacao
+    assert "nenhuma oferta chega antes da falha prevista" not in plano_dom_invalido.explicacao
+
+
+def test_nunca_agenda_tecnico_antes_da_peca() -> None:
+    config = get_config_maquina("maq-m204")
+    assert config is not None
+
+    ofertas_so_antes_da_peca = [
+        OfertaCatalogo(
+            oferta_id="ofe-peca-48h",
+            fornecedor_id="forn-pecas-01",
+            tipo="peca",
+            descricao="Rolamento 48h",
+            preco_centavos=280_000,
+            prazo_horas=48,
+            valida_ate=VALIDA_ATE_UTC,
+            codigo_peca="ROL-6205",
+        ),
+        OfertaCatalogo(
+            oferta_id="ofe-tec-24h",
+            fornecedor_id="forn-tec-01",
+            tipo="tecnico",
+            descricao="Técnico 31/12 12h",
+            preco_centavos=105_000,
+            prazo_horas=24,
+            valida_ate=VALIDA_ATE_UTC,
+            atendimento_em="2026-12-31T12:00:00Z",
+        ),
+    ]
+    plano_escala = evaluate_decisao_reparo(
+        empresa_id="emp-fabrica-01",
+        maquina_id="maq-m204",
+        chamado_id="cha-024",
+        consulta_manual=_make_consulta_manual(pagina=12),
+        laudo_diagnostico=LaudoDiagnostico(
+            causa_provavel="rolamento",
+            confianca=0.90,
+            dias_ate_falha=5,
+            codigo_peca="ROL-6205",
+        ),
+        ofertas_disponiveis=ofertas_so_antes_da_peca,
+        config_maquina=config,
+        instante_referencia=AGORA_UTC,
+    )
+    assert plano_escala.acao == "escalar_humano"
+    assert plano_escala.situacao_identificada == "sem_oferta_compativel"
+    assert "antes da chegada da peça" in plano_escala.explicacao
+    assert "nenhuma oferta chega antes da falha prevista" not in plano_escala.explicacao
+    _assert_limites_texto(plano_escala.explicacao)
+
+    ofertas_um_antes_um_depois = [
+        OfertaCatalogo(
+            oferta_id="ofe-peca-48h",
+            fornecedor_id="forn-pecas-01",
+            tipo="peca",
+            descricao="Rolamento 48h",
+            preco_centavos=280_000,
+            prazo_horas=48,
+            valida_ate=VALIDA_ATE_UTC,
+            codigo_peca="ROL-6205",
+        ),
+        OfertaCatalogo(
+            oferta_id="ofe-tec-12h-barato",
+            fornecedor_id="forn-tec-01",
+            tipo="tecnico",
+            descricao="Técnico 12h antes da peça",
+            preco_centavos=90_000,
+            prazo_horas=12,
+            valida_ate=VALIDA_ATE_UTC,
+        ),
+        OfertaCatalogo(
+            oferta_id="ofe-tec-72h-depois",
+            fornecedor_id="forn-tec-01",
+            tipo="tecnico",
+            descricao="Técnico 72h após a peça",
+            preco_centavos=105_000,
+            prazo_horas=72,
+            valida_ate=VALIDA_ATE_UTC,
+        ),
+    ]
+    plano_ordenado = evaluate_decisao_reparo(
+        empresa_id="emp-fabrica-01",
+        maquina_id="maq-m204",
+        chamado_id="cha-025",
+        consulta_manual=_make_consulta_manual(pagina=12),
+        laudo_diagnostico=LaudoDiagnostico(
+            causa_provavel="rolamento",
+            confianca=0.90,
+            dias_ate_falha=1,
+            codigo_peca="ROL-6205",
+        ),
+        ofertas_disponiveis=ofertas_um_antes_um_depois,
+        config_maquina=config,
+        instante_referencia=AGORA_UTC,
+    )
+    assert plano_ordenado.acao == "comprar_reparo"
+    assert plano_ordenado.pedido_tecnico is not None
+    assert plano_ordenado.pedido_tecnico.oferta_id == "ofe-tec-72h-depois"
 
 
 def test_fuso_brasilia_no_domingo_e_rejeicao_atendimento_invalido() -> None:

@@ -206,6 +206,19 @@ def _get_instante_atendimento(
     return referencia_utc + timedelta(hours=oferta_tecnico.prazo_horas)
 
 
+def _is_peca_antes_do_atendimento(
+    peca: OfertaCatalogo,
+    tecnico: OfertaCatalogo,
+    instante_referencia: datetime,
+) -> bool:
+    referencia_utc = _validate_instante_com_fuso(instante_referencia, "instante_referencia")
+    instante_atendimento = _get_instante_atendimento(tecnico, referencia_utc)
+    if instante_atendimento is None:
+        return False
+    instante_chegada_peca = referencia_utc + timedelta(hours=peca.prazo_horas)
+    return instante_chegada_peca <= instante_atendimento
+
+
 def _is_par_sequenciado_no_prazo(
     peca: OfertaCatalogo,
     tecnico: OfertaCatalogo,
@@ -375,21 +388,45 @@ def evaluate_decisao_reparo(
             referencia_manual=referencia,
         )
 
+    pares_ordenados = [
+        (peca, tecnico)
+        for peca in ofertas_peca
+        for tecnico in ofertas_tecnico
+        if _is_peca_antes_do_atendimento(peca, tecnico, referencia_utc)
+    ]
+    if not pares_ordenados:
+        explicacao = build_explicacao_decisao(
+            situacao="sem_oferta_compativel",
+            causa_provavel=laudo_diagnostico.causa_provavel,
+            dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+            referencia_manual=referencia,
+            detalhe_extra="toda combinação disponível agenda o técnico antes da chegada da peça",
+        )
+        return PlanoDecisaoReparo(
+            acao="escalar_humano",
+            situacao_identificada="sem_oferta_compativel",
+            pedido_peca=None,
+            pedido_tecnico=None,
+            custo_estimado_reparo_centavos=0,
+            economia_estimada_centavos=0,
+            explicacao=explicacao,
+            referencia_manual=referencia,
+        )
+
     horas_ate_falha = laudo_diagnostico.dias_ate_falha * 24
     custo_quebra_nao_planejada = config_maquina.horas_parada_sem_antecipacao * config_maquina.custo_hora_parada_centavos
 
     if horas_ate_falha >= config_maquina.horas_ate_proxima_parada_domingo:
         pares_domingo = [
             (peca, tecnico)
-            for peca in ofertas_peca
-            for tecnico in ofertas_tecnico
+            for peca, tecnico in pares_ordenados
             if is_atendimento_domingo(
                 tecnico,
                 config_maquina.dia_parada_programada_semana,
-                instante_referencia=instante_referencia,
+                instante_referencia=referencia_utc,
                 horas_ate_falha=horas_ate_falha,
             )
-            and _is_par_sequenciado_no_prazo(peca, tecnico, instante_referencia, horas_ate_falha)
+            and _is_par_sequenciado_no_prazo(peca, tecnico, referencia_utc, horas_ate_falha)
         ]
         if pares_domingo:
             peca_escolhida, tecnico_escolhido = min(
@@ -448,33 +485,32 @@ def evaluate_decisao_reparo(
 
     melhor_par: tuple[OfertaCatalogo, OfertaCatalogo, int, int, bool] | None = None
     alguma_chega_a_tempo = False
-    for peca in ofertas_peca:
-        for tecnico in ofertas_tecnico:
-            chega_a_tempo = _is_par_sequenciado_no_prazo(peca, tecnico, instante_referencia, horas_ate_falha)
-            if chega_a_tempo:
-                alguma_chega_a_tempo = True
-            custo_parada = custo_parada_planejada if chega_a_tempo else custo_quebra_nao_planejada
-            custo_reparo_par = peca.preco_centavos + tecnico.preco_centavos
-            custo_total_par = custo_parada + custo_reparo_par
-            candidato = (
-                peca,
-                tecnico,
-                custo_total_par,
-                custo_reparo_par,
-                chega_a_tempo,
-            )
-            if melhor_par is None or (
-                candidato[2],
-                candidato[3],
-                candidato[0].oferta_id,
-                candidato[1].oferta_id,
-            ) < (
-                melhor_par[2],
-                melhor_par[3],
-                melhor_par[0].oferta_id,
-                melhor_par[1].oferta_id,
-            ):
-                melhor_par = candidato
+    for peca, tecnico in pares_ordenados:
+        chega_a_tempo = _is_par_sequenciado_no_prazo(peca, tecnico, referencia_utc, horas_ate_falha)
+        if chega_a_tempo:
+            alguma_chega_a_tempo = True
+        custo_parada = custo_parada_planejada if chega_a_tempo else custo_quebra_nao_planejada
+        custo_reparo_par = peca.preco_centavos + tecnico.preco_centavos
+        custo_total_par = custo_parada + custo_reparo_par
+        candidato = (
+            peca,
+            tecnico,
+            custo_total_par,
+            custo_reparo_par,
+            chega_a_tempo,
+        )
+        if melhor_par is None or (
+            candidato[2],
+            candidato[3],
+            candidato[0].oferta_id,
+            candidato[1].oferta_id,
+        ) < (
+            melhor_par[2],
+            melhor_par[3],
+            melhor_par[0].oferta_id,
+            melhor_par[1].oferta_id,
+        ):
+            melhor_par = candidato
 
     assert melhor_par is not None
     peca_escolhida, tecnico_escolhido, custo_total, custo_reparo, chega_a_tempo = melhor_par
