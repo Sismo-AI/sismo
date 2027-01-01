@@ -2,7 +2,7 @@
 
 Porta de entrada da tela. Confere quem é a pessoa, de qual empresa ela é e o que pode fazer, antes de falar com os outros serviços.
 
-Estado: base pronta no código, com os outros serviços simulados nos testes. A entrada da Lambda e os clientes reais entram na #73, e as tabelas e o Cognito ficam com a frente 2 ([plano](../specs/06-tela-api/plan.md)).
+Estado: base pronta no código, com os outros serviços simulados nos testes. A entrada da Lambda e os clientes reais entram na ligação com a AWS, e as tabelas e o Cognito ficam com a frente 2 ([plano](../specs/06-tela-api/plan.md)).
 
 ## Como uma requisição passa
 
@@ -20,7 +20,7 @@ O token precisa trazer a empresa em `custom:empresaId`. Papéis: `administrador`
 | `GET /conta`  | Todos     | `{ nome, email, papel }`, para a tela montar o menu                  |
 | `GET /painel` | Todos     | `{ maquinaId, leitura }`. A última hora e o chamado entram com a #46 |
 
-Cada parte do painel vem como `{ estado: "disponivel", dados }` ou `{ estado: "indisponivel" }`. Assim, um serviço fora do ar não derruba a tela.
+Cada parte do painel vem como `{ estado: "disponivel", dados }` ou `{ estado: "indisponivel" }`. Assim, um serviço fora do ar ou lento não derruba a tela: depois de `prazoServicoMs`, a parte dele fica indisponível.
 
 ## Erros
 

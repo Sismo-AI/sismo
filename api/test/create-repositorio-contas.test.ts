@@ -30,3 +30,9 @@ test('conta inexistente devolve nulo', async () => {
 test('papel desconhecido no banco não vira permissão', async () => {
   await assert.rejects(createRepositorio({ ...CONTAS[0], papel: 'diretor' }).repositorio.getConta(identidade));
 });
+
+for (const campo of ['nome', 'email']) {
+  test(`conta gravada sem ${campo} é recusada, sem mostrar "undefined"`, async () => {
+    await assert.rejects(createRepositorio({ ...CONTAS[0], [campo]: undefined }).repositorio.getConta(identidade));
+  });
+}

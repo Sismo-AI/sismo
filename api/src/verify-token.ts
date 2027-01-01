@@ -1,9 +1,9 @@
 import { CognitoJwtVerifier } from 'aws-jwt-verify';
-import { FetchError, JwksNotAvailableInCacheError, WaitPeriodNotYetEndedJwkError } from 'aws-jwt-verify/error';
+import { FetchError, JwksNotAvailableInCacheError } from 'aws-jwt-verify/error';
 import type { ResultadoLogin, VerificadorToken } from './tipos.ts';
 
 const EMPRESA_ID = /^emp-[a-z0-9-]{1,60}$/;
-const FALHAS_DO_COGNITO = [FetchError, JwksNotAvailableInCacheError, WaitPeriodNotYetEndedJwkError];
+const FALHAS_DO_COGNITO = [FetchError, JwksNotAvailableInCacheError];
 
 type Verificador = { verify: (token: string) => Promise<Record<string, unknown>> };
 type Configuracao = { userPoolId: string; clientId: string };

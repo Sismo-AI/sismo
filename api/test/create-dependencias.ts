@@ -15,7 +15,7 @@ export const CONTAS: Conta[] = [
   { empresaId: 'emp-sem-maquina', usuarioId: 'usu-eva', nome: 'Eva', email: 'eva@exemplo.com', papel: 'comum' },
 ];
 
-const exemplo: Leitura = readContrato('exemplos/leitura/valido-normalizada.json');
+export const exemplo: Leitura = readContrato('exemplos/leitura/valido-normalizada.json');
 
 export function createDependencias(mudancas: Partial<Dependencias> = {}) {
   const registros: Registro[] = [];
@@ -35,6 +35,7 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
     },
     maquinas: [maquina, maquinaDeOutraEmpresa],
     origemDaTela: ORIGEM,
+    prazoServicoMs: 1000,
     writeRegistro: (registro) => registros.push(registro),
     ...mudancas,
   };

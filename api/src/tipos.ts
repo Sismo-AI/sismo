@@ -44,6 +44,7 @@ export type Dependencias = {
   sensor: ServicoSensor;
   maquinas: Maquina[];
   origemDaTela: string;
+  prazoServicoMs: number;
   writeRegistro: (registro: Registro) => void;
 };
 

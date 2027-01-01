@@ -14,6 +14,10 @@ export function createRepositorioContas(cliente: Pick<DynamoDBDocumentClient, 's
 
 function toConta({ empresaId, usuarioId, nome, email, papel }: Record<string, unknown>): Conta {
   const papelConhecido = PAPEIS.find((item) => item === papel);
-  if (!papelConhecido) throw new Error('A conta está gravada com um papel desconhecido.');
-  return { empresaId: String(empresaId), usuarioId: String(usuarioId), nome: String(nome), email: String(email), papel: papelConhecido };
+  if (!papelConhecido || !isTexto(empresaId) || !isTexto(usuarioId) || !isTexto(nome) || !isTexto(email)) {
+    throw new Error('A conta está gravada de forma incompleta.');
+  }
+  return { empresaId, usuarioId, nome, email, papel: papelConhecido };
 }
+
+const isTexto = (valor: unknown): valor is string => typeof valor === 'string' && valor !== '';

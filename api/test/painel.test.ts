@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDependencias, loginComo, maquina, maquinaDeOutraEmpresa } from './create-dependencias.ts';
+import { createDependencias, exemplo, loginComo, maquina, maquinaDeOutraEmpresa } from './create-dependencias.ts';
 import { createValidador } from './load-contratos.ts';
 
 const isValido = createValidador();
@@ -36,11 +36,32 @@ test('com o sensor fora do ar, só a parte dele fica indisponível', async () =>
   assert.deepEqual(registros, [{ evento: 'servico_indisponivel', servicoChamado: 'sensor', tipo: 'Error' }]);
 });
 
+test('com o sensor sem responder, o painel não fica esperando', async () => {
+  const { app, registros } = createDependencias({ sensor: { readLeitura: () => new Promise(() => {}) }, prazoServicoMs: 20 });
+  const painel = await (await app.request('/painel', loginComo('usu-ana'))).json();
+  assert.deepEqual(painel.leitura, { estado: 'indisponivel' });
+  assert.equal(registros[0]?.tipo, 'PrazoEsgotado');
+});
+
+test('campo que não está no contrato não chega à tela', async () => {
+  const resposta = { ...exemplo, interno: 'não sai daqui', medida: { ...exemplo.medida, interno: 'nem isto' } };
+  const { app } = createDependencias({ sensor: { readLeitura: async () => resposta } });
+  const painel = await (await app.request('/painel', loginComo('usu-ana'))).json();
+  assert.deepEqual(painel.leitura.dados, exemplo);
+});
+
 for (const [caso, resposta] of Object.entries({
   'um erro': { erro: 'maquina_desconhecida' },
   nada: undefined,
-  'dados de outra empresa': { ...maquinaDeOutraEmpresa, medida: {} },
-  'dados de outra máquina': { ...maquina, maquinaId: 'maq-outra', medida: {} },
+  'dados de outra empresa': { ...exemplo, empresaId: 'emp-outra' },
+  'dados de outra máquina': { ...exemplo, maquinaId: 'maq-outra' },
+  'medida nula': { ...exemplo, medida: null },
+  'medida vazia': { ...exemplo, medida: {} },
+  'valor em texto': { ...exemplo, medida: { ...exemplo.medida, valor: 'alto' } },
+  'valor negativo': { ...exemplo, medida: { ...exemplo.medida, valor: -1 } },
+  'limite zero': { ...exemplo, medida: { ...exemplo.medida, limiteNormal: 0 } },
+  'data inválida': { ...exemplo, medidoEm: 'ontem' },
+  'sem dizer se está normal': { ...exemplo, normal: undefined },
 })) {
   test(`se o sensor devolver ${caso}, a leitura não é mostrada`, async () => {
     const { app, registros } = createDependencias({ sensor: { readLeitura: async () => resposta } });

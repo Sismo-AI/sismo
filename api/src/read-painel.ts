@@ -1,5 +1,7 @@
 import { findDaEmpresa } from './find-da-empresa.ts';
 import type { Dependencias, Leitura, Maquina, Parte } from './tipos.ts';
+import { toLeitura } from './to-leitura.ts';
+import { withPrazo } from './with-prazo.ts';
 import { getTipoErro } from './write-registro.ts';
 
 export type Painel = {
@@ -7,16 +9,12 @@ export type Painel = {
   leitura: Parte<Leitura>;
 };
 
-type DependenciasPainel = Pick<Dependencias, 'sensor' | 'writeRegistro'>;
+type DependenciasPainel = Pick<Dependencias, 'sensor' | 'prazoServicoMs' | 'writeRegistro'>;
 
-function isLeitura(resposta: unknown): resposta is Leitura {
-  return typeof resposta === 'object' && resposta !== null && 'medida' in resposta && 'maquinaId' in resposta && 'empresaId' in resposta;
-}
-
-async function readParteLeitura(maquina: Maquina, { sensor, writeRegistro }: DependenciasPainel): Promise<Parte<Leitura>> {
+async function readParteLeitura(maquina: Maquina, dependencias: DependenciasPainel): Promise<Parte<Leitura>> {
+  const { sensor, prazoServicoMs, writeRegistro } = dependencias;
   try {
-    const resposta = await sensor.readLeitura(maquina);
-    const leitura = isLeitura(resposta) ? findDaEmpresa(resposta, maquina) : null;
+    const leitura = findDaEmpresa(toLeitura(await withPrazo(sensor.readLeitura(maquina), prazoServicoMs)), maquina);
     if (leitura?.maquinaId === maquina.maquinaId) return { estado: 'disponivel', dados: leitura };
     writeRegistro({ evento: 'resposta_inesperada', servicoChamado: 'sensor' });
   } catch (erro) {

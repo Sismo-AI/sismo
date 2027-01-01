@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FetchError } from 'aws-jwt-verify/error';
 import { findDaEmpresa } from '../src/find-da-empresa.ts';
+import { respondErro } from '../src/respond-erro.ts';
 import { requireAdministrador } from '../src/require-acesso.ts';
 import { createVerifyToken } from '../src/verify-token.ts';
-import { CONTAS, createDependencias, loginComo, ORIGEM } from './create-dependencias.ts';
-import { createToken, verifyToken } from './create-tokens.ts';
+import { createDependencias, loginComo, ORIGEM } from './create-dependencias.ts';
+import { createToken, createVerificadorSemChave, verifyToken } from './create-tokens.ts';
 
 const usarToken = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 const ROTAS = ['/conta', '/painel', '/rota-que-nao-existe'];
@@ -50,6 +51,15 @@ test('falha ao buscar as chaves do Cognito não é tratada como token inválido'
   assert.deepEqual(registros, [{ evento: 'erro_interno', rota: '/conta', tipo: 'FetchError' }]);
 });
 
+test('tokens seguidos com chave desconhecida respondem 401, sem registrar erro interno', async () => {
+  const { app, registros } = createDependencias({ verifyToken: createVerifyToken(createVerificadorSemChave()) });
+  for (const tentativa of [1, 2, 3]) {
+    const resposta = await app.request('/conta', usarToken(createToken({}, 'de_fora', `falsa-${tentativa}`)));
+    assert.equal(resposta.status, 401);
+  }
+  assert.deepEqual(registros, []);
+});
+
 test('a identidade vem do token', async () => {
   assert.deepEqual(await verifyToken(createToken()), { identidade: { empresaId: 'emp-alimentos-ficticia', usuarioId: 'usu-ana' } });
 });
@@ -79,13 +89,25 @@ test('só o administrador passa, e mudar o papel vale na ação seguinte', async
   assert.equal(await chamar('usu-ana'), 403);
 });
 
-test('um recurso de outra empresa é tratado como inexistente', () => {
-  const [ana, , , caio] = CONTAS;
-  assert.ok(ana && caio);
-  const recurso = { empresaId: 'emp-outra', chamadoId: 'cha-0001' };
-  assert.equal(findDaEmpresa(recurso, ana), null);
-  assert.equal(findDaEmpresa(null, ana), null);
-  assert.equal(findDaEmpresa(recurso, caio), recurso);
+test('pedir um recurso de outra empresa responde 404, igual a um que não existe', async () => {
+  const { app } = createDependencias();
+  const recursos = [
+    { empresaId: 'emp-alimentos-ficticia', id: 'da-ana' },
+    { empresaId: 'emp-outra', id: 'do-caio' },
+  ];
+  app.get('/recursos/:id', (contexto) => {
+    const recurso = findDaEmpresa(
+      recursos.find(({ id }) => id === contexto.req.param('id')),
+      contexto.get('conta'),
+    );
+    return recurso ? contexto.json(recurso) : respondErro(contexto, 'nao_encontrado');
+  });
+  const pedir = (id: string) => app.request(`/recursos/${id}`, loginComo('usu-ana'));
+  assert.equal((await pedir('da-ana')).status, 200);
+  const [deOutra, inexistente] = [await pedir('do-caio'), await pedir('nenhum')];
+  assert.equal(deOutra.status, 404);
+  assert.deepEqual(await deOutra.json(), await inexistente.json());
+  assert.equal((await app.request('/recursos/do-caio', loginComo('usu-caio', 'emp-outra'))).status, 200);
 });
 
 test('o navegador só aceita respostas para o endereço da tela', async () => {
