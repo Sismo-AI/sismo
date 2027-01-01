@@ -1,4 +1,5 @@
 import type { ClienteApi, Conta, Leitura, MaquinaPainel, Painel, Parte } from '../tipos.ts';
+import { createChamadosSimulados } from './create-chamados-simulados.ts';
 import { createComprasSimuladas } from './create-compras-simuladas.ts';
 
 export const CENARIOS = ['normal', 'alerta', 'sensor-fora', 'vazio', 'api-fora', 'uma-maquina', 'sem-maquina'] as const;
@@ -56,12 +57,13 @@ function createPainel(cenario: Cenario, agora: number): Painel {
 }
 
 export function createClienteSimulado(getToken: () => Promise<string | null>, getCenario: () => Cenario): ClienteApi {
-  const compras = createComprasSimuladas(() => {
+  const getSituacao = () => {
     const cenario = getCenario();
     return cenario === 'api-fora' ? 'fora' : cenario === 'vazio' ? 'vazio' : 'normal';
-  });
+  };
   return {
-    ...compras,
+    ...createComprasSimuladas(getSituacao),
+    ...createChamadosSimulados(getSituacao),
     async getConta() {
       const email = await getToken();
       const conta = CONTAS.find((item) => item.email === email);

@@ -3,9 +3,13 @@ import type {
   Aprovacao,
   Autorizacao,
   AvisoAgente,
+  Chamado,
   ChamadoAberto,
+  ChamadoDaLista,
+  CompraChamado,
   Conta,
   EstadoAprovacao,
+  EtapaChamado,
   Fornecedor,
   Gastos,
   Leitura,
@@ -16,6 +20,7 @@ import type {
   Papel,
   Parte,
   ResultadoDecisao,
+  SituacaoChamado,
   SituacaoCompra,
 } from '../tipos.ts';
 
@@ -28,6 +33,31 @@ const ESTADOS: EstadoAprovacao[] = ['pendente', 'aprovada', 'recusada', 'expirad
 const COMPRAS: SituacaoCompra[] = ['concluida', 'conferindo', 'nao_concluida', 'indisponivel'];
 const ACOES: AcaoAprovacao[] = ['decidir', 'concluir', 'pedir_de_novo', 'reabrir', 'nenhuma'];
 const MOTIVOS: Aprovacao['motivo'][] = ['acima_do_limite_por_compra', 'orcamento_excedido'];
+
+const SITUACOES: SituacaoChamado[] = [
+  'resolvido',
+  'esperando_aprovacao',
+  'precisa_de_uma_pessoa',
+  'aprovacao_vencida',
+  'conferindo_pagamento',
+  'reparo_agendado',
+  'em_andamento',
+];
+const ETAPAS: EtapaChamado['etapa'][] = [
+  'alerta',
+  'manual',
+  'decisao',
+  'verificacao',
+  'aprovacao',
+  'reserva',
+  'pagamento',
+  'confirmacao',
+  'entrega',
+  'normalizacao',
+  'precisa_de_uma_pessoa',
+];
+const TIPOS: CompraChamado['tipo'][] = ['diagnostico', 'peca', 'tecnico'];
+const ESTADOS_COMPRA: CompraChamado['estado'][] = ['confirmada', 'pendente', 'recusada', 'aguardando_aprovacao'];
 
 const isUmDe = <T>(opcoes: T[], dado: unknown): boolean => opcoes.some((opcao) => opcao === dado);
 const isCampos = (dado: unknown): dado is Campos => typeof dado === 'object' && dado !== null;
@@ -119,3 +149,69 @@ export const isAvisoAgente = (dado: unknown): dado is AvisoAgente => isCampos(da
 
 export const readMensagem = (dado: unknown): { mensagem?: string } =>
   isCampos(dado) && isTexto(dado.mensagem) ? { mensagem: dado.mensagem } : {};
+
+const isOpcional = (dado: unknown, isDado: (dado: unknown) => boolean): boolean => dado === undefined || isDado(dado);
+
+const isChamadoDaLista = (dado: unknown): dado is ChamadoDaLista =>
+  isCampos(dado) &&
+  isTexto(dado.chamadoId) &&
+  isTexto(dado.maquinaNome) &&
+  isInstante(dado.abertoEm) &&
+  (dado.resolvidoEm === null || isInstante(dado.resolvidoEm));
+
+export const isListaChamados = (dado: unknown): dado is { chamados: ChamadoDaLista[] } =>
+  isCampos(dado) && isListaDe(isChamadoDaLista)(dado.chamados);
+
+const isTrecho = (dado: unknown): boolean => isCampos(dado) && isTexto(dado.documento) && isNumero(dado.pagina) && isTexto(dado.texto);
+
+const isContaDecisao = (dado: unknown): boolean =>
+  isCampos(dado) && [dado.custoParadaCentavos, dado.custoReparoCentavos, dado.prazoHoras].every(isNumero);
+
+const isEtapa = (dado: unknown): dado is EtapaChamado =>
+  isCampos(dado) &&
+  isTexto(dado.eventoId) &&
+  isInstante(dado.instante) &&
+  isUmDe(ETAPAS, dado.etapa) &&
+  isTexto(dado.descricao) &&
+  isOpcional(dado.estado, isTexto) &&
+  isOpcional(dado.fornecedorNome, isTexto) &&
+  isOpcional(dado.valorCentavos, isNumero) &&
+  isOpcional(dado.trechoManual, isTrecho) &&
+  isOpcional(dado.contaDecisao, isContaDecisao);
+
+const isDiagnostico = (dado: unknown): boolean =>
+  isCampos(dado) &&
+  isTexto(dado.causaProvavel) &&
+  isNumero(dado.confianca) &&
+  isNumero(dado.diasAteFalha) &&
+  isOpcional(dado.codigoPeca, isTexto);
+
+const isEntrega = (dado: unknown): boolean =>
+  isCampos(dado) &&
+  isTexto(dado.comprovanteId) &&
+  isInstante(dado.entregueEm) &&
+  isOpcional(dado.previsaoEntregaEm, isInstante) &&
+  isOpcional(dado.agendadoPara, isInstante) &&
+  isOpcional(dado.diagnostico, isDiagnostico);
+
+const isTransacao = (dado: unknown): boolean => isTexto(dado) && /^0x[0-9a-fA-F]{64}$/.test(dado);
+
+const isCompraChamado = (dado: unknown): dado is CompraChamado =>
+  isCampos(dado) &&
+  isUmDe(TIPOS, dado.tipo) &&
+  isUmDe(ESTADOS_COMPRA, dado.estado) &&
+  [dado.descricao, dado.fornecedorNome, dado.motivo].every(isTexto) &&
+  isNumero(dado.valorCentavos) &&
+  isInstante(dado.atualizadoEm) &&
+  (dado.aprovacao === null || isUmDe(ESTADOS, dado.aprovacao)) &&
+  isOpcional(dado.txHash, isTransacao) &&
+  isOpcional(dado.entrega, isEntrega);
+
+const isSituacaoChamado = (dado: unknown): dado is SituacaoChamado => isUmDe(SITUACOES, dado);
+
+export const isChamado = (dado: unknown): dado is Chamado =>
+  isCampos(dado) &&
+  isChamadoDaLista(dado) &&
+  isParteDe(isSituacaoChamado)((dado as Campos).situacao) &&
+  isListaDe(isEtapa)((dado as Campos).etapas) &&
+  isParteDe(isListaDe(isCompraChamado))((dado as Campos).compras);

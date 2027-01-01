@@ -80,6 +80,67 @@ export type ResultadoDecisao = { estado: EstadoAprovacao; compra: SituacaoCompra
 
 export type AvisoAgente = { agenteAvisado: true };
 
+export type ChamadoDaLista = { chamadoId: string; maquinaNome: string; abertoEm: string; resolvidoEm: string | null };
+
+export type SituacaoChamado =
+  | 'resolvido'
+  | 'esperando_aprovacao'
+  | 'precisa_de_uma_pessoa'
+  | 'aprovacao_vencida'
+  | 'conferindo_pagamento'
+  | 'reparo_agendado'
+  | 'em_andamento';
+
+export type EtapaChamado = {
+  eventoId: string;
+  instante: string;
+  etapa:
+    | 'alerta'
+    | 'manual'
+    | 'decisao'
+    | 'verificacao'
+    | 'aprovacao'
+    | 'reserva'
+    | 'pagamento'
+    | 'confirmacao'
+    | 'entrega'
+    | 'normalizacao'
+    | 'precisa_de_uma_pessoa';
+  descricao: string;
+  estado?: string;
+  fornecedorNome?: string;
+  valorCentavos?: number;
+  trechoManual?: { documento: string; pagina: number; texto: string };
+  contaDecisao?: { custoParadaCentavos: number; custoReparoCentavos: number; prazoHoras: number };
+};
+
+export type Diagnostico = { causaProvavel: string; confianca: number; diasAteFalha: number; codigoPeca?: string };
+
+export type CompraChamado = {
+  tipo: 'diagnostico' | 'peca' | 'tecnico';
+  descricao: string;
+  fornecedorNome: string;
+  valorCentavos: number;
+  estado: 'confirmada' | 'pendente' | 'recusada' | 'aguardando_aprovacao';
+  motivo: string;
+  atualizadoEm: string;
+  aprovacao: EstadoAprovacao | null;
+  txHash?: string;
+  entrega?: {
+    comprovanteId: string;
+    entregueEm: string;
+    previsaoEntregaEm?: string;
+    agendadoPara?: string;
+    diagnostico?: Diagnostico;
+  };
+};
+
+export type Chamado = ChamadoDaLista & {
+  situacao: Parte<SituacaoChamado>;
+  etapas: EtapaChamado[];
+  compras: Parte<CompraChamado[]>;
+};
+
 export type ErroApi = 'sessao_encerrada' | 'sem_acesso' | 'nao_encontrado' | 'recusado' | 'indisponivel';
 
 export type Resposta<T> = { dados: T } | { erro: ErroApi; mensagem?: string };
@@ -87,6 +148,8 @@ export type Resposta<T> = { dados: T } | { erro: ErroApi; mensagem?: string };
 export type ClienteApi = {
   getConta: () => Promise<Resposta<Conta>>;
   getPainel: () => Promise<Resposta<Painel>>;
+  listChamados: () => Promise<Resposta<{ chamados: ChamadoDaLista[] }>>;
+  getChamado: (chamadoId: string) => Promise<Resposta<Chamado>>;
   getLimites: (maquinaId: string) => Promise<Resposta<Limites>>;
   listFornecedores: () => Promise<Resposta<{ fornecedores: Fornecedor[] }>>;
   saveLimites: (pedido: PedidoLimites) => Promise<Resposta<{ autorizacao: Autorizacao }>>;

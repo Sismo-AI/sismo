@@ -3,9 +3,11 @@ import type { ClienteApi, ErroApi, Resposta } from '../tipos.ts';
 import {
   isAutorizacaoCriada,
   isAvisoAgente,
+  isChamado,
   isConta,
   isLimites,
   isListaAprovacoes,
+  isListaChamados,
   isListaFornecedores,
   isPainel,
   isResultadoDecisao,
@@ -57,6 +59,8 @@ export function createClienteApi({ apiUrl, getToken, fetch: buscar = fetch }: De
   return {
     getConta: () => get('/conta', isConta),
     getPainel: () => get('/painel', isPainel),
+    listChamados: () => get('/chamados', isListaChamados),
+    getChamado: (chamadoId) => get(`/chamados/${encodeURIComponent(chamadoId)}`, isChamado),
     getLimites: (maquinaId) => get(`/autorizacao?maquinaId=${encodeURIComponent(maquinaId)}`, isLimites),
     listFornecedores: () => get('/fornecedores', isListaFornecedores),
     saveLimites: (pedido) => post('/autorizacao', isAutorizacaoCriada, pedido),

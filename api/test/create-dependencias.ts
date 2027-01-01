@@ -48,7 +48,9 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
         pedidos.push(pedido);
         return { ...exemplo, ...pedido };
       },
+      listLeituras: async (pedido) => ({ leituras: [{ ...exemplo, ...pedido }] }),
     },
+    historico: { listEventos: async () => [] },
     mandatos: {
       readAutorizacao: registrar('readAutorizacao', readContrato('exemplos/autorizacao-da-maquina/valido-ativa.json')),
       createAutorizacao: registrar('createAutorizacao', readContrato('exemplos/autorizacao/valido-ativa.json')),

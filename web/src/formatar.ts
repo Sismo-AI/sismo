@@ -27,3 +27,12 @@ export function toCentavos(texto: string): number | null {
   if (!reais) return null;
   return Number(reais.replaceAll('.', '') + centavos.padEnd(2, '0')) || null;
 }
+
+const formatQuantidade = (quantidade: number, unidade: string): string => `${quantidade} ${unidade}${quantidade === 1 ? '' : 's'}`;
+
+export function formatHoras(horas: number): string {
+  const dias = Math.floor(horas / 24);
+  const resto = horas % 24;
+  if (dias === 0) return formatQuantidade(horas, 'hora');
+  return resto === 0 ? formatQuantidade(dias, 'dia') : `${formatQuantidade(dias, 'dia')} e ${formatQuantidade(resto, 'hora')}`;
+}

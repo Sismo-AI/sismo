@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { MaquinaPainel, Painel } from '../src/read-painel.ts';
+import { evento, normalizacao } from './chamados/create-eventos.ts';
 import { createDependencias, exemplo, loginComo, maquina, maquinaDeOutraEmpresa, MAQUINAS, segundaMaquina } from './create-dependencias.ts';
 import { createValidador } from './load-contratos.ts';
 
 const isValido = createValidador();
+const listLeituras = async () => ({ leituras: [] });
+
+const semNovidade = { ultimaHora: { estado: 'disponivel', dados: [] }, chamado: { estado: 'disponivel', dados: null } };
 
 const readMaquinas = async (resposta: Response | Promise<Response>): Promise<MaquinaPainel[]> =>
   ((await (await resposta).json()) as Painel).maquinas;
@@ -40,6 +44,7 @@ test('com várias máquinas, o sensor de uma fora do ar não esconde as outras',
   const { app, registros } = createDependencias({
     maquinas: [...MAQUINAS, { ...segundaMaquina, nome: 'Bomba B-110' }],
     sensor: {
+      listLeituras,
       readLeitura: async (pedido) => {
         if (pedido.maquinaId === maquina.maquinaId) throw new Error('fora do ar');
         return { ...exemplo, ...pedido };
@@ -47,8 +52,13 @@ test('com várias máquinas, o sensor de uma fora do ar não esconde as outras',
     },
   });
   assert.deepEqual(await readMaquinas(app.request('/painel', loginComo('usu-ana'))), [
-    { maquinaId: 'maq-m204', nome: 'Motor M-204', leitura: { estado: 'indisponivel' } },
-    { maquinaId: 'maq-b110', nome: 'Bomba B-110', leitura: { estado: 'disponivel', dados: { ...exemplo, ...segundaMaquina } } },
+    { maquinaId: 'maq-m204', nome: 'Motor M-204', leitura: { estado: 'indisponivel' }, ...semNovidade },
+    {
+      maquinaId: 'maq-b110',
+      nome: 'Bomba B-110',
+      leitura: { estado: 'disponivel', dados: { ...exemplo, ...segundaMaquina } },
+      ...semNovidade,
+    },
   ]);
   assert.deepEqual(
     registros.map(({ maquinaId }) => maquinaId),
@@ -63,7 +73,9 @@ test('empresa sem máquina recebe a lista vazia', async () => {
 });
 
 test('com o sensor fora do ar, só a parte dele fica indisponível e o detalhe não chega à tela', async () => {
-  const { app, registros } = createDependencias({ sensor: { readLeitura: () => Promise.reject(new Error('detalhe interno')) } });
+  const { app, registros } = createDependencias({
+    sensor: { listLeituras, readLeitura: () => Promise.reject(new Error('detalhe interno')) },
+  });
   const resposta = await app.request('/painel', loginComo('usu-ana'));
   assert.equal(resposta.status, 200);
   assert.deepEqual(await readLeitura(resposta), { estado: 'indisponivel' });
@@ -71,7 +83,7 @@ test('com o sensor fora do ar, só a parte dele fica indisponível e o detalhe n
 });
 
 test('com o sensor sem responder, o painel não fica esperando', async () => {
-  const { app, registros } = createDependencias({ sensor: { readLeitura: () => new Promise(() => {}) }, prazoServicoMs: 20 });
+  const { app, registros } = createDependencias({ sensor: { listLeituras, readLeitura: () => new Promise(() => {}) }, prazoServicoMs: 20 });
   const leitura = await readLeitura(app.request('/painel', loginComo('usu-ana')));
   assert.deepEqual(leitura, { estado: 'indisponivel' });
   assert.equal(registros[0]?.tipo, 'PrazoEsgotado');
@@ -79,7 +91,7 @@ test('com o sensor sem responder, o painel não fica esperando', async () => {
 
 test('campo que não está no contrato não chega à tela', async () => {
   const resposta = { ...exemplo, interno: 'não sai daqui', medida: { ...exemplo.medida, interno: 'nem isto' } };
-  const { app } = createDependencias({ sensor: { readLeitura: async () => resposta } });
+  const { app } = createDependencias({ sensor: { listLeituras, readLeitura: async () => resposta } });
   const leitura = await readLeitura(app.request('/painel', loginComo('usu-ana')));
   assert.deepEqual(leitura, { estado: 'disponivel', dados: exemplo });
 });
@@ -98,9 +110,43 @@ for (const [caso, resposta] of Object.entries({
   'sem dizer se está normal': { ...exemplo, normal: undefined },
 })) {
   test(`se o sensor devolver ${caso}, a leitura não é mostrada`, async () => {
-    const { app, registros } = createDependencias({ sensor: { readLeitura: async () => resposta } });
+    const { app, registros } = createDependencias({ sensor: { listLeituras, readLeitura: async () => resposta } });
     const leitura = await readLeitura(app.request('/painel', loginComo('usu-ana')));
     assert.deepEqual(leitura, { estado: 'indisponivel' });
     assert.equal(registros[0]?.evento, 'resposta_inesperada');
   });
 }
+
+test('a última hora vem no formato do contrato, e uma leitura de outra máquina não é mostrada', async () => {
+  const sensor = { readLeitura: async () => exemplo, listLeituras: async () => ({ leituras: [exemplo, exemplo] }) };
+  const [certa] = await readMaquinas(createDependencias({ sensor }).app.request('/painel', loginComo('usu-ana')));
+  assert.ok(certa?.ultimaHora.estado === 'disponivel' && isValido('lista-leituras', { leituras: certa.ultimaHora.dados }));
+  assert.equal(certa.ultimaHora.dados.length, 2);
+  for (const leituras of [[exemplo, { ...exemplo, maquinaId: 'maq-b110' }], [{ ...exemplo, empresaId: 'emp-outra' }], null]) {
+    const { app } = createDependencias({ sensor: { ...sensor, listLeituras: async () => ({ leituras }) } });
+    const [maquina] = await readMaquinas(app.request('/painel', loginComo('usu-ana')));
+    assert.deepEqual([maquina?.ultimaHora.estado, maquina?.leitura.estado], ['indisponivel', 'disponivel']);
+  }
+});
+
+test('o chamado aberto é o mais recente da própria máquina que ainda não voltou ao normal', async () => {
+  const novo = evento('alerta', '2026-12-29T13:00:00.000Z', { chamadoId: 'cha-0002' });
+  const deOutraMaquina = evento('alerta', '2026-12-29T14:00:00.000Z', { chamadoId: 'cha-0003', maquinaId: 'maq-b110' });
+  const casos: [object[], object | null][] = [
+    [[evento('alerta'), normalizacao, novo, deOutraMaquina], { chamadoId: 'cha-0002', abertoEm: '2026-12-29T13:00:00.000Z' }],
+    [[evento('alerta'), normalizacao], null],
+    [[evento('manual', '2026-12-29T12:00:30.000Z')], { chamadoId: 'cha-0001', abertoEm: '2026-12-29T12:00:30.000Z' }],
+  ];
+  for (const [eventos, esperado] of casos) {
+    const { app } = createDependencias({ historico: { listEventos: async () => eventos } });
+    const [maquina] = await readMaquinas(app.request('/painel', loginComo('usu-ana')));
+    assert.deepEqual(maquina?.chamado, { estado: 'disponivel', dados: esperado });
+    assert.ok(esperado === null || isValido('chamado-aberto', esperado));
+  }
+});
+
+test('histórico fora do ar não diz que não há chamado', async () => {
+  const { app } = createDependencias({ historico: { listEventos: () => Promise.reject(new Error('fora do ar')) } });
+  const [maquina] = await readMaquinas(app.request('/painel', loginComo('usu-ana')));
+  assert.deepEqual([maquina?.chamado.estado, maquina?.leitura.estado], ['indisponivel', 'disponivel']);
+});

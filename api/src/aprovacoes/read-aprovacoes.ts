@@ -61,7 +61,7 @@ export function findSituacao(aprovacao: Aprovacao, compras: Parte<CompraDoChamad
   return getSituacaoCompra(compras.dados.find(({ chaveCompra }) => chaveCompra === aprovacao.chaveCompra)?.estado);
 }
 
-async function readNomes({ empresaId }: Conta, dependencias: Dependencias): Promise<Map<string, string>> {
+export async function readNomes({ empresaId }: Conta, dependencias: Dependencias): Promise<Map<string, string>> {
   const parte = await callServico(
     {
       servico: 'pagamentos',

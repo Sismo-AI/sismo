@@ -43,8 +43,15 @@ O pacote publicado sem as três variáveis mostra só um aviso de que falta conf
 - Busca os dados a cada 10 segundos, ou a cada 3 com um chamado aberto.
 - Para de buscar quando a aba fica escondida e busca na hora quando ela volta.
 - Se um serviço cai, só a parte dele mostra o aviso. Se a `api` cai, os últimos dados ficam na tela com a hora deles.
-- A última hora e o chamado aberto ainda não vêm da `api`. Até os formatos deles existirem em `contratos/`, essas duas partes aparecem como indisponíveis fora da simulação.
 - A hora da medida aparece ao lado do valor, para uma leitura antiga não parecer atual.
+
+## Como o chamado se comporta
+
+- `/chamados` lista os chamados da empresa. `/chamados/{chamadoId}` mostra um deles.
+- A situação no topo vem pronta da `api`. Sem conferir as compras, a tela diz que não sabe, em vez de adivinhar.
+- O estado de cada compra vem de `pagamentos`, mesmo que falte a etapa dela na linha do tempo.
+- Compra paga mostra o comprovante e o link da transação na Base Sepolia. Confirmação perdida mostra que está sendo conferida e não será cobrada de novo.
+- Busca os dados a cada 3 segundos com o chamado aberto, ou a cada 10 depois de resolvido.
 
 ## Como limites e aprovações se comportam
 
