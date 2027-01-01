@@ -33,9 +33,20 @@ Cada parte do painel vem como `{ estado: "disponivel", dados }` ou `{ estado: "i
 
 1. `mandatos` grava a decisão. A `api` segue o estado que ele devolve, não o botão clicado: se outra pessoa decidiu o contrário, a resposta é `409`.
 2. Aprovada, `pagamentos` retoma a compra com `{ empresaId, aprovacaoId }`. Repetir é seguro, porque a compra tem uma chave única.
-3. O agente é avisado com qualquer resultado. Se ele não responder, a `api` tenta mais uma vez e devolve `agenteAvisado: false`.
+3. O agente é avisado com qualquer resultado. Se ele não responder, a `api` tenta mais uma vez. Se falhar de novo, devolve `agenteAvisado: false`.
 
-Se a compra falhar depois da aprovação, aprovar de novo só refaz os passos 2 e 3. Uma retomada que não respondeu volta como `compra: "indisponivel"`, nunca como falha, porque o pagamento pode ter acontecido. A retomada usa `prazoCompraMs`, maior que `prazoServicoMs`. Somado aos outros passos, ele precisa caber nos 28 segundos que a tela espera.
+A `api` não guarda se o aviso chegou. Por isso, `GET /aprovacoes` informa em `decisaoRepetivel` a decisão que pode ser repetida para avisar o agente outra vez, mesmo depois de recarregar a página. O `eventoId` é o mesmo enquanto o resultado da compra não muda, então o agente ignora a repetição que já recebeu.
+
+Se a compra falhar depois da aprovação, aprovar de novo só refaz os passos 2 e 3. Uma retomada que não respondeu volta como `compra: "indisponivel"`, nunca como falha, porque o pagamento pode ter acontecido.
+
+## Prazos
+
+| Rota      | Pior caso                            | A tela espera |
+| --------- | ------------------------------------ | ------------- |
+| Consultas | `2 × prazoServicoMs`                 | 8 s           |
+| Decisão   | `4 × prazoServicoMs + prazoCompraMs` | 28 s          |
+
+Some a leitura da conta e uma folga para a rede. Com `prazoServicoMs` de 2,5 segundos, `prazoCompraMs` pode ir até cerca de 15 segundos. O agente precisa confirmar o aviso dentro de `prazoServicoMs` e trabalhar em segundo plano.
 
 ## Erros
 

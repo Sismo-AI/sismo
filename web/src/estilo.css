@@ -217,12 +217,6 @@ h2,
   resize: vertical;
 }
 
-.campo small {
-  color: var(--tinta-suave);
-  font-size: 17px;
-  font-weight: 400;
-}
-
 .erro-formulario {
   color: var(--erro);
   font-weight: 600;

@@ -97,6 +97,8 @@ test('limites inválidos são recusados antes de chegar a mandatos', async () =>
     [{ fornecedores: [] }, 'sem_fornecedor'],
     [{ validaAte: '2026-12-29T12:10:00Z' }, 'validade_passada'],
     [{ validaAte: '2027-02-31' }, 'pedido_invalido'],
+    [{ validaAte: '2027-02-31T00:00:00Z' }, 'pedido_invalido'],
+    [{ nota: 'a'.repeat(10_001) }, 'pedido_invalido'],
     [{ limitePorCompraCentavos: 10.5 }, 'pedido_invalido'],
     [{ limitePorCompraCentavos: 0 }, 'pedido_invalido'],
     [{ orcamentoTotalCentavos: '800000' }, 'pedido_invalido'],
@@ -123,4 +125,28 @@ test('lista os fornecedores sem o endereço de pagamento', async () => {
   const { app } = createDependencias({ pagamentos: { ...dependencias.pagamentos, listFornecedores: async () => comEndereco } });
   const resposta = await app.request('/fornecedores', loginComo('usu-bia'));
   assert.deepEqual(await resposta.json(), { fornecedores: [{ fornecedorId: 'forn-rolamentos', nome: 'Rolamentos' }] });
+});
+
+test('saldo de outra empresa ou de outra autorização não aparece', async () => {
+  const { dependencias } = createDependencias();
+  const saldo = readContrato('exemplos/saldo/valido-com-reserva.json');
+  for (const troca of [{ empresaId: 'emp-outra' }, { autorizacaoId: 'aut-0009' }]) {
+    const { app } = createDependencias({ pagamentos: { ...dependencias.pagamentos, readSaldo: async () => ({ ...saldo, ...troca }) } });
+    const resposta = (await (await app.request(ROTA, loginComo('usu-ana'))).json()) as { gastos: unknown };
+    assert.deepEqual(resposta.gastos, { estado: 'indisponivel' });
+  }
+});
+
+test('autorização revogada não aparece, e criação sem ficar ativa não é dada como certa', async () => {
+  const { dependencias } = createDependencias();
+  const revogada = { ...readContrato('exemplos/autorizacao/valido-ativa.json'), estado: 'revogada' };
+  const { app } = createDependencias({
+    mandatos: {
+      ...dependencias.mandatos,
+      readAutorizacao: async () => ({ autorizacao: revogada }),
+      createAutorizacao: async () => revogada,
+    },
+  });
+  assert.equal((await app.request(ROTA, loginComo('usu-ana'))).status, 503);
+  assert.equal((await app.request('/autorizacao', enviar('usu-ana', pedido))).status, 503);
 });

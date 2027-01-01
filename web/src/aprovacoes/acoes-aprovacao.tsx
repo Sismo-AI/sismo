@@ -12,42 +12,45 @@ type Props = {
 };
 
 const AGUARDE = 'Enviando…';
+const AVISAR = 'Avisar o agente de novo';
 
 export function AcoesAprovacao({ aprovacao, isAdministrador, enviando, onDecidir, onPedirDeNovo, onReabrir }: Props) {
   const [recusando, setRecusando] = useState(false);
-  const { acao, valorCentavos, reabertaEm } = aprovacao;
-  if (acao === 'nenhuma') return null;
+  const { acao, valorCentavos, reabertaEm, decisaoRepetivel } = aprovacao;
   if (acao === 'pedir_de_novo') {
-    return <Botao texto="Pedir de novo" enviando={enviando} onClick={onPedirDeNovo} />;
+    return (
+      <div className="acoes">
+        <Botao texto="Pedir de novo" enviando={enviando} onClick={onPedirDeNovo} />
+      </div>
+    );
   }
-  if (!isAdministrador) return <p>Só um administrador da sua empresa decide esta compra.</p>;
-  if (acao === 'reabrir') {
-    return <Botao texto={reabertaEm ? 'Avisar o agente de novo' : 'Reabrir compra'} enviando={enviando} onClick={onReabrir} />;
-  }
-  if (acao === 'concluir') {
-    return <Botao texto="Concluir a compra" enviando={enviando} onClick={() => onDecidir({ decisao: 'aprovar' })} />;
-  }
-  if (recusando) {
+  if (!isAdministrador) return acao === 'nenhuma' ? null : <p>Só um administrador da sua empresa decide esta compra.</p>;
+  if (acao === 'decidir' && recusando) {
     return <FormularioRecusa enviando={enviando} onRecusar={onDecidir} onVoltar={() => setRecusando(false)} />;
   }
   return (
     <div className="acoes">
-      <button type="button" className="botao botao-forte" disabled={enviando} onClick={() => onDecidir({ decisao: 'aprovar' })}>
-        {enviando ? AGUARDE : `Aprovar ${formatReais(valorCentavos)}`}
-      </button>
-      <button type="button" className="botao botao-leve" disabled={enviando} onClick={() => setRecusando(true)}>
-        Recusar
-      </button>
+      {acao === 'decidir' && (
+        <>
+          <Botao texto={`Aprovar ${formatReais(valorCentavos)}`} enviando={enviando} onClick={() => onDecidir({ decisao: 'aprovar' })} />
+          <Botao texto="Recusar" estilo="botao-leve" enviando={enviando} onClick={() => setRecusando(true)} />
+        </>
+      )}
+      {acao === 'concluir' && <Botao texto="Concluir a compra" enviando={enviando} onClick={() => onDecidir({ decisao: 'aprovar' })} />}
+      {acao === 'reabrir' && <Botao texto={reabertaEm ? AVISAR : 'Reabrir compra'} enviando={enviando} onClick={onReabrir} />}
+      {decisaoRepetivel && (
+        <Botao texto={AVISAR} estilo="botao-leve" enviando={enviando} onClick={() => onDecidir({ decisao: decisaoRepetivel })} />
+      )}
     </div>
   );
 }
 
-const Botao = ({ texto, enviando, onClick }: { texto: string; enviando: boolean; onClick: () => void }) => (
-  <div className="acoes">
-    <button type="button" className="botao botao-forte" disabled={enviando} onClick={onClick}>
-      {enviando ? AGUARDE : texto}
-    </button>
-  </div>
+type PropsBotao = { texto: string; estilo?: 'botao-forte' | 'botao-leve'; enviando: boolean; onClick: () => void };
+
+const Botao = ({ texto, estilo = 'botao-forte', enviando, onClick }: PropsBotao) => (
+  <button type="button" className={`botao ${estilo}`} disabled={enviando} onClick={onClick}>
+    {enviando && estilo === 'botao-forte' ? AGUARDE : texto}
+  </button>
 );
 
 type PropsRecusa = { enviando: boolean; onRecusar: (decisao: Decisao) => void; onVoltar: () => void };

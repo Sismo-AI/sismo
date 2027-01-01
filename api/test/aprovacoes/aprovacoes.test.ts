@@ -217,3 +217,103 @@ test('mandatos fora do ar responde 503, sem decidir', async () => {
   ]);
   assert.deepEqual(servicos.chamadas, []);
 });
+
+test('aviso que se perdeu pode ser repetido depois de outra leitura, com o mesmo evento', async () => {
+  for (const [decisao, compra] of [
+    ['aprovar', 'concluida'],
+    ['recusar', null],
+  ] as const) {
+    let fora = true;
+    const { app, chamadas } = createServicosCompra([pendente], {
+      agente: async () => {
+        if (fora) throw new Error('fora do ar');
+      },
+    });
+    const primeira = await app.request(DECISAO, enviar('usu-ana', { decisao }));
+    assert.equal(((await primeira.json()) as { agenteAvisado: boolean }).agenteAvisado, false);
+    const [aprovacao] = await readLista(app);
+    assert.deepEqual([aprovacao?.compra, aprovacao?.decisaoRepetivel], [compra, decisao]);
+    fora = false;
+    const segunda = await app.request(DECISAO, enviar('usu-ana', { decisao: aprovacao?.decisaoRepetivel }));
+    assert.equal(((await segunda.json()) as { agenteAvisado: boolean }).agenteAvisado, true);
+    const avisos = chamadas.filter(({ operacao }) => operacao === 'continueChamado').map(({ pedido }) => pedido);
+    assert.equal(avisos.length, 3);
+    assert.deepEqual(avisos[0], avisos[2]);
+  }
+});
+
+test('o agente que recebeu o aviso não recebe outro', async () => {
+  const { app, chamadas } = createServicosCompra([pendente]);
+  await app.request(DECISAO, enviar('usu-ana', { decisao: 'aprovar' }));
+  assert.equal(chamadas.filter(({ operacao }) => operacao === 'continueChamado').length, 1);
+});
+
+test('compra reaberta não aceita a decisão de uma tela antiga', async () => {
+  const reaberta = { ...recusada, reabertaEm: '2026-12-29T12:05:00Z' };
+  const { app, chamadas } = createServicosCompra([reaberta]);
+  for (const decisao of ['recusar', 'aprovar']) {
+    assert.deepEqual(await readErro(await app.request(DECISAO, enviar('usu-ana', { decisao }))), [409, 'acao_indisponivel']);
+  }
+  assert.ok(!listOperacoes(chamadas).includes('continueChamado'));
+  assert.equal((await readLista(app))[0]?.decisaoRepetivel, null);
+});
+
+test('reaberta que já foi comprada não pode ser reaberta de novo', async () => {
+  const reaberta = { ...recusada, reabertaEm: '2026-12-29T12:05:00Z' };
+  const { app } = createServicosCompra([reaberta], { compras: conferindo });
+  const [aprovacao] = await readLista(app);
+  assert.deepEqual([aprovacao?.compra, aprovacao?.acao], ['conferindo', 'nenhuma']);
+});
+
+test('aprovação substituída não pode ser decidida', async () => {
+  const nova = { ...pendente, aprovacaoId: 'apr-0002', criadaEm: '2026-12-29T12:05:00Z' };
+  const { app, chamadas } = createServicosCompra([pendente, nova]);
+  assert.deepEqual(await readErro(await app.request(DECISAO, enviar('usu-ana', { decisao: 'aprovar' }))), [409, 'aprovacao_substituida']);
+  assert.deepEqual(chamadas, []);
+});
+
+test('resposta de mandatos sobre outra aprovação ou ainda pendente não retoma a compra', async () => {
+  for (const resposta of [
+    { ...pendente, estado: 'aprovada', aprovacaoId: 'apr-0009' },
+    { ...pendente, estado: 'aprovada', empresaId: 'emp-outra' },
+    pendente,
+  ]) {
+    const servicos = createServicosCompra([pendente]);
+    servicos.dependencias.mandatos.decideAprovacao = async () => resposta;
+    assert.deepEqual(await readErro(await servicos.app.request(DECISAO, enviar('usu-ana', { decisao: 'aprovar' }))), [
+      503,
+      'servico_indisponivel',
+    ]);
+    assert.deepEqual(servicos.chamadas, []);
+  }
+});
+
+test('retomada de outra compra não conta como concluída, e recusa sem chave conta como falha', async () => {
+  const semChave = { ...falhou };
+  delete semChave.chaveCompra;
+  for (const [resposta, compra] of [
+    [{ ...falhou, estado: 'confirmada', chaveCompra: 'cha-0009:peca' }, 'indisponivel'],
+    [semChave, 'nao_concluida'],
+  ] as const) {
+    const { app } = createServicosCompra([pendente], { retomada: async () => resposta });
+    const resultado = await app.request(DECISAO, enviar('usu-ana', { decisao: 'aprovar' }));
+    assert.equal(((await resultado.json()) as { compra: string }).compra, compra);
+  }
+});
+
+test('pedir de novo espera quando não dá para saber se a compra foi paga', async () => {
+  const servicos = createServicosCompra([usada], { agora: DEPOIS });
+  servicos.dependencias.pagamentos.listCompras = () => Promise.reject(new Error('fora do ar'));
+  const resposta = await servicos.app.request('/aprovacoes/apr-0001/pedir-de-novo', enviar('usu-bia'));
+  assert.deepEqual(await readErro(resposta), [503, 'servico_indisponivel']);
+  assert.deepEqual(servicos.chamadas, []);
+});
+
+test('a retomada usa o prazo maior', async () => {
+  const servicos = createServicosCompra([pendente], {
+    retomada: () => new Promise((resolve) => setTimeout(() => resolve({ ...falhou, estado: 'confirmada' }), 60)),
+  });
+  servicos.dependencias.prazoServicoMs = 20;
+  const resposta = await servicos.app.request(DECISAO, enviar('usu-ana', { decisao: 'aprovar' }));
+  assert.equal(((await resposta.json()) as { compra: string }).compra, 'concluida');
+});

@@ -72,7 +72,7 @@ export type PedidoDecisao = Identidade & { aprovacaoId: string; decisao: 'aprova
 
 export type EstadoCompra = 'confirmada' | 'pendente' | 'recusada' | 'aguardando_aprovacao';
 
-export type CompraDoChamado = { chaveCompra: string; estado: EstadoCompra; atualizadoEm: string };
+export type CompraDoChamado = { chaveCompra: string | null; estado: EstadoCompra; atualizadoEm: string };
 
 export type MotivoRetomada = 'compra_retomada' | 'aprovacao_recusada' | 'aprovacao_vencida' | 'compra_reaberta';
 

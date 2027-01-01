@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { focar } from '../focar.ts';
 import { formatInstante, formatReais } from '../formatar.ts';
 import { Icone } from '../icone.tsx';
 import type { Aprovacao, ClienteApi, Decisao, Resposta } from '../tipos.ts';
@@ -10,7 +11,7 @@ type Props = {
   aprovacao: Aprovacao;
   agora: string;
   isAdministrador: boolean;
-  onMudar: () => void;
+  onMudar: () => Promise<void>;
   onSessaoEncerrada: () => void;
 };
 
@@ -23,7 +24,6 @@ const SEM_RESPOSTA = 'Não tivemos resposta. Confira como a compra está antes d
 export function ItemAprovacao({ api, aprovacao, agora, isAdministrador, onMudar, onSessaoEncerrada }: Props) {
   const [aviso, setAviso] = useState('');
   const [enviando, setEnviando] = useState(false);
-  const [respondidaEm, setRespondidaEm] = useState('');
   const { aprovacaoId, descricao, valorCentavos, fornecedorNome, maquinaNome, motivo, criadaEm, motivoRecusa } = aprovacao;
   const situacao = getSituacaoAprovacao(aprovacao, agora);
   const titulo = `titulo-${aprovacaoId}`;
@@ -32,14 +32,13 @@ export function ItemAprovacao({ api, aprovacao, agora, isAdministrador, onMudar,
     setAviso('');
     setEnviando(true);
     const resposta = await pedido;
-    setEnviando(false);
-    setRespondidaEm(agora);
     if ('dados' in resposta) setAviso(getTexto(resposta.dados));
     else if (resposta.erro === 'sessao_encerrada') return onSessaoEncerrada();
     else if (resposta.erro === 'sem_acesso') setAviso('Só um administrador pode fazer isso.');
     else if (resposta.erro === 'nao_encontrado') setAviso('Esta compra não foi encontrada.');
     else setAviso(resposta.mensagem ?? SEM_RESPOSTA);
-    onMudar();
+    await onMudar();
+    setEnviando(false);
   }
 
   return (
@@ -62,12 +61,18 @@ export function ItemAprovacao({ api, aprovacao, agora, isAdministrador, onMudar,
       <AcoesAprovacao
         aprovacao={aprovacao}
         isAdministrador={isAdministrador}
-        enviando={enviando || respondidaEm === agora}
+        enviando={enviando}
         onDecidir={(decisao: Decisao) => void enviar(api.decideAprovacao(aprovacaoId, decisao), getTextoDecisao)}
         onPedirDeNovo={() => void enviar(api.requestAgain(aprovacaoId), () => 'Pedido enviado. O agente vai conferir o preço de novo.')}
         onReabrir={() => void enviar(api.reopenAprovacao(aprovacaoId), () => 'Compra reaberta. O agente já foi avisado.')}
       />
-      <div role="status">{aviso && <p className="aviso">{aviso}</p>}</div>
+      <div role="status">
+        {aviso && (
+          <p className="aviso" tabIndex={-1} ref={focar}>
+            {aviso}
+          </p>
+        )}
+      </div>
     </article>
   );
 }

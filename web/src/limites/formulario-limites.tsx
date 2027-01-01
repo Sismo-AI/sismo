@@ -12,7 +12,7 @@ type Props = {
   autorizacao: Autorizacao | null;
   onSessaoEncerrada: () => void;
   onEnviar: () => void;
-  onSalvar: () => void;
+  onSalvar: () => Promise<void>;
 };
 
 const SEM_RESPOSTA = 'Não tivemos resposta. Abra a tela de novo e confira os valores antes de salvar outra vez.';
@@ -31,8 +31,9 @@ export function FormularioLimites({ api, maquinaId, nome, autorizacao, onSessaoE
     setErro('');
     setEnviando(true);
     const resposta = await api.saveLimites(pedido);
+    if ('dados' in resposta) await onSalvar();
     setEnviando(false);
-    if ('dados' in resposta) return onSalvar();
+    if ('dados' in resposta) return;
     if (resposta.erro === 'sessao_encerrada') return onSessaoEncerrada();
     if (resposta.erro === 'sem_acesso') return setErro('Só um administrador pode mudar os limites.');
     setErro(resposta.mensagem ?? SEM_RESPOSTA);

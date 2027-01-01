@@ -1,12 +1,14 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { formatTempoRestante } from '../../src/aprovacoes/get-situacao-aprovacao.ts';
 import { TelaAprovacoes } from '../../src/aprovacoes/tela-aprovacoes.tsx';
 import type { Cenario } from '../../src/simulado/create-cliente-simulado.ts';
 import type { Aprovacao, ClienteApi, Papel } from '../../src/tipos.ts';
 import { createServicos, expectAcessivel } from '../apoio.ts';
+
+afterEach(() => void vi.useRealTimers());
 
 function abrir(trocas: Partial<ClienteApi> = {}, papel: Papel = 'administrador', cenario: Cenario = 'normal') {
   const { api } = createServicos(cenario, trocas);
@@ -48,7 +50,7 @@ test('aprovar paga a compra e tira os botões, mesmo com dois cliques', async ()
   const { decideAprovacao } = abrir();
   await userEvent.dblClick(await screen.findByRole('button', { name: /^Aprovar R\$\s9\.000,00$/ }));
   const compra = await findCompra('Aprovada e paga');
-  expect(compra.queryByRole('button')).toBeNull();
+  expect(compra.queryByRole('button', { name: /^Aprovar/ })).toBeNull();
   expect(decideAprovacao).toHaveBeenCalledTimes(1);
   expect(decideAprovacao).toHaveBeenCalledWith('apr-0001', { decisao: 'aprovar' });
 });
@@ -130,4 +132,53 @@ test('api fora do ar avisa que nada foi comprado', async () => {
 test('o tempo restante usa o relógio do servidor', () => {
   expect(formatTempoRestante('2027-01-01T12:30:00Z', '2027-01-01T12:10:30Z')).toBe('Faltam 20 minutos para decidir.');
   expect(formatTempoRestante('2027-01-01T12:30:00Z', '2027-01-01T12:29:30Z')).toBe('Falta menos de 1 minuto para decidir.');
+});
+
+test('a lista que se atualiza no meio da ação não destrava os botões', async () => {
+  vi.useFakeTimers();
+  const avancar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const { api } = createServicos();
+  let buscas = 0;
+  const { decideAprovacao, listAprovacoes } = abrir({
+    decideAprovacao: () =>
+      new Promise((resolve) => setTimeout(() => resolve({ dados: { estado: 'usada', compra: 'concluida', agenteAvisado: true } }), 15_000)),
+    listAprovacoes: async () => {
+      buscas += 1;
+      if (buscas > 2) await new Promise((resolve) => setTimeout(resolve, 2_000));
+      return api.listAprovacoes();
+    },
+  });
+  await avancar(0);
+  const compra = within(screen.getByText('Esperando decisão').closest('article') as HTMLElement);
+  const isTravada = () => compra.getAllByRole<HTMLButtonElement>('button').every(({ disabled }) => disabled);
+  fireEvent.click(compra.getByRole('button', { name: /^Aprovar/ }));
+  await avancar(10_000);
+  expect(listAprovacoes).toHaveBeenCalledTimes(2);
+  expect(isTravada()).toBe(true);
+  await avancar(6_000);
+  expect(compra.getByText('Aprovada e paga.')).toBeTruthy();
+  expect(isTravada()).toBe(true);
+  await avancar(2_000);
+  expect(isTravada()).toBe(false);
+  expect(decideAprovacao).toHaveBeenCalledTimes(1);
+});
+
+test('compra paga ou recusada deixa o administrador avisar o agente de novo', async () => {
+  const { decideAprovacao } = abrir();
+  const recusada = await findCompra('Recusada');
+  await userEvent.click(recusada.getByRole('button', { name: 'Avisar o agente de novo' }));
+  expect(decideAprovacao).toHaveBeenLastCalledWith('apr-0004', { decisao: 'recusar' });
+  await userEvent.click(screen.getByRole('button', { name: /^Aprovar/ }));
+  const paga = await findCompra('Aprovada e paga');
+  await userEvent.click(await paga.findByRole('button', { name: 'Avisar o agente de novo' }));
+  expect(decideAprovacao).toHaveBeenLastCalledWith('apr-0001', { decisao: 'aprovar' });
+});
+
+test('a compra que espera decisão aparece primeiro, e a lista se atualiza sozinha', async () => {
+  vi.useFakeTimers();
+  const { listAprovacoes } = abrir();
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getAllByRole('article')[0]?.textContent).toContain('Esperando decisão');
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(listAprovacoes).toHaveBeenCalledTimes(2);
 });

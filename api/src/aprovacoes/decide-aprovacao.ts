@@ -39,7 +39,8 @@ async function resumeCompra(aprovacao: Aprovacao, dependencias: Dependencias) {
       chamar: () => dependencias.pagamentos.resumeCompra({ empresaId, aprovacaoId }),
       toDados: (resposta) => {
         const compra = toCompra(resposta);
-        return compra?.chaveCompra === chaveCompra ? compra : null;
+        const semChave = compra?.estado === 'recusada' && compra.chaveCompra === null;
+        return semChave || compra?.chaveCompra === chaveCompra ? compra : null;
       },
       prazoMs: dependencias.prazoCompraMs,
     },
@@ -47,7 +48,7 @@ async function resumeCompra(aprovacao: Aprovacao, dependencias: Dependencias) {
   );
   if (parte.estado === 'indisponivel') return { compra: 'indisponivel' as const, tentativa: String(dependencias.getAgora().getTime()) };
   const { estado, atualizadoEm } = parte.dados;
-  return { compra: getSituacaoCompra(estado), tentativa: `${estado}:${Date.parse(atualizadoEm)}` };
+  return { compra: getSituacaoCompra(estado), tentativa: String(Date.parse(atualizadoEm)) };
 }
 
 export async function decideAprovacao(
@@ -72,6 +73,7 @@ export async function decideAprovacao(
   dependencias.writeRegistro({ evento: 'aprovacao_decidida', aprovacaoId, decisao: decisao.decisao, estado, usuarioId });
   if (estado === 'pendente') throw new Recusa('servico_indisponivel');
   if (estado === 'expirada') throw new Recusa('aprovacao_vencida');
+  if (decidida.reabertaEm) throw new Recusa('acao_indisponivel');
   if (estado === 'recusada') {
     if (decisao.decisao === 'aprovar') throw new Recusa('ja_recusada');
     return { estado, compra: null, agenteAvisado: await notifyAgente('aprovacao_recusada', '1', decidida, dependencias) };

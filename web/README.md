@@ -52,7 +52,8 @@ O pacote publicado sem as três variáveis mostra só um aviso de que falta conf
 - A validade escolhida vale até o fim do dia, no horário de Brasília.
 - As aprovações se atualizam a cada 10 segundos. O tempo restante usa o relógio do servidor, que também decide se venceu.
 - A `api` diz qual ação cada compra aceita. A tela só mostra o botão dessa ação, e a `api` confere de novo.
-- Depois de uma ação, o botão só volta quando a lista é buscada outra vez.
+- Depois de uma ação, os botões daquela compra só voltam quando a busca seguinte termina.
+- Compra paga ou recusada mostra "Avisar o agente de novo". Ele repete a mesma decisão, sem cobrar outra vez, para o chamado não ficar parado se o aviso se perdeu.
 - Sem resposta, a tela pede para conferir antes de repetir. Ela não diz que falhou, porque a compra pode ter acontecido.
 
 A sessão vale só na aba aberta e termina ao fechar a aba ([ADR 0017](../docs/adr/0017-entrar-pela-tela-com-amplify-auth.md)).

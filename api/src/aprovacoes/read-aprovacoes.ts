@@ -2,7 +2,16 @@ import { callServico, requireServico } from '../call-servico.ts';
 import { Recusa } from '../recusa.ts';
 import type { Aprovacao, CompraDoChamado, Conta, Dependencias, Parte } from '../tipos.ts';
 import { toListaFornecedores } from '../autorizacoes/to-autorizacao.ts';
-import { getAcao, getSituacaoCompra, isVencida, needsCompra, type Acao, type SituacaoCompra } from './get-acao.ts';
+import {
+  getAcao,
+  getDecisaoRepetivel,
+  getSituacaoCompra,
+  isVencida,
+  needsCompra,
+  type Acao,
+  type Decisao,
+  type SituacaoCompra,
+} from './get-acao.ts';
 import { toListaAprovacoes, toListaCompras } from './to-aprovacao.ts';
 
 export type AprovacaoDaTela = Omit<Aprovacao, 'empresaId'> & {
@@ -11,6 +20,7 @@ export type AprovacaoDaTela = Omit<Aprovacao, 'empresaId'> & {
   fornecedorNome: string;
   compra: SituacaoCompra | null;
   acao: Acao;
+  decisaoRepetivel: Decisao | null;
 };
 
 export const getChamadoId = ({ chaveCompra }: Pick<Aprovacao, 'chaveCompra'>): string => chaveCompra.slice(0, chaveCompra.indexOf(':'));
@@ -85,6 +95,7 @@ export async function readAprovacoes(conta: Conta, dependencias: Dependencias): 
       fornecedorNome: nomes.get(aprovacao.fornecedorId) ?? aprovacao.fornecedorId,
       compra,
       acao: getAcao(aprovacao, compra, agora),
+      decisaoRepetivel: getDecisaoRepetivel(aprovacao, compra),
     };
   });
 }

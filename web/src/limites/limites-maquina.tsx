@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { ClienteApi, MaquinaPainel, Papel } from '../tipos.ts';
+import { focar } from '../focar.ts';
 import { useBusca } from '../use-busca.ts';
 import { FormularioLimites } from './formulario-limites.tsx';
 import { ResumoLimites } from './resumo-limites.tsx';
@@ -32,7 +33,13 @@ export function LimitesMaquina({ api, papel, maquina: { maquinaId, nome }, onSes
     <>
       <section className="cartao cartao-largo" aria-labelledby="titulo-limites">
         <h2 id="titulo-limites">{nome}</h2>
-        <div role="status">{salvo && <p className="aviso">Limites salvos. O gasto desta máquina recomeçou do zero.</p>}</div>
+        <div role="status">
+          {salvo && (
+            <p className="aviso" tabIndex={-1} ref={focar}>
+              Limites salvos. O gasto desta máquina recomeçou do zero.
+            </p>
+          )}
+        </div>
         {erro && (
           <p role="alert" className="erro-formulario">
             Não conseguimos atualizar os valores. Abra a tela de novo para conferir.
@@ -53,7 +60,7 @@ export function LimitesMaquina({ api, papel, maquina: { maquinaId, nome }, onSes
             onEnviar={() => setSalvo(false)}
             onSalvar={() => {
               setSalvo(true);
-              recarregar();
+              return recarregar();
             }}
           />
         </section>

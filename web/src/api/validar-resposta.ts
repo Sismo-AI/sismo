@@ -106,7 +106,8 @@ const isAprovacao = (dado: unknown): dado is Aprovacao =>
   (dado.motivoRecusa === undefined || isTexto(dado.motivoRecusa)) &&
   (dado.reabertaEm === undefined || isInstante(dado.reabertaEm)) &&
   isCompraOuNada(dado.compra) &&
-  isUmDe(ACOES, dado.acao);
+  isUmDe(ACOES, dado.acao) &&
+  isUmDe([null, 'aprovar', 'recusar'], dado.decisaoRepetivel);
 
 export const isListaAprovacoes = (dado: unknown): dado is ListaAprovacoes =>
   isCampos(dado) && isInstante(dado.agora) && isListaDe(isAprovacao)(dado.aprovacoes);

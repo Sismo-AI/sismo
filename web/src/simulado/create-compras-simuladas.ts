@@ -33,6 +33,7 @@ function createAprovacoes(agora: number): Aprovacao[] {
     estado: 'pendente',
     compra: null,
     acao: 'decidir',
+    decisaoRepetivel: null,
     ...mudancas,
   });
   const visita = { descricao: 'Visita de um técnico para trocar o rolamento', fornecedorNome: 'Manutenção Fictícia' };
@@ -40,7 +41,13 @@ function createAprovacoes(agora: number): Aprovacao[] {
     criar(1, 12, {}),
     criar(2, 20, { ...visita, valorCentavos: 620_000, estado: 'usada', compra: 'nao_concluida', acao: 'concluir' }),
     criar(3, 90, { ...visita, valorCentavos: 300_000, motivo: 'orcamento_excedido', estado: 'expirada', acao: 'pedir_de_novo' }),
-    criar(4, 200, { valorCentavos: 1_250_000, estado: 'recusada', motivoRecusa: 'Temos essa peça no estoque.', acao: 'reabrir' }),
+    criar(4, 200, {
+      valorCentavos: 1_250_000,
+      estado: 'recusada',
+      motivoRecusa: 'Temos essa peça no estoque.',
+      acao: 'reabrir',
+      decisaoRepetivel: 'recusar',
+    }),
   ];
 }
 
@@ -81,10 +88,15 @@ export function createComprasSimuladas(getSituacao: () => Situacao): Compras {
       respond(() => {
         if (decisao.decisao === 'recusar') {
           const { motivoRecusa } = decisao;
-          mudar(aprovacaoId, { estado: 'recusada', acao: 'reabrir', ...(motivoRecusa ? { motivoRecusa } : {}) });
+          mudar(aprovacaoId, {
+            estado: 'recusada',
+            acao: 'reabrir',
+            decisaoRepetivel: 'recusar',
+            ...(motivoRecusa ? { motivoRecusa } : {}),
+          });
           return { estado: 'recusada', compra: null, agenteAvisado: true };
         }
-        mudar(aprovacaoId, { estado: 'usada', compra: 'concluida', acao: 'nenhuma' });
+        mudar(aprovacaoId, { estado: 'usada', compra: 'concluida', acao: 'nenhuma', decisaoRepetivel: 'aprovar' });
         return { estado: 'usada', compra: 'concluida', agenteAvisado: true };
       }),
     requestAgain: (aprovacaoId) =>
@@ -100,7 +112,7 @@ export function createComprasSimuladas(getSituacao: () => Situacao): Compras {
       }),
     reopenAprovacao: (aprovacaoId) =>
       respond(() => {
-        mudar(aprovacaoId, { reabertaEm: new Date().toISOString() });
+        mudar(aprovacaoId, { reabertaEm: new Date().toISOString(), decisaoRepetivel: null });
         return { agenteAvisado: true };
       }),
   };

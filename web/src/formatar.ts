@@ -23,7 +23,7 @@ export const toFimDoDia = (data: string): string => new Date(`${data}T23:59:59-0
 
 export function toCentavos(texto: string): number | null {
   const valor = texto.replace(/^\s*R\$/, '').trim();
-  if (!/^(\d{1,7}|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(valor)) return null;
-  const centavos = Math.round(Number(valor.replaceAll('.', '').replace(',', '.')) * 100);
-  return centavos > 0 ? centavos : null;
+  const [, reais, centavos = ''] = /^(\d{1,9}|[1-9]\d{0,2}(?:\.\d{3}){1,2})(?:,(\d{1,2}))?$/.exec(valor) ?? [];
+  if (!reais) return null;
+  return Number(reais.replaceAll('.', '') + centavos.padEnd(2, '0')) || null;
 }

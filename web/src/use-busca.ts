@@ -4,13 +4,13 @@ import type { ErroApi, Resposta } from './tipos.ts';
 type Busca<T> = { dados: T | null; atualizadoEm: Date | null; erro: ErroApi | null };
 type Opcoes<T> = { onSessaoEncerrada: () => void; getIntervalo?: (dados: T | null) => number };
 
-export type EstadoBusca<T> = Busca<T> & { recarregar: () => void };
+export type EstadoBusca<T> = Busca<T> & { recarregar: () => Promise<void> };
 
 const VAZIA = { dados: null, atualizadoEm: null, erro: null };
 
 export function useBusca<T>(buscar: () => Promise<Resposta<T>>, { onSessaoEncerrada, getIntervalo }: Opcoes<T>): EstadoBusca<T> {
   const [estado, setEstado] = useState<Busca<T> & { origem: typeof buscar }>({ ...VAZIA, origem: buscar });
-  const [pedido, setPedido] = useState(0);
+  const [pedido, setPedido] = useState<{ avisar: (() => void)[] }>({ avisar: [] });
   const encerrar = useEffectEvent(onSessaoEncerrada);
   const getEspera = useEffectEvent((dados: T | null) => getIntervalo?.(dados));
 
@@ -34,6 +34,7 @@ export function useBusca<T>(buscar: () => Promise<Resposta<T>>, { onSessaoEncerr
         ultimo = resposta.dados;
         setEstado({ dados: ultimo, atualizadoEm: new Date(), erro: null, origem: buscar });
       }
+      pedido.avisar.forEach((avisar) => avisar());
       const espera = getEspera(ultimo);
       if (espera !== undefined && document.visibilityState === 'visible') relogio = setTimeout(atualizar, espera);
     }
@@ -52,7 +53,10 @@ export function useBusca<T>(buscar: () => Promise<Resposta<T>>, { onSessaoEncerr
     };
   }, [buscar, pedido]);
 
-  const recarregar = useCallback(() => setPedido((anterior) => anterior + 1), []);
+  const recarregar = useCallback(
+    () => new Promise<void>((avisar) => setPedido((anterior) => ({ avisar: [...anterior.avisar, avisar] }))),
+    [],
+  );
   const { dados, atualizadoEm, erro } = estado.origem === buscar ? estado : VAZIA;
   return { dados, atualizadoEm, erro, recarregar };
 }

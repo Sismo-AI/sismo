@@ -59,7 +59,7 @@ test('salvar limites de uma máquina não muda os de outra', async () => {
   await escrever('Válido até', '2099-01-31');
   await userEvent.click(screen.getByRole('checkbox', { name: 'Manutenção Fictícia' }));
   await salvar();
-  expect(await screen.findByText(/Limites salvos/)).toBeTruthy();
+  expect(document.activeElement).toBe(await screen.findByText(/Limites salvos/));
   expect(saveLimites).toHaveBeenCalledWith({
     maquinaId: 'maq-b110',
     limitePorCompraCentavos: 100_000,
@@ -79,11 +79,13 @@ test('valores errados são explicados sem enviar', async () => {
   const casos: [string, string, string][] = [
     ['Limite por compra (R$)', '9.000', 'O limite por compra não pode ser maior que o orçamento.'],
     ['Limite por compra (R$)', 'mil', 'Escreva os valores em reais, como 5.000,00.'],
+    ['Orçamento total (R$)', '2.000.000', 'O orçamento pode ter no máximo R$ 1.000.000,00.'],
     ['Válido até', '2020-01-01', 'A validade precisa ser uma data futura.'],
     ['Válido até', '', 'Escolha até quando os limites valem.'],
   ];
   for (const [rotulo, texto, mensagem] of casos) {
     await escrever('Limite por compra (R$)', '100');
+    await escrever('Orçamento total (R$)', '8.000');
     await escrever('Válido até', '2099-01-31');
     await escrever(rotulo, texto);
     await salvar();
@@ -150,6 +152,55 @@ test.each([
   ['50.00', null],
   ['-10', null],
   ['10,999', null],
+  ['19,99', 1_999],
+  ['0.500', null],
 ])('%s em reais vira %s centavos', (texto, centavos) => {
   expect(toCentavos(texto)).toBe(centavos);
+});
+
+test('ao trocar de máquina, o formulário não guarda o que foi escrito para a outra', async () => {
+  abrir('normal');
+  await userEvent.click(await screen.findByRole('button', { name: /Bomba B-110/ }));
+  await escrever('Limite por compra (R$)', '777');
+  await userEvent.click(screen.getByRole('button', { name: /Compressor C-305/ }));
+  await screen.findByRole('heading', { name: 'Compressor C-305' });
+  expect((await screen.findByLabelText<HTMLInputElement>('Limite por compra (R$)')).value).toBe('');
+});
+
+test('salvar fica travado até os limites novos chegarem', async () => {
+  const { api } = createServicos('uma-maquina');
+  let liberar = () => undefined as void;
+  let buscas = 0;
+  const { saveLimites } = abrir('uma-maquina', {
+    getLimites: async (maquinaId) => {
+      buscas += 1;
+      if (buscas > 1) await new Promise<void>((resolve) => (liberar = resolve));
+      return api.getLimites(maquinaId);
+    },
+  });
+  await screen.findByRole('checkbox', { name: 'Rolamentos Fictícia' });
+  await salvar();
+  expect(await screen.findByText(/Limites salvos/)).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Salvando…' }).disabled).toBe(true);
+  liberar();
+  expect(await screen.findByRole('button', { name: 'Salvar limites' })).toBeTruthy();
+  expect(saveLimites).toHaveBeenCalledTimes(1);
+});
+
+test('autorização vencida avisa que o agente não pode comprar', async () => {
+  const { api } = createServicos('uma-maquina');
+  abrir(
+    'uma-maquina',
+    {
+      getLimites: async (maquinaId) => {
+        const resposta = await api.getLimites(maquinaId);
+        if (!('dados' in resposta) || !resposta.dados.autorizacao) return resposta;
+        return { dados: { ...resposta.dados, autorizacao: { ...resposta.dados.autorizacao, estado: 'expirada' } } };
+      },
+    },
+    'comum',
+  );
+  expect(await screen.findByText(/A validade acabou/)).toBeTruthy();
+  expect(getDado('Fornecedores permitidos')).toBe('Rolamentos Fictícia, Manutenção Fictícia');
+  expect(getDado('Válido até')).toBe('30/12/2027');
 });

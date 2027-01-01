@@ -42,7 +42,9 @@ export function toCompra(resposta: unknown): CompraDoChamado | null {
   if (!isObjeto(resposta)) return null;
   const { chaveCompra, atualizadoEm } = resposta;
   const estado = ESTADOS_COMPRA.find((item) => item === resposta.estado);
-  return estado && isTexto(chaveCompra) && isInstante(atualizadoEm) ? { chaveCompra, estado, atualizadoEm } : null;
+  if (!estado || !isInstante(atualizadoEm)) return null;
+  if (chaveCompra === undefined && estado === 'recusada') return { chaveCompra: null, estado, atualizadoEm };
+  return isTexto(chaveCompra) ? { chaveCompra, estado, atualizadoEm } : null;
 }
 
 export function toListaCompras(resposta: unknown): CompraDoChamado[] | null {

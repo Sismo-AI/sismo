@@ -69,6 +69,7 @@ export type Aprovacao = {
   reabertaEm?: string;
   compra: SituacaoCompra | null;
   acao: AcaoAprovacao;
+  decisaoRepetivel: 'aprovar' | 'recusar' | null;
 };
 
 export type ListaAprovacoes = { agora: string; aprovacoes: Aprovacao[] };
