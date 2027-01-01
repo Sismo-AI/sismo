@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/consulta-maquina.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresaId", "maquinaId"],
+  "properties": {
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "maquinaId": {
+      "$ref": "comum.schema.json#/$defs/maquinaId"
+    }
+  }
+}

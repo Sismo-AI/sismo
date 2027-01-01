@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/consulta-empresa.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresaId"],
+  "properties": {
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    }
+  }
+}

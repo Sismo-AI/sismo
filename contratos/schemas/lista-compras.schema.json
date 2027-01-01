@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/lista-compras.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["compras"],
+  "properties": {
+    "compras": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fornecedorId", "ofertaId", "descricao", "resultado"],
+        "properties": {
+          "fornecedorId": {
+            "$ref": "comum.schema.json#/$defs/fornecedorId"
+          },
+          "ofertaId": {
+            "$ref": "comum.schema.json#/$defs/ofertaId"
+          },
+          "descricao": {
+            "$ref": "comum.schema.json#/$defs/descricaoItem"
+          },
+          "resultado": {
+            "allOf": [
+              {
+                "$ref": "resultado-compra.schema.json"
+              }
+            ],
+            "type": "object",
+            "required": ["chaveCompra", "valorCentavos"]
+          }
+        }
+      }
+    }
+  }
+}

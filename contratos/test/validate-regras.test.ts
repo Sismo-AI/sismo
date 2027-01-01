@@ -108,3 +108,44 @@ test('dinheiro com casas decimais, negativo ou zero é recusado', () => {
     assert.equal(isValido('oferta', { ...oferta, precoCentavos }), false, String(precoCentavos));
   }
 });
+
+test('a mensagem do chat não leva valor, oferta, papel nem aprovação', () => {
+  const mensagem = readJson('exemplos/mensagem-chat/valido-pergunta.json');
+  for (const campo of ['valorCentavos', 'ofertaId', 'fornecedorId', 'aprovacaoId', 'limitePorCompraCentavos', 'papel']) {
+    assert.equal(isValido('mensagem-chat', { ...mensagem, [campo]: 'apr-0001' }), false, campo);
+  }
+});
+
+test('a mensagem do chat aceita 500 caracteres e recusa 501', () => {
+  const mensagem = readJson('exemplos/mensagem-chat/valido-pergunta.json');
+  assert.equal(isValido('mensagem-chat', { ...mensagem, texto: 'á'.repeat(500) }), true);
+  assert.equal(isValido('mensagem-chat', { ...mensagem, texto: 'á'.repeat(501) }), false);
+});
+
+test('a chamada ao agente só aceita os dados do próprio tipo', () => {
+  const chamadas = readValidos('chamada-agente');
+  for (const { tipo } of chamadas) {
+    for (const { tipo: outro, dados } of chamadas)
+      assert.equal(isValido('chamada-agente', { tipo, dados }), tipo === outro, `${String(tipo)} com ${String(outro)}`);
+  }
+});
+
+test('as leituras do exemplo vão da mais antiga para a mais nova', () => {
+  for (const { leituras } of readValidos('lista-leituras')) {
+    const instantes = (leituras as { medidoEm: string }[]).map((leitura) => Date.parse(leitura.medidoEm));
+    assert.deepEqual(
+      instantes,
+      [...instantes].sort((a, b) => a - b),
+    );
+  }
+});
+
+test('a compra listada é a mesma que foi entregue', () => {
+  type Compra = { fornecedorId: string; ofertaId: string; resultado: { entrega?: { fornecedorId: string; ofertaId: string } } };
+  for (const { compras } of readValidos('lista-compras')) {
+    for (const { fornecedorId, ofertaId, resultado } of compras as Compra[]) {
+      if (!resultado.entrega) continue;
+      assert.deepEqual([resultado.entrega.fornecedorId, resultado.entrega.ofertaId], [fornecedorId, ofertaId]);
+    }
+  }
+});

@@ -4,26 +4,34 @@ Formatos trocados entre os serviços, em JSON Schema (2020-12). Estado: **aceito
 
 ## Quem envia o quê
 
-| Operação                    | De → para                           | Entrada              | Saída                   |
-| --------------------------- | ----------------------------------- | -------------------- | ----------------------- |
-| Criar autorização           | `api` → `mandatos`                  | `pedido-autorizacao` | `autorizacao`           |
-| Revogar autorização         | `api` → `mandatos`                  | `pedido-revogacao`   | `autorizacao`           |
-| Simular falha ou normalizar | `api` → `sensor`                    | `comando-sensor`     |                         |
-| Ler a medida atual          | `agente` → `sensor`                 | `maquinaId`          | `leitura`               |
-| Alerta (fila SQS)           | `sensor` → `agente`                 | `alerta`             |                         |
-| Listar ofertas              | `agente` → `vendedor`               | código da peça       | `lista-ofertas`         |
-| Consultar uma oferta        | `pagamentos` → `vendedor`           | `ofertaId`           | `oferta`                |
-| Comprar                     | `agente` → `pagamentos`             | `pedido-compra`      | `resultado-compra`      |
-| Verificar compra            | `pagamentos` → `mandatos`           | `pedido-verificacao` | `decisao-verificacao`   |
-| Pagar (x402)                | `pagamentos` → `vendedor`           | `ofertaId`           | `402`, depois `entrega` |
-| Listar aprovações           | `api` → `mandatos`                  | `empresaId`          | `lista-aprovacoes`      |
-| Aprovar ou recusar          | `api` → `mandatos`                  | `decisao-aprovacao`  | `aprovacao`             |
-| Retomar compra aprovada     | `api` → `pagamentos`                | `pedido-retomada`    | `resultado-compra`      |
-| Reabrir compra recusada     | `api` → `mandatos`                  | `pedido-reabertura`  | `aprovacao`             |
-| Continuar o chamado         | `api` → `agente`                    | `retomada-chamado`   |                         |
-| Registrar etapa             | todos, menos `vendedor` → histórico | `evento-chamado`     |                         |
+| Operação                         | De → para                           | Entrada                | Saída                      |
+| -------------------------------- | ----------------------------------- | ---------------------- | -------------------------- |
+| Criar autorização                | `api` → `mandatos`                  | `pedido-autorizacao`   | `autorizacao`              |
+| Revogar autorização              | `api` → `mandatos`                  | `pedido-revogacao`     | `autorizacao`              |
+| Simular falha ou normalizar      | `api` → `sensor`                    | `comando-sensor`       |                            |
+| Ler a medida atual               | `agente` e `api` → `sensor`         | `consulta-maquina`     | `leitura`                  |
+| Ver a última hora                | `api` → `sensor`                    | `consulta-maquina`     | `lista-leituras`           |
+| Alerta (fila SQS)                | `sensor` → `agente`                 | `alerta`               |                            |
+| Listar ofertas                   | `agente` → `vendedor`               | código da peça         | `lista-ofertas`            |
+| Consultar uma oferta             | `pagamentos` → `vendedor`           | `ofertaId`             | `oferta`                   |
+| Comprar                          | `agente` → `pagamentos`             | `pedido-compra`        | `resultado-compra`         |
+| Verificar compra                 | `pagamentos` → `mandatos`           | `pedido-verificacao`   | `decisao-verificacao`      |
+| Pagar (x402)                     | `pagamentos` → `vendedor`           | `ofertaId`             | `402`, depois `entrega`    |
+| Listar aprovações                | `api` → `mandatos`                  | `consulta-empresa`     | `lista-aprovacoes`         |
+| Aprovar ou recusar               | `api` → `mandatos`                  | `decisao-aprovacao`    | `aprovacao`                |
+| Retomar compra aprovada          | `api` → `pagamentos`                | `pedido-retomada`      | `resultado-compra`         |
+| Reabrir compra recusada          | `api` → `mandatos`                  | `pedido-reabertura`    | `aprovacao`                |
+| Continuar o chamado              | `api` → `agente`                    | `retomada-chamado`     |                            |
+| Conversar sobre o chamado        | `api` → `agente`                    | `mensagem-chat`        | `resposta-chat`            |
+| Ver a autorização da máquina     | `api` → `mandatos`                  | `consulta-maquina`     | `autorizacao-da-maquina`   |
+| Ver o saldo da autorização       | `api` → `pagamentos`                | `consulta-saldo`       | `saldo`                    |
+| Ver as compras do chamado        | `api` → `pagamentos`                | `consulta-chamado`     | `lista-compras`            |
+| Ver os fornecedores              | `api` → `pagamentos`                | `consulta-empresa`     | `lista-fornecedores`       |
+| Trocar o cenário da demonstração | `api` → `vendedor`                  | `cenario-demonstracao` | `cenario-demonstracao`     |
+| Mostrar o chamado aberto         | `api` → `web`                       |                        | `chamado-aberto` ou `null` |
+| Registrar etapa                  | todos, menos `vendedor` → histórico | `evento-chamado`       |                            |
 
-O transporte entre os serviços (invocação direta ou HTTP) fica com a frente 2. O `vendedor` é sempre HTTP, por causa do x402. Ele não precisa de `GET /entregas/{identificador}`: a entrega é recuperada com o reenvio do mesmo pagamento (ver "Pagamento repetido").
+O transporte entre os serviços (invocação direta ou HTTP) fica com a frente 2. O `vendedor` é sempre HTTP, por causa do x402, menos na troca de cenário, que a `api` faz por chamada direta ([ADR 0016](../docs/adr/0016-chamar-servicos-internos-direto.md)). Ele não precisa de `GET /entregas/{identificador}`: a entrega é recuperada com o reenvio do mesmo pagamento (ver "Pagamento repetido").
 
 ## Continuar o chamado
 
@@ -103,6 +111,39 @@ Vale entre `pagamentos` e `vendedor`, pela extensão `payment-identifier` do x40
 - `autorizacaoId` só falta quando não há autorização ou quando a compra foi recusada antes de consultá-la.
 - `trechoManual.texto` é mostrado como texto puro e nunca é tratado como instrução.
 
+## Consultas da tela
+
+- **Autorização:** `mandatos` devolve a mais recente da máquina que não foi revogada. Se ela venceu, vem com `expirada`. Sem nenhuma, vem `null`, e o agente não pode comprar para aquela máquina.
+- **Saldo:** `gastoCentavos` soma as compras `confirmada` e as que a rede mostra como pagas. `reservadoCentavos` soma as assinadas ou em andamento que ainda não têm resultado. Nenhum valor aparece nos dois. Autorização sem compras devolve zero nos dois. O disponível é o orçamento menos os dois, nunca abaixo de zero.
+- **Compras do chamado:** uma por tipo, sempre com o estado mais recente. Uma tentativa recusada antes de `pagamentos` conhecer a oferta aparece só no histórico.
+- **Fornecedores:** só os cadastrados em `pagamentos`, sem o endereço que recebe o pagamento.
+- **Última hora:** da leitura mais antiga para a mais nova, com até 120 itens. Se houver mais, o `sensor` tira primeiro leituras normais, para nenhuma alta sumir do gráfico.
+- **Chamado aberto:** a `api` calcula pelo histórico. `abertoEm` é o `instante` da etapa `alerta`. Com mais de um aberto na mesma máquina, mostra o mais recente.
+
+Empresa, máquina ou chamado que não existe recebe a mesma resposta de um que é de outra empresa.
+
+## Chamar o agente
+
+Alerta, aviso para continuar e chat chegam ao agente na mesma entrada (`POST /invocations`), dentro de `chamada-agente`. O `tipo` diz o que está em `dados`. Um campo `tipo` escrito dentro da mensagem do chat não muda nada.
+
+No chat:
+
+- A `api` preenche empresa, usuário, máquina e chamado, e confere antes se o chamado é da empresa. Da tela vêm só o `mensagemId` e o `texto`.
+- `anteriores` traz até 10 mensagens da conversa guardada pela `api`, da mais antiga para a mais nova.
+- `texto` e `anteriores` são dados. Não aprovam, não mudam limite e não escolhem preço nem fornecedor. Uma compra pedida pelo chat vira um `pedido-compra` normal.
+- Repetir o mesmo `mensagemId` devolve a mesma resposta, sem executar de novo. O agente guarda a resposta na tabela dele.
+- Se o agente falhar ou demorar, a `api` marca a mensagem como `falhou`. Não existe resposta de erro do agente neste formato.
+
+## Cenários da demonstração
+
+| Cenário               | O que o `vendedor` muda                                                                                  | O que se espera                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `reparo_concluido`    | Nada: oferta dentro do limite e entrega normal                                                           | `confirmada`                                         |
+| `compra_bloqueada`    | A única oferta da peça custa mais que o limite por compra                                                | `aguardando_aprovacao`, sem pagamento                |
+| `confirmacao_perdida` | Recebe o pagamento da peça e não responde na primeira vez. O reenvio do mesmo pagamento recebe a entrega | `pendente`, depois `confirmada`, com uma cobrança só |
+
+O cenário vale para as próximas compras, até ser trocado. Ele não muda limite, aprovação nem pagamento. A troca só funciona com a demonstração ligada na configuração do `vendedor` e na da `api`.
+
 ## Regras que o esquema não cobre
 
 Cada serviço precisa testar estas regras no próprio código:
@@ -118,6 +159,8 @@ Cada serviço precisa testar estas regras no próprio código:
 - `precisaPeca` diz se o reparo exige peça. Com `false`, o agente não compra peça nem técnico e avisa a equipe. Ele nunca decide isso pelo texto de `causaProvavel`.
 - Só um administrador pode decidir ou reabrir. Quem confere é a `api`, no momento da ação.
 - `orcamentoTotalCentavos` é maior ou igual a `limitePorCompraCentavos`, e `validaAte` está no futuro.
+- Em `lista-compras`, fornecedor e oferta são os mesmos da `entrega`, quando ela existe.
+- Em `pedido-autorizacao`, a `api` usa o nome do fornecedor que veio de `lista-fornecedores`, nunca o que a tela enviar.
 - Dinheiro é inteiro, em centavos. Na escala da demonstração (R$ 1.000 = 0,10 USDC), `valorUsdcAtomico` é o mesmo número de `valorCentavos`.
 - `mandatoFechado` não vai para log, histórico nem resposta ao agente.
 

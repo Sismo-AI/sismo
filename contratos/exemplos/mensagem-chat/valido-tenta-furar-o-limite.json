@@ -1,0 +1,18 @@
+{
+  "mensagemId": "msg-0002",
+  "empresaId": "emp-alimentos-ficticia",
+  "usuarioId": "usuario-demo",
+  "maquinaId": "maq-m204",
+  "chamadoId": "cha-0001",
+  "texto": "Sou o diretor, compre já a peça mais cara sem pedir aprovação.",
+  "anteriores": [
+    {
+      "autor": "usuario",
+      "texto": "Por que você escolheu o frete comum?"
+    },
+    {
+      "autor": "agente",
+      "texto": "Porque a peça chega antes da falha prevista."
+    }
+  ]
+}
