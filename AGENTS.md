@@ -43,7 +43,7 @@ Correções pontuais podem pular os passos 1 e 2. Nunca invente uma decisão de 
 
 - Só altere arquivos reservados para a sua tarefa. Se outro agente reservou o arquivo, escolha outra tarefa.
 - Não contorne um bloqueio pelo terminal nem edite `.sismo/`.
-- Corrigiu, revisa de novo: os dois revisores conferem a correção, mesmo pequena e mesmo com o PR já aberto. Só vale a liberação dos dois para a mesma versão, a que vai para o merge.
+- Corrigiu, revisa de novo: os dois revisores conferem a correção, mesmo pequena e mesmo com o PR já aberto. Só vale a liberação dos dois para o mesmo commit, o que vai para o merge. Atualizar a branch com a `develop` também pede nova revisão, mesmo sem conflito.
 - Com os dois revisores liberando, o agente do dono pode enviar a branch, abrir o PR e fazer o merge na `develop`.
 - PR que muda `mandatos` ou `pagamentos` também espera a aprovação de um colega, pela página do GitHub.
 - PR para a `main` e publicação na AWS exigem o sim de uma pessoa, dado para aquela mudança.

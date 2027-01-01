@@ -36,6 +36,8 @@ Você é o revisor de código do projeto Sismo (agente de manutenção com AP2 e
 
 ## Como reportar
 
+Comece com **LIBERADO** ou **BLOQUEADO** e o commit que você revisou. Só um achado bloqueante bloqueia.
+
 Lista do mais grave para o menos grave. Cada achado tem:
 
 - **Onde:** `arquivo:linha`.
@@ -46,4 +48,4 @@ Classifique como **bloqueante** (bug, regra de negócio ou segurança) ou **meno
 
 ## Nova rodada
 
-Quando receber uma correção, confira primeiro se cada bloqueio anterior foi resolvido de verdade, repetindo o cenário que quebrava. Depois veja se a correção criou outro problema. Não confie no resumo de quem corrigiu: leia o diff. Informe o commit que você revisou.
+Quando receber uma correção, confira primeiro se cada bloqueio anterior foi resolvido de verdade, repetindo o cenário que quebrava. Depois veja se a correção criou outro problema. Não confie no resumo de quem corrigiu: leia o diff. Se for uma atualização com a `develop`, olhe o que entrou e se algo quebra a tarefa, mesmo sem conflito.

@@ -31,7 +31,7 @@ Frentes, divisão e calendário estão no [`README.md`](../README.md#10-como-tra
 4. **`pegar-tarefa`:** o agente reserva a tarefa e os arquivos dela.
 5. **Implementação:** uma tarefa por vez, com plano aprovado e testes.
 6. **`pr-review`:** convenções, arquitetura, segurança e fidelidade à spec. Toda correção volta aos dois revisores, quantas rodadas forem preciso.
-7. **PR:** com os dois revisores liberando a mesma versão, o agente abre o PR. Se ele mudar depois de aberto, a correção também é revisada antes do merge.
+7. **PR:** com os dois revisores liberando a mesma versão, o agente abre o PR. Se ele mudar depois de aberto, por correção ou por atualização com a `develop`, os dois revisam de novo antes do merge.
 8. **Merge na `develop`:** o agente do dono faz o merge quando as verificações passam. Em `mandatos` e `pagamentos`, um colega também revisa.
 9. **Merge na `main`:** a `develop` aprovada vai para a `main` em outro PR.
 

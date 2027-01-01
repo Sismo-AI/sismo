@@ -346,7 +346,7 @@ As skills dos desafios anteriores estão em [`.claude/skills/`](.claude/skills/)
 `reserva → plano → código e testes → pr-review com os dois revisores → PR → verificações → develop → aprovação → main`
 
 - **Um agente por arquivo:** pegar a tarefa reserva os arquivos dela. Se algum estiver em uso, o agente precisa escolher outra tarefa.
-- **Revisão antes do PR:** o agente só abre o PR depois que os dois revisores liberam. Toda correção é revisada de novo pelos dois, quantas rodadas forem preciso. Com as verificações passando, ele faz o merge na `develop`.
+- **Revisão antes do PR:** o agente só abre o PR depois que os dois revisores liberam. Toda correção ou atualização com a `develop` é revisada de novo pelos dois, quantas rodadas forem preciso. Com as verificações passando, ele faz o merge na `develop`.
 - **Dinheiro tem revisão humana:** mudanças em `mandatos` e `pagamentos` também passam por um colega.
 - **O merge na `develop` libera os arquivos** para o próximo agente.
 - **A `main` só recebe a `develop`**, depois de outra aprovação.
