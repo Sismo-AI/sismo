@@ -32,7 +32,7 @@ test('o pedido da AWS passa pela api real: sem token é recusado, e só a tela c
     MAQUINAS: JSON.stringify(MAQUINAS),
   });
   const { handler } = await import('../src/handler.ts');
-  const pedidos: Record<string, string>[] = [{}, { authorization: 'Bearer falso' }];
+  const pedidos: Record<string, string>[] = [{}, { authorization: 'Bearer a.b.c' }];
   for (const headers of pedidos) {
     const resposta = await handler(createEvento('GET', '/painel', headers));
     assert.equal(resposta.statusCode, 401);

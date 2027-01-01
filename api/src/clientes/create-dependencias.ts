@@ -9,11 +9,13 @@ import { writeRegistro } from '../write-registro.ts';
 import { createServicoSensor } from './create-servico-sensor.ts';
 import { SERVICOS_NAO_LIGADOS } from './servicos-nao-ligados.ts';
 
-export const createDependencias = (configuracao: Configuracao): Dependencias => ({
+const createClientes = () => ({ banco: DynamoDBDocumentClient.from(new DynamoDBClient()), funcoes: new LambdaClient() });
+
+export const createDependencias = (configuracao: Configuracao, { banco, funcoes } = createClientes()): Dependencias => ({
   ...SERVICOS_NAO_LIGADOS,
   verifyToken: createVerifyToken(createVerificadorCognito(configuracao)),
-  contas: createRepositorioContas(DynamoDBDocumentClient.from(new DynamoDBClient()), configuracao.tabelaContas),
-  sensor: createServicoSensor(new LambdaClient(), configuracao.funcaoLeitura),
+  contas: createRepositorioContas(banco, { tabela: configuracao.tabelaContas, prazoMs: PRAZO_SERVICO_MS }),
+  sensor: createServicoSensor(funcoes, { funcaoLeitura: configuracao.funcaoLeitura, prazoMs: PRAZO_SERVICO_MS }),
   maquinas: configuracao.maquinas,
   origemDaTela: configuracao.origemDaTela,
   prazoServicoMs: PRAZO_SERVICO_MS,

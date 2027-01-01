@@ -12,7 +12,7 @@ function createSensor(resposta: { Payload?: Uint8Array; FunctionError?: string }
       return resposta;
     },
   };
-  return { enviados, sensor: createServicoSensor(cliente as never, 'sensor-leitura') };
+  return { enviados, sensor: createServicoSensor(cliente as never, { funcaoLeitura: 'sensor-leitura', prazoMs: 1000 }) };
 }
 
 const toPayload = (dados: unknown) => new TextEncoder().encode(JSON.stringify(dados));

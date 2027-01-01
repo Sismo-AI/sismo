@@ -49,8 +49,15 @@ function readMaquinas(texto: string): MaquinaCadastrada[] {
 }
 
 function readOrigem(texto: string): string {
-  if (!URL.canParse(texto) || new URL(texto).origin !== texto) {
+  if (!/^https?:\/\/[^*]+$/.test(texto) || !URL.canParse(texto) || new URL(texto).origin !== texto) {
     throw new Error('TELA_ORIGEM precisa ser só o endereço da tela, como https://tela.exemplo, sem barra no fim.');
+  }
+  return texto;
+}
+
+function readUserPoolId(texto: string): string {
+  if (!/^[a-z]{2}(-[a-z]+)+-\d_[A-Za-z0-9]+$/.test(texto)) {
+    throw new Error('COGNITO_USER_POOL_ID precisa ter a região e o código do grupo, como us-east-1_exemplo.');
   }
   return texto;
 }
@@ -60,7 +67,7 @@ export function readConfiguracao(ambiente: Record<string, string | undefined>): 
   if (faltando.length > 0) throw new Error(`Configure as variáveis de ambiente: ${faltando.join(', ')}.`);
   const read = (nome: Variavel): string => ambiente[nome]?.trim() ?? '';
   return {
-    userPoolId: read('COGNITO_USER_POOL_ID'),
+    userPoolId: readUserPoolId(read('COGNITO_USER_POOL_ID')),
     clientId: read('COGNITO_CLIENT_ID'),
     tabelaContas: read('CONTAS_TABELA_NOME'),
     funcaoLeitura: read('SENSOR_LEITURA_FUNCAO_NOME'),

@@ -2,7 +2,7 @@
 
 Porta de entrada da tela. Confere quem é a pessoa, de qual empresa ela é e o que pode fazer, antes de falar com os outros serviços.
 
-Estado: pronta para subir na AWS com login, contas e leitura do sensor. Os outros serviços aparecem como indisponíveis até a ligação final ([plano](../specs/06-tela-api/plan.md), passo 10).
+Estado: pronta para subir na AWS com login, contas e leitura do sensor. A última hora do sensor e os outros serviços aparecem como indisponíveis até a ligação final ([plano](../specs/06-tela-api/plan.md), passo 10).
 
 ## Como uma requisição passa
 
@@ -73,7 +73,7 @@ Toda resposta de erro tem o formato `{ erro, mensagem }`. A mensagem pode ser mo
 
 ## Publicar na AWS
 
-A entrada é `handler`, em `src/handler.ts`. Ela recebe o evento HTTP do API Gateway ou do endereço da própria função. A frente 2 cria a função, e estas são as configurações dela:
+A entrada é `handler`, em `src/handler.ts`. Ela recebe o evento HTTP do API Gateway. A frente 2 cria a função, e estas são as configurações dela:
 
 | Variável                     | O que é                                                                                            |
 | ---------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -93,7 +93,18 @@ Permissões mínimas, além de gravar os próprios registros:
 
 Use 29 segundos como prazo da função: a tela espera até 28 por uma decisão, e o API Gateway corta em 30.
 
-O pacote tem dependências e é escrito em TypeScript, então precisa ser montado em um arquivo só antes de subir, no formato ESM.
+No API Gateway:
+
+- Use o estágio `$default`. Com outro nome, o endereço chega como `/prod/conta`, e a `api` responde 404.
+- Deixe `OPTIONS` fora do autorizador do Cognito. O navegador faz esse pedido sem token antes dos outros, e a tela não funciona se ele for recusado.
+
+O pacote é escrito em TypeScript e precisa ser montado em um arquivo só antes de subir. Com o `esbuild`, em formato ESM:
+
+```bash
+esbuild src/handler.ts --bundle --platform=node --format=esm --main-fields=module,main --outfile=pacote/index.mjs
+```
+
+Sem `--main-fields`, a função não sobe. Não use `--minify`: ele troca os nomes dos erros que aparecem nos registros.
 
 ## Acrescentar uma rota
 

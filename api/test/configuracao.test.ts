@@ -41,7 +41,21 @@ test('lista de máquinas inválida para a api, sem mostrar o conteúdo', () => {
 });
 
 test('o endereço da tela não aceita curinga, caminho nem barra no fim', () => {
-  for (const origem of ['*', 'tela.exemplo', 'https://tela.exemplo/', 'https://tela.exemplo/painel']) {
+  for (const origem of [
+    '*',
+    'https://*.exemplo',
+    'ftp://tela.exemplo',
+    'tela.exemplo',
+    'https://tela.exemplo/',
+    'https://tela.exemplo/painel',
+  ]) {
     assert.throws(() => readConfiguracao({ ...ambiente, TELA_ORIGEM: origem }), /^Error: TELA_ORIGEM precisa ser/);
   }
+});
+
+test('grupo do Cognito malformado para a api, sem mostrar o valor', () => {
+  assert.throws(
+    () => readConfiguracao({ ...ambiente, COGNITO_USER_POOL_ID: 'segredo' }),
+    (erro: Error) => erro.message.startsWith('COGNITO_USER_POOL_ID precisa') && !erro.message.includes('segredo'),
+  );
 });
