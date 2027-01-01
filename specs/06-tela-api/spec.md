@@ -45,7 +45,8 @@ O Sismo avisa por e-mail quando algo importante acontece. O link abre a tela, qu
 
 ### Painel
 
-- [ ] Mostra vibração atual, limite normal, última hora e chamado aberto.
+- [ ] Mostra vibração atual, limite normal, última hora e chamado aberto de cada máquina da empresa.
+- [ ] Com mais de uma máquina, mostra a lista com nome, situação e vibração, e abre primeiro a mais urgente: alerta, depois sensor sem resposta, depois normal.
 - [ ] Atualiza sozinho a cada 3 segundos com chamado aberto e a cada 10 sem chamado. Para com a aba escondida e volta quando ela reaparece.
 - [ ] Se um serviço não responder, só a parte dele mostra o erro.
 
@@ -114,6 +115,7 @@ O Sismo avisa por e-mail quando algo importante acontece. O link abre a tela, qu
 - Os avisos saem por e-mail a partir do histórico (ADR 0013).
 - O estado do chamado é calculado pela `api` a partir das compras, das aprovações e das etapas, nunca só da última etapa.
 - O chat responde fora da requisição: a `api` guarda a mensagem, uma segunda Lambda dela chama o agente e grava a resposta, que aparece na próxima atualização.
+- O painel aceita várias máquinas por empresa, e a lista delas fica na configuração da `api`. A demonstração simula a falha e a compra só no Motor M-204.
 - `web` não recebe credencial da AWS nem chama outro serviço além da `api` e do Cognito.
 
 ## Decisões de teste
@@ -153,4 +155,4 @@ Formatos que faltam em `contratos/`, propostos para a #35:
 
 ## Fora de escopo
 
-Recuperar senha, desativar conta, tela de revogação, mais de uma máquina por empresa, WhatsApp, notificação do navegador e criação de empresas pela tela.
+Recuperar senha, desativar conta, tela de revogação, cadastro de máquinas pela tela, WhatsApp, notificação do navegador e criação de empresas pela tela.
