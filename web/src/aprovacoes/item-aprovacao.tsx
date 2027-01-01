@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Dado } from '../dado.tsx';
 import { focar } from '../focar.ts';
 import { formatInstante, formatReais } from '../formatar.ts';
 import { Icone } from '../icone.tsx';
@@ -76,10 +77,3 @@ export function ItemAprovacao({ api, aprovacao, agora, isAdministrador, onMudar,
     </article>
   );
 }
-
-const Dado = ({ nome, valor }: { nome: string; valor: string }) => (
-  <div>
-    <dt>{nome}</dt>
-    <dd>{valor}</dd>
-  </div>
-);

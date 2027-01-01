@@ -36,6 +36,7 @@ export type RepositorioContas = {
 
 export type ServicoSensor = {
   readLeitura: (maquina: Maquina) => Promise<unknown>;
+  listLeituras: (maquina: Maquina) => Promise<unknown>;
 };
 
 export type Fornecedor = { fornecedorId: string; nome: string };
@@ -78,6 +79,36 @@ export type MotivoRetomada = 'compra_retomada' | 'aprovacao_recusada' | 'aprovac
 
 export type AvisoRetomada = Maquina & { eventoId: string; chamadoId: string; motivo: MotivoRetomada; chaveCompra: string };
 
+export type EtapaChamado =
+  | 'alerta'
+  | 'manual'
+  | 'decisao'
+  | 'verificacao'
+  | 'aprovacao'
+  | 'reserva'
+  | 'pagamento'
+  | 'confirmacao'
+  | 'entrega'
+  | 'normalizacao'
+  | 'precisa_de_uma_pessoa';
+
+export type EventoChamado = Maquina & {
+  eventoId: string;
+  chamadoId: string;
+  instante: string;
+  etapa: EtapaChamado;
+  descricao: string;
+  estado?: string;
+  fornecedorId?: string;
+  valorCentavos?: number;
+  trechoManual?: { documento: string; pagina: number; texto: string };
+  contaDecisao?: { custoParadaCentavos: number; custoReparoCentavos: number; prazoHoras: number };
+};
+
+export type RepositorioHistorico = {
+  listEventos: (consulta: { empresaId: string; chamadoId?: string }) => Promise<unknown>;
+};
+
 export type ServicoMandatos = {
   readAutorizacao: (maquina: Maquina) => Promise<unknown>;
   createAutorizacao: (pedido: PedidoAutorizacao) => Promise<unknown>;
@@ -103,6 +134,7 @@ export type Dependencias = {
   verifyToken: VerificadorToken;
   contas: RepositorioContas;
   sensor: ServicoSensor;
+  historico: RepositorioHistorico;
   mandatos: ServicoMandatos;
   pagamentos: ServicoPagamentos;
   agente: ServicoAgente;

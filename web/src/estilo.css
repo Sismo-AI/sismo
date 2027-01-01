@@ -32,6 +32,7 @@ textarea {
 
 h1,
 h2,
+h3,
 p {
   margin: 0;
 }
@@ -682,6 +683,166 @@ button.botao:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.cartao-inteiro {
+  flex-basis: 100%;
+}
+
+.cartao h3,
+.etapas h3 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.cartao-decisao {
+  align-self: flex-start;
+  justify-content: flex-start;
+}
+
+.cartao-escuro .dados dt {
+  color: #c3d0ce;
+}
+
+.cartao-escuro .dados {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.cartao a:not(.botao) {
+  color: #0b4f8a;
+}
+
+.chamado-lado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  font-weight: 600;
+}
+
+.chamado-data {
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgb(6 13 16 / 82%);
+}
+
+.compras,
+.chamados,
+.etapas {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compras > li {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px 0;
+  border-top: 2px solid #d5dedc;
+}
+
+.compras > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.compra-valor {
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.chamados {
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.chamados a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  min-height: 72px;
+  padding: 12px 20px;
+  border: 2px solid #d5dedc;
+  border-radius: 20px;
+  text-decoration: none;
+}
+
+.chamados a:not(.botao) {
+  color: inherit;
+}
+
+.chamados a:hover {
+  border-color: var(--tinta);
+}
+
+.chamados .selo {
+  margin-left: auto;
+  align-self: center;
+}
+
+.etapas {
+  margin-top: 24px;
+}
+
+.etapas > li {
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr);
+  gap: 4px 28px;
+  padding-bottom: 26px;
+}
+
+.etapas time {
+  color: var(--tinta-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.etapas li > div {
+  position: relative;
+  padding-left: 30px;
+}
+
+.etapas li > div::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--tinta);
+}
+
+.etapas li:not(:last-child) > div::after {
+  content: '';
+  position: absolute;
+  top: 26px;
+  bottom: -28px;
+  left: 6px;
+  width: 2px;
+  background: #b9c5c3;
+}
+
+.etapas figure {
+  margin: 12px 0 0;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: #eef2f1;
+}
+
+.etapas blockquote {
+  margin: 0;
+}
+
+.etapas figcaption {
+  margin-top: 6px;
+  color: var(--tinta-suave);
+  font-size: 17px;
+}
+
 .selo {
   display: inline-flex;
   align-items: center;
@@ -841,6 +1002,14 @@ button.botao:disabled {
 }
 
 @media (max-width: 720px) {
+  .etapas > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .etapas time {
+    padding-left: 30px;
+  }
+
   .cartao-escuro {
     min-height: 0;
   }

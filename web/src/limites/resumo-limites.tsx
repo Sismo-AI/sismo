@@ -1,3 +1,4 @@
+import { Dado } from '../dado.tsx';
 import { formatData, formatReais } from '../formatar.ts';
 import { Icone } from '../icone.tsx';
 import type { Limites } from '../tipos.ts';
@@ -44,10 +45,3 @@ export function ResumoLimites({ limites: { autorizacao, gastos } }: { limites: L
     </>
   );
 }
-
-const Dado = ({ nome, valor }: { nome: string; valor: string }) => (
-  <div>
-    <dt>{nome}</dt>
-    <dd>{valor}</dd>
-  </div>
-);

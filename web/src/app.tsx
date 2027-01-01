@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { TelaLogin } from './acesso/tela-login.tsx';
 import { TelaAprovacoes } from './aprovacoes/tela-aprovacoes.tsx';
+import { TelaChamado } from './chamados/tela-chamado.tsx';
+import { TelaChamados } from './chamados/tela-chamados.tsx';
 import { TelaLimites } from './limites/tela-limites.tsx';
 import { Menu } from './menu.tsx';
 import { TelaPainel } from './painel/tela-painel.tsx';
@@ -58,7 +60,8 @@ export function App({ acesso, api }: { acesso: Acesso; api: ClienteApi }) {
       <BrowserRouter>
         <Routes>
           <Route index element={<TelaPainel api={api} menu={menu} onSessaoEncerrada={avisarSessaoEncerrada} />} />
-          <Route path="/chamados/:chamadoId?" element={construir('Chamado')} />
+          <Route path="/chamados" element={<TelaChamados {...tela} />} />
+          <Route path="/chamados/:chamadoId" element={<TelaChamado {...tela} />} />
           <Route path="/aprovacoes" element={<TelaAprovacoes {...tela} />} />
           <Route path="/limites" element={<TelaLimites {...tela} />} />
           {papel === 'administrador' && <Route path="/equipe" element={construir('Equipe')} />}

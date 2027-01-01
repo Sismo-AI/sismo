@@ -1,6 +1,6 @@
 import type { Aprovacao, Autorizacao, ClienteApi, Fornecedor, Gastos, Resposta } from '../tipos.ts';
 
-type Compras = Omit<ClienteApi, 'getConta' | 'getPainel'>;
+type Compras = Omit<ClienteApi, 'getConta' | 'getPainel' | 'listChamados' | 'getChamado'>;
 type Situacao = 'normal' | 'vazio' | 'fora';
 
 const MINUTO_MS = 60_000;

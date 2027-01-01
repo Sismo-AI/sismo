@@ -11,8 +11,10 @@ export const formatVibracao = (valor: number): string => DECIMAL.format(valor);
 export const formatHora = (instante: string | Date): string => HORA.format(new Date(instante));
 
 export function formatInstante(instante: string, agora = new Date()): string {
-  const dia = DIA.format(new Date(instante));
-  return dia === DIA.format(agora) ? `às ${formatHora(instante)}` : `em ${dia} às ${formatHora(instante)}`;
+  const [dia, hoje] = [toDataDoCampo(instante), toDataDoCampo(agora)];
+  if (dia === hoje) return `às ${formatHora(instante)}`;
+  const isMesmoAno = dia.slice(0, 4) === hoje.slice(0, 4);
+  return `em ${isMesmoAno ? DIA.format(new Date(instante)) : formatData(instante)} às ${formatHora(instante)}`;
 }
 
 export const formatReais = (centavos: number): string => REAIS.format(centavos / 100);
@@ -26,4 +28,13 @@ export function toCentavos(texto: string): number | null {
   const [, reais, centavos = ''] = /^(\d{1,9}|[1-9]\d{0,2}(?:\.\d{3}){1,2})(?:,(\d{1,2}))?$/.exec(valor) ?? [];
   if (!reais) return null;
   return Number(reais.replaceAll('.', '') + centavos.padEnd(2, '0')) || null;
+}
+
+const formatQuantidade = (quantidade: number, unidade: string): string => `${quantidade} ${unidade}${quantidade === 1 ? '' : 's'}`;
+
+export function formatHoras(horas: number): string {
+  const dias = Math.floor(horas / 24);
+  const resto = horas % 24;
+  if (dias === 0) return formatQuantidade(horas, 'hora');
+  return resto === 0 ? formatQuantidade(dias, 'dia') : `${formatQuantidade(dias, 'dia')} e ${formatQuantidade(resto, 'hora')}`;
 }

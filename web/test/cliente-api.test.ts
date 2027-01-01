@@ -147,3 +147,28 @@ test('a decisão espera mais que uma consulta', async () => {
   expect(await decisao).toEqual({ erro: 'indisponivel' });
   expect(PRAZO_ACAO_MS).toBe(28_000);
 });
+
+test('o chamado simulado passa na conferência, e uma transação inválida não vira link', async () => {
+  const simulado = createClienteSimulado(
+    async () => 'ana@fabrica.exemplo',
+    () => 'normal',
+  );
+  const resposta = await simulado.getChamado('cha-1042');
+  if ('erro' in resposta || resposta.dados.compras.estado !== 'disponivel') throw new Error('simulado sem compras');
+  const { dados } = resposta;
+  const { api, buscar } = createApi(async () => Response.json(dados));
+  expect(await api.getChamado('cha/1042')).toEqual({ dados });
+  expect(buscar.mock.calls[0]?.[0]).toBe('https://api.exemplo/chamados/cha%2F1042');
+
+  const compras = { estado: 'disponivel', dados: resposta.dados.compras.dados.map((compra) => ({ ...compra, txHash: 'javascript:1' })) };
+  expect(await createApi(async () => Response.json({ ...dados, compras })).api.getChamado('cha-1042')).toEqual({ erro: 'indisponivel' });
+});
+
+test('a lista de chamados simulada passa na conferência', async () => {
+  const resposta = await createClienteSimulado(
+    async () => 'ana@fabrica.exemplo',
+    () => 'normal',
+  ).listChamados();
+  if ('erro' in resposta) throw new Error(resposta.erro);
+  expect(await createApi(async () => Response.json(resposta.dados)).api.listChamados()).toEqual(resposta);
+});

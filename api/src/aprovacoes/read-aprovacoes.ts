@@ -1,4 +1,4 @@
-import { callServico, requireServico } from '../call-servico.ts';
+import { callServico, requireDados } from '../call-servico.ts';
 import { Recusa } from '../recusa.ts';
 import type { Aprovacao, CompraDoChamado, Conta, Dependencias, Parte } from '../tipos.ts';
 import { toListaFornecedores } from '../autorizacoes/to-autorizacao.ts';
@@ -33,8 +33,8 @@ export const keepUltimas = (aprovacoes: Aprovacao[]): Aprovacao[] => {
   return ordenadas.filter((item, posicao) => ordenadas.findIndex(({ chaveCompra }) => chaveCompra === item.chaveCompra) === posicao);
 };
 
-export const listAprovacoes = ({ empresaId }: Conta, dependencias: Dependencias): Promise<Aprovacao[]> =>
-  requireServico(
+export const readListaAprovacoes = ({ empresaId }: Conta, dependencias: Dependencias): Promise<Parte<Aprovacao[]>> =>
+  callServico(
     {
       servico: 'mandatos',
       operacao: 'listar_aprovacoes',
@@ -44,16 +44,26 @@ export const listAprovacoes = ({ empresaId }: Conta, dependencias: Dependencias)
     dependencias,
   );
 
-export const readCompras = (empresaId: string, chamadoId: string, dependencias: Dependencias): Promise<Parte<CompraDoChamado[]>> =>
+export const listAprovacoes = async (conta: Conta, dependencias: Dependencias): Promise<Aprovacao[]> =>
+  requireDados(await readListaAprovacoes(conta, dependencias));
+
+export const readComprasComo = <T>(
+  { empresaId, chamadoId }: { empresaId: string; chamadoId: string },
+  toDados: (resposta: unknown) => T | null,
+  dependencias: Dependencias,
+): Promise<Parte<T>> =>
   callServico(
     {
       servico: 'pagamentos',
       operacao: 'compras_do_chamado',
       chamar: () => dependencias.pagamentos.listCompras({ empresaId, chamadoId }),
-      toDados: toListaCompras,
+      toDados,
     },
     dependencias,
   );
+
+export const readCompras = (empresaId: string, chamadoId: string, dependencias: Dependencias): Promise<Parte<CompraDoChamado[]>> =>
+  readComprasComo({ empresaId, chamadoId }, toListaCompras, dependencias);
 
 export function findSituacao(aprovacao: Aprovacao, compras: Parte<CompraDoChamado[]> | undefined): SituacaoCompra | null {
   if (!needsCompra(aprovacao)) return null;
@@ -61,7 +71,7 @@ export function findSituacao(aprovacao: Aprovacao, compras: Parte<CompraDoChamad
   return getSituacaoCompra(compras.dados.find(({ chaveCompra }) => chaveCompra === aprovacao.chaveCompra)?.estado);
 }
 
-async function readNomes({ empresaId }: Conta, dependencias: Dependencias): Promise<Map<string, string>> {
+export async function readNomes({ empresaId }: Conta, dependencias: Dependencias): Promise<Map<string, string>> {
   const parte = await callServico(
     {
       servico: 'pagamentos',

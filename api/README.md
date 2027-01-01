@@ -15,19 +15,23 @@ O token precisa trazer a empresa em `custom:empresaId`. Papéis: `administrador`
 
 ## Rotas
 
-| Rota                                  | Quem pode     | Resposta                                                                                                                  |
-| ------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `GET /conta`                          | Todos         | `{ nome, email, papel }`, para a tela montar o menu                                                                       |
-| `GET /painel`                         | Todos         | `{ maquinas: [{ maquinaId, nome, leitura }] }`, só com as máquinas da empresa. A última hora e o chamado entram com a #46 |
-| `GET /autorizacao?maquinaId=`         | Todos         | `{ autorizacao, gastos }` da máquina. Sem autorização, os dois vêm `null`                                                 |
-| `GET /fornecedores`                   | Todos         | `{ fornecedores }`, sem endereço de pagamento                                                                             |
-| `POST /autorizacao`                   | Administrador | Cria a autorização que substitui a atual da máquina                                                                       |
-| `GET /aprovacoes`                     | Todos         | `{ agora, aprovacoes }`, com a mais nova de cada compra, o estado da compra e a `acao` possível                           |
-| `POST /aprovacoes/{id}/decisao`       | Administrador | Aprova ou recusa. Aprovar também retoma a compra                                                                          |
-| `POST /aprovacoes/{id}/pedir-de-novo` | Todos         | Avisa o agente para conferir o preço e pedir de novo uma aprovação vencida                                                |
-| `POST /aprovacoes/{id}/reabrir`       | Administrador | Reabre uma compra recusada e avisa o agente                                                                               |
+| Rota                                  | Quem pode     | Resposta                                                                                             |
+| ------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET /conta`                          | Todos         | `{ nome, email, papel }`, para a tela montar o menu                                                  |
+| `GET /painel`                         | Todos         | `{ maquinas: [{ maquinaId, nome, leitura, ultimaHora, chamado }] }`, só com as máquinas da empresa   |
+| `GET /chamados`                       | Todos         | `{ chamados: [{ chamadoId, maquinaNome, abertoEm, resolvidoEm }] }`, do mais novo para o mais antigo |
+| `GET /chamados/{chamadoId}`           | Todos         | O chamado, com `situacao`, `etapas` e `compras`                                                      |
+| `GET /autorizacao?maquinaId=`         | Todos         | `{ autorizacao, gastos }` da máquina. Sem autorização, os dois vêm `null`                            |
+| `GET /fornecedores`                   | Todos         | `{ fornecedores }`, sem endereço de pagamento                                                        |
+| `POST /autorizacao`                   | Administrador | Cria a autorização que substitui a atual da máquina                                                  |
+| `GET /aprovacoes`                     | Todos         | `{ agora, aprovacoes }`, com a mais nova de cada compra, o estado da compra e a `acao` possível      |
+| `POST /aprovacoes/{id}/decisao`       | Administrador | Aprova ou recusa. Aprovar também retoma a compra                                                     |
+| `POST /aprovacoes/{id}/pedir-de-novo` | Todos         | Avisa o agente para conferir o preço e pedir de novo uma aprovação vencida                           |
+| `POST /aprovacoes/{id}/reabrir`       | Administrador | Reabre uma compra recusada e avisa o agente                                                          |
 
 Cada parte do painel vem como `{ estado: "disponivel", dados }` ou `{ estado: "indisponivel" }`. Assim, um serviço fora do ar ou lento não derruba a tela nem as outras máquinas: depois de `prazoServicoMs`, a parte dele fica indisponível.
+
+No chamado, `situacao` e `compras` seguem o mesmo formato. A `situacao` é calculada aqui, a partir das compras, das aprovações e das etapas, nunca só da última etapa. Se `pagamentos` ou `mandatos` não responder, ela fica indisponível e as etapas continuam. Chamado de outra empresa tem a mesma resposta de chamado que não existe: 404.
 
 ## Aprovar uma compra
 

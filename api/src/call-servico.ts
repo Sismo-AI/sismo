@@ -4,7 +4,7 @@ import { withPrazo } from './with-prazo.ts';
 import { getTipoErro } from './write-registro.ts';
 
 export type Chamada<T> = {
-  servico: 'mandatos' | 'pagamentos' | 'agente';
+  servico: 'sensor' | 'mandatos' | 'pagamentos' | 'agente' | 'historico';
   operacao: string;
   chamar: () => Promise<unknown>;
   toDados: (resposta: unknown) => T | null;
@@ -25,8 +25,10 @@ export async function callServico<T>(chamada: Chamada<T>, { prazoServicoMs, writ
   return { estado: 'indisponivel' };
 }
 
-export async function requireServico<T>(chamada: Chamada<T>, dependencias: DependenciasChamada): Promise<T> {
-  const parte = await callServico(chamada, dependencias);
+export function requireDados<T>(parte: Parte<T>): T {
   if (parte.estado === 'indisponivel') throw new Recusa('servico_indisponivel');
   return parte.dados;
 }
+
+export const requireServico = async <T>(chamada: Chamada<T>, dependencias: DependenciasChamada): Promise<T> =>
+  requireDados(await callServico(chamada, dependencias));
