@@ -46,7 +46,7 @@ A `api` manda `retomada-chamado` ao agente quando algo muda fora da conversa del
 | `pagamento_pendente`  | A compra continua `pendente` depois do prazo de 5 minutos da assinatura | Repete o mesmo pedido, sem trocar a oferta                   |
 | `maquina_normalizada` | Depois do comando `normalizar`                                          | Lê o sensor e encerra o chamado se a vibração estiver normal |
 
-O `eventoId` do aviso termina com a tentativa, contada pela `api`: `cha-0001:retomada:apr-0001:2` é o segundo aviso da mesma aprovação. O mesmo aviso pode chegar duas vezes, e o agente só ignora o `eventoId` que já tratou.
+O `eventoId` do aviso termina com algo que muda a cada tentativa, escolhido pela `api`, como um número ou o instante do resultado: `cha-0001:retomada:apr-0001:2` é o segundo aviso da mesma aprovação. O mesmo aviso pode chegar duas vezes, e o agente só ignora o `eventoId` que já tratou.
 
 **Pagamento pendente:** a `api` vê a compra `pendente` no histórico e manda o aviso 6 minutos depois, mesmo com a tela fechada. Ao repetir o pedido, `pagamentos` consulta a rede:
 

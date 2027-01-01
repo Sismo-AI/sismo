@@ -15,24 +15,44 @@ O token precisa trazer a empresa em `custom:empresaId`. Papéis: `administrador`
 
 ## Rotas
 
-| Rota          | Quem pode | Resposta                                                                                                                  |
-| ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `GET /conta`  | Todos     | `{ nome, email, papel }`, para a tela montar o menu                                                                       |
-| `GET /painel` | Todos     | `{ maquinas: [{ maquinaId, nome, leitura }] }`, só com as máquinas da empresa. A última hora e o chamado entram com a #46 |
+| Rota                                  | Quem pode     | Resposta                                                                                                                  |
+| ------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `GET /conta`                          | Todos         | `{ nome, email, papel }`, para a tela montar o menu                                                                       |
+| `GET /painel`                         | Todos         | `{ maquinas: [{ maquinaId, nome, leitura }] }`, só com as máquinas da empresa. A última hora e o chamado entram com a #46 |
+| `GET /autorizacao?maquinaId=`         | Todos         | `{ autorizacao, gastos }` da máquina. Sem autorização, os dois vêm `null`                                                 |
+| `GET /fornecedores`                   | Todos         | `{ fornecedores }`, sem endereço de pagamento                                                                             |
+| `POST /autorizacao`                   | Administrador | Cria a autorização que substitui a atual da máquina                                                                       |
+| `GET /aprovacoes`                     | Todos         | `{ agora, aprovacoes }`, com a mais nova de cada compra, o estado da compra e a `acao` possível                           |
+| `POST /aprovacoes/{id}/decisao`       | Administrador | Aprova ou recusa. Aprovar também retoma a compra                                                                          |
+| `POST /aprovacoes/{id}/pedir-de-novo` | Todos         | Avisa o agente para conferir o preço e pedir de novo uma aprovação vencida                                                |
+| `POST /aprovacoes/{id}/reabrir`       | Administrador | Reabre uma compra recusada e avisa o agente                                                                               |
 
 Cada parte do painel vem como `{ estado: "disponivel", dados }` ou `{ estado: "indisponivel" }`. Assim, um serviço fora do ar ou lento não derruba a tela nem as outras máquinas: depois de `prazoServicoMs`, a parte dele fica indisponível.
+
+## Aprovar uma compra
+
+1. `mandatos` grava a decisão. A `api` segue o estado que ele devolve, não o botão clicado: se outra pessoa decidiu o contrário, a resposta é `409`.
+2. Aprovada, `pagamentos` retoma a compra com `{ empresaId, aprovacaoId }`. Repetir é seguro, porque a compra tem uma chave única.
+3. O agente é avisado com qualquer resultado. Se ele não responder, a `api` tenta mais uma vez e devolve `agenteAvisado: false`.
+
+Se a compra falhar depois da aprovação, aprovar de novo só refaz os passos 2 e 3. Uma retomada que não respondeu volta como `compra: "indisponivel"`, nunca como falha, porque o pagamento pode ter acontecido. A retomada usa `prazoCompraMs`, maior que `prazoServicoMs`. Somado aos outros passos, ele precisa caber nos 28 segundos que a tela espera.
 
 ## Erros
 
 Toda resposta de erro tem o formato `{ erro, mensagem }`. A mensagem pode ser mostrada para a pessoa.
 
-| Código             | Status | Quando                                                     |
-| ------------------ | ------ | ---------------------------------------------------------- |
-| `token_invalido`   | 401    | Sem token, vencido, de outro aplicativo ou sem empresa     |
-| `conta_sem_acesso` | 403    | O login é válido, mas não há conta na tabela               |
-| `sem_permissao`    | 403    | A ação exige administrador                                 |
-| `nao_encontrado`   | 404    | Não existe ou é de outra empresa                           |
-| `erro_interno`     | 500    | Falha inesperada. O detalhe fica só no registro do serviço |
+| Código                                                             | Status | Quando                                                                                 |
+| ------------------------------------------------------------------ | ------ | -------------------------------------------------------------------------------------- |
+| `token_invalido`                                                   | 401    | Sem token, vencido, de outro aplicativo ou sem empresa                                 |
+| `conta_sem_acesso`                                                 | 403    | O login é válido, mas não há conta na tabela                                           |
+| `sem_permissao`                                                    | 403    | A ação exige administrador                                                             |
+| `pedido_invalido`                                                  | 400    | Corpo que não é JSON, campo faltando, valor fora do formato ou fornecedor sem cadastro |
+| `limite_maior_que_orcamento`, `sem_fornecedor`, `validade_passada` | 400    | Limites recusados                                                                      |
+| `nao_encontrado`                                                   | 404    | Não existe ou é de outra empresa                                                       |
+| `ja_aprovada`, `ja_recusada`                                       | 409    | Outra pessoa decidiu o contrário antes                                                 |
+| `aprovacao_vencida`, `aprovacao_substituida`, `acao_indisponivel`  | 409    | A compra mudou desde que a tela foi aberta                                             |
+| `servico_indisponivel`                                             | 503    | Um serviço sem o qual a ação não pode continuar não respondeu                          |
+| `erro_interno`                                                     | 500    | Falha inesperada. O detalhe fica só no registro do serviço                             |
 
 ## Acrescentar uma rota
 

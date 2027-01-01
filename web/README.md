@@ -1,6 +1,6 @@
 # web
 
-Tela do Sismo para a fábrica: login, criação da própria senha no primeiro acesso, menu conforme o papel e painel das máquinas. Feita com React e TypeScript (Vite). Ela conversa só com a `api` e com o login do Cognito, e não guarda credencial da AWS.
+Tela do Sismo para a fábrica: login, criação da própria senha no primeiro acesso, menu conforme o papel, painel das máquinas, limites do agente e aprovações. Feita com React e TypeScript (Vite). Ela conversa só com a `api` e com o login do Cognito, e não guarda credencial da AWS.
 
 ## Rodar no computador
 
@@ -17,7 +17,7 @@ Sem configuração, a tela abre com respostas simuladas. Qualquer senha funciona
 | `bia@fabrica.exemplo`  | Conta comum                                  |
 | `nova@fabrica.exemplo` | Primeiro acesso, que pede a criação da senha |
 
-Para ver outra situação no painel, acrescente ao endereço: `?cenario=normal`, `alerta`, `sensor-fora`, `vazio`, `api-fora`, `uma-maquina` ou `sem-maquina`.
+Para ver outra situação, acrescente ao endereço: `?cenario=normal`, `alerta`, `sensor-fora`, `vazio`, `api-fora`, `uma-maquina` ou `sem-maquina`.
 
 As respostas simuladas só existem no `npm run dev`. Elas ficam fora do pacote publicado.
 
@@ -46,18 +46,29 @@ O pacote publicado sem as três variáveis mostra só um aviso de que falta conf
 - A última hora e o chamado aberto ainda não vêm da `api`. Até os formatos deles existirem em `contratos/`, essas duas partes aparecem como indisponíveis fora da simulação.
 - A hora da medida aparece ao lado do valor, para uma leitura antiga não parecer atual.
 
+## Como limites e aprovações se comportam
+
+- Com uma máquina só, ela já vem selecionada em Limites. Com mais de uma, a pessoa escolhe, para não mudar a errada.
+- A validade escolhida vale até o fim do dia, no horário de Brasília.
+- As aprovações se atualizam a cada 10 segundos. O tempo restante usa o relógio do servidor, que também decide se venceu.
+- A `api` diz qual ação cada compra aceita. A tela só mostra o botão dessa ação, e a `api` confere de novo.
+- Depois de uma ação, o botão só volta quando a lista é buscada outra vez.
+- Sem resposta, a tela pede para conferir antes de repetir. Ela não diz que falhou, porque a compra pode ter acontecido.
+
 A sessão vale só na aba aberta e termina ao fechar a aba ([ADR 0017](../docs/adr/0017-entrar-pela-tela-com-amplify-auth.md)).
 
 ## Pastas
 
-| Pasta           | Conteúdo                                          |
-| --------------- | ------------------------------------------------- |
-| `src/acesso`    | Login e primeira senha                            |
-| `src/api`       | Chamadas para a `api`                             |
-| `src/painel`    | Painel, gráfico e atualização                     |
-| `src/cena`      | Fundo animado, que muda com a situação da máquina |
-| `src/simulado`  | Respostas simuladas                               |
-| `prova-amplify` | Página usada no teste do Amplify Hosting          |
+| Pasta            | Conteúdo                                          |
+| ---------------- | ------------------------------------------------- |
+| `src/acesso`     | Login e primeira senha                            |
+| `src/api`        | Chamadas para a `api`                             |
+| `src/painel`     | Painel, gráfico e atualização                     |
+| `src/limites`    | Limites de cada máquina                           |
+| `src/aprovacoes` | Compras que esperam decisão e as já decididas     |
+| `src/cena`       | Fundo animado, que muda com a situação da máquina |
+| `src/simulado`   | Respostas simuladas                               |
+| `prova-amplify`  | Página usada no teste do Amplify Hosting          |
 
 ## Conferir
 

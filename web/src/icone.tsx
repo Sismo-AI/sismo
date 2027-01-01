@@ -6,6 +6,7 @@ const DESENHOS = {
   alerta: 'M12 3L2 20h20L12 3zM12 10v4M12 17v.5',
   vazio: 'M4 13h4l2 3h4l2-3h4M4 13l3-8h10l3 8v6H4v-6z',
   carregando: 'M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8',
+  espera: `${CIRCULO}M12 7v5l3 2`,
   erro: `${CIRCULO}M12 8v5M12 16v.5`,
 };
 

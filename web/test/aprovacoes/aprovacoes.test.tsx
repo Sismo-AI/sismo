@@ -1,0 +1,133 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { expect, test, vi } from 'vitest';
+import { formatTempoRestante } from '../../src/aprovacoes/get-situacao-aprovacao.ts';
+import { TelaAprovacoes } from '../../src/aprovacoes/tela-aprovacoes.tsx';
+import type { Cenario } from '../../src/simulado/create-cliente-simulado.ts';
+import type { Aprovacao, ClienteApi, Papel } from '../../src/tipos.ts';
+import { createServicos, expectAcessivel } from '../apoio.ts';
+
+function abrir(trocas: Partial<ClienteApi> = {}, papel: Papel = 'administrador', cenario: Cenario = 'normal') {
+  const { api } = createServicos(cenario, trocas);
+  const decideAprovacao = vi.fn(api.decideAprovacao);
+  const listAprovacoes = vi.fn(api.listAprovacoes);
+  const tela = render(
+    <MemoryRouter>
+      <TelaAprovacoes api={{ ...api, decideAprovacao, listAprovacoes }} papel={papel} menu={null} onSessaoEncerrada={() => undefined} />
+    </MemoryRouter>,
+  );
+  return { decideAprovacao, listAprovacoes, ...tela };
+}
+
+const findCompra = async (situacao: string) => {
+  const compra = (await screen.findByText(situacao)).closest('article');
+  if (!compra) throw new Error('A situação deveria estar dentro de uma compra.');
+  return within(compra);
+};
+
+const listarCom = async (mudancas: Partial<Aprovacao>): Promise<Partial<ClienteApi>> => {
+  const resposta = await createServicos().api.listAprovacoes();
+  if (!('dados' in resposta)) throw new Error('O cenário deveria ter dados.');
+  const aprovacoes = resposta.dados.aprovacoes.slice(0, 1).map((aprovacao) => ({ ...aprovacao, ...mudancas }));
+  return { listAprovacoes: async () => ({ dados: { ...resposta.dados, aprovacoes } }) };
+};
+
+test('mostra item, fornecedor, valor, motivo e tempo restante', async () => {
+  const { container } = abrir();
+  const compra = await findCompra('Esperando decisão');
+  expect(compra.getByRole('heading').textContent).toBe('Rolamento do motor M-204, com entrega no mesmo dia');
+  expect(compra.getByText('Rolamentos Fictícia')).toBeTruthy();
+  expect(compra.getByText('O valor passa do limite por compra.')).toBeTruthy();
+  expect(compra.getByText('Faltam 18 minutos para decidir.')).toBeTruthy();
+  expect(screen.getByText('1 compra esperando decisão.')).toBeTruthy();
+  await expectAcessivel(container);
+});
+
+test('aprovar paga a compra e tira os botões, mesmo com dois cliques', async () => {
+  const { decideAprovacao } = abrir();
+  await userEvent.dblClick(await screen.findByRole('button', { name: /^Aprovar R\$\s9\.000,00$/ }));
+  const compra = await findCompra('Aprovada e paga');
+  expect(compra.queryByRole('button')).toBeNull();
+  expect(decideAprovacao).toHaveBeenCalledTimes(1);
+  expect(decideAprovacao).toHaveBeenCalledWith('apr-0001', { decisao: 'aprovar' });
+});
+
+test('recusar pede confirmação e leva o motivo', async () => {
+  const { decideAprovacao } = abrir();
+  await userEvent.click(await screen.findByRole('button', { name: 'Recusar' }));
+  expect(decideAprovacao).not.toHaveBeenCalled();
+  await userEvent.type(screen.getByLabelText('Motivo da recusa (opcional)'), 'Usar o estoque');
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmar recusa' }));
+  expect(await screen.findByText('Compra recusada.')).toBeTruthy();
+  expect(decideAprovacao).toHaveBeenCalledWith('apr-0001', { decisao: 'recusar', motivoRecusa: 'Usar o estoque' });
+  expect(screen.getByText('Usar o estoque')).toBeTruthy();
+});
+
+test('decisão oposta mostra o que outra pessoa decidiu e busca de novo', async () => {
+  const mensagem = 'Outra pessoa já recusou esta compra.';
+  const { listAprovacoes } = abrir({ decideAprovacao: async () => ({ erro: 'recusado', mensagem }) });
+  await userEvent.click(await screen.findByRole('button', { name: /^Aprovar/ }));
+  expect(await screen.findByText(mensagem)).toBeTruthy();
+  expect(listAprovacoes).toHaveBeenCalledTimes(2);
+});
+
+test('aprovada sem compra concluída deixa concluir, sem nova decisão', async () => {
+  const { decideAprovacao } = abrir();
+  const compra = await findCompra('Aprovada, compra não concluída');
+  await userEvent.click(compra.getByRole('button', { name: 'Concluir a compra' }));
+  expect(decideAprovacao).toHaveBeenCalledWith('apr-0002', { decisao: 'aprovar' });
+  expect(await compra.findByText('Aprovada e paga.')).toBeTruthy();
+});
+
+test('pagamento em conferência diz que não cobra de novo e não oferece ação', async () => {
+  abrir(await listarCom({ estado: 'usada', compra: 'conferindo', acao: 'nenhuma' }));
+  const compra = await findCompra('Aprovada, conferindo o pagamento');
+  expect(compra.getByText(/não será cobrado de novo/)).toBeTruthy();
+  expect(compra.queryByRole('button')).toBeNull();
+});
+
+test('sem resposta ao aprovar, a tela pede para conferir antes de repetir', async () => {
+  abrir({ decideAprovacao: async () => ({ erro: 'indisponivel' }) });
+  await userEvent.click(await screen.findByRole('button', { name: /^Aprovar/ }));
+  expect(await screen.findByText(/Confira como a compra está/)).toBeTruthy();
+});
+
+test('agente sem aviso aparece no resultado', async () => {
+  abrir({ decideAprovacao: async () => ({ dados: { estado: 'usada', compra: 'concluida', agenteAvisado: false } }) });
+  await userEvent.click(await screen.findByRole('button', { name: /^Aprovar/ }));
+  expect(await screen.findByText('Aprovada e paga. O agente ainda não recebeu o aviso.')).toBeTruthy();
+});
+
+test('conta comum não decide nem reabre, mas pede de novo a vencida', async () => {
+  abrir({}, 'comum');
+  const vencida = await findCompra('Vencida');
+  expect(screen.getAllByRole('button')).toHaveLength(1);
+  await userEvent.click(vencida.getByRole('button', { name: 'Pedir de novo' }));
+  expect(await screen.findByText('Pedido enviado. O agente vai conferir o preço de novo.')).toBeTruthy();
+});
+
+test('administrador reabre a recusada', async () => {
+  abrir();
+  const recusada = await findCompra('Recusada');
+  expect(recusada.getByText('Temos essa peça no estoque.')).toBeTruthy();
+  await userEvent.click(recusada.getByRole('button', { name: 'Reabrir compra' }));
+  expect(await recusada.findByText('Compra reaberta. O agente já foi avisado.')).toBeTruthy();
+  expect(await recusada.findByRole('button', { name: 'Avisar o agente de novo' })).toBeTruthy();
+});
+
+test('sem compras, a tela explica quando elas aparecem', async () => {
+  abrir({}, 'administrador', 'vazio');
+  expect(await screen.findByText('Nenhuma compra esperando decisão.')).toBeTruthy();
+  expect(screen.getByText('Nada por aqui')).toBeTruthy();
+});
+
+test('api fora do ar avisa que nada foi comprado', async () => {
+  abrir({}, 'administrador', 'api-fora');
+  expect((await screen.findByRole('alert')).textContent).toContain('Nenhuma compra foi feita por causa deste erro.');
+});
+
+test('o tempo restante usa o relógio do servidor', () => {
+  expect(formatTempoRestante('2027-01-01T12:30:00Z', '2027-01-01T12:10:30Z')).toBe('Faltam 20 minutos para decidir.');
+  expect(formatTempoRestante('2027-01-01T12:30:00Z', '2027-01-01T12:29:30Z')).toBe('Falta menos de 1 minuto para decidir.');
+});
