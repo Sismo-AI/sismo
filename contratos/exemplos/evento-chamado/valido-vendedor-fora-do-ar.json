@@ -1,0 +1,12 @@
+{
+  "eventoId": "cha-0001:ofe-peca-01:verificacao:recusada:1",
+  "chamadoId": "cha-0001",
+  "empresaId": "emp-alimentos-ficticia",
+  "maquinaId": "maq-m204",
+  "instante": "2026-12-29T12:03:30.000Z",
+  "origem": "pagamentos",
+  "etapa": "verificacao",
+  "descricao": "O vendedor não respondeu. Nada foi cobrado.",
+  "motivo": "vendedor_indisponivel",
+  "estado": "recusada"
+}

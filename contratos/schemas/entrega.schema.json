@@ -23,7 +23,7 @@
     "diagnostico": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["causaProvavel", "confianca", "diasAteFalha"],
+      "required": ["causaProvavel", "confianca", "diasAteFalha", "precisaPeca"],
       "properties": {
         "causaProvavel": {
           "type": "string",
@@ -39,12 +39,49 @@
           "type": "integer",
           "minimum": 0
         },
+        "precisaPeca": {
+          "type": "boolean"
+        },
         "codigoPeca": {
           "type": "string",
           "minLength": 1,
           "maxLength": 40
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "precisaPeca": {
+                "const": true
+              }
+            },
+            "required": ["precisaPeca"]
+          },
+          "then": {
+            "required": ["codigoPeca"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "precisaPeca": {
+                "const": false
+              }
+            },
+            "required": ["precisaPeca"]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": ["codigoPeca"]
+                }
+              ]
+            }
+          }
+        }
+      ]
     },
     "previsaoEntregaEm": {
       "$ref": "comum.schema.json#/$defs/instante"
@@ -64,7 +101,17 @@
         "required": ["tipo"]
       },
       "then": {
-        "required": ["diagnostico"]
+        "required": ["diagnostico"],
+        "not": {
+          "anyOf": [
+            {
+              "required": ["previsaoEntregaEm"]
+            },
+            {
+              "required": ["agendadoPara"]
+            }
+          ]
+        }
       }
     },
     {
@@ -77,7 +124,17 @@
         "required": ["tipo"]
       },
       "then": {
-        "required": ["previsaoEntregaEm"]
+        "required": ["previsaoEntregaEm"],
+        "not": {
+          "anyOf": [
+            {
+              "required": ["diagnostico"]
+            },
+            {
+              "required": ["agendadoPara"]
+            }
+          ]
+        }
       }
     },
     {
@@ -90,7 +147,17 @@
         "required": ["tipo"]
       },
       "then": {
-        "required": ["agendadoPara"]
+        "required": ["agendadoPara"],
+        "not": {
+          "anyOf": [
+            {
+              "required": ["diagnostico"]
+            },
+            {
+              "required": ["previsaoEntregaEm"]
+            }
+          ]
+        }
       }
     }
   ]

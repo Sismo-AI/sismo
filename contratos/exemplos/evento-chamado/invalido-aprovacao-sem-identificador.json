@@ -1,0 +1,16 @@
+{
+  "eventoId": "cha-0001:peca:aprovacao:pendente:apr-0001",
+  "chamadoId": "cha-0001",
+  "empresaId": "emp-alimentos-ficticia",
+  "maquinaId": "maq-m204",
+  "instante": "2026-12-29T12:03:00.000Z",
+  "origem": "mandatos",
+  "etapa": "aprovacao",
+  "descricao": "A compra passa do limite e espera uma pessoa",
+  "motivo": "acima_do_limite_por_compra",
+  "autorizacaoId": "aut-0001",
+  "chaveCompra": "cha-0001:peca",
+  "fornecedorId": "forn-rolamentos",
+  "valorCentavos": 900000,
+  "estado": "pendente"
+}
