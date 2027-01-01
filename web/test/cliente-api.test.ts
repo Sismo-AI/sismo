@@ -1,7 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { createClienteApi } from '../src/api/create-cliente-api.ts';
-import { PRAZO_API_MS, readConfiguracao } from '../src/configuracao.ts';
+import { PRAZO_ACAO_MS, PRAZO_API_MS, readConfiguracao } from '../src/configuracao.ts';
 import { CENARIOS, createClienteSimulado } from '../src/simulado/create-cliente-simulado.ts';
+import type { ClienteApi, Resposta } from '../src/tipos.ts';
 import { createValidador } from './load-contratos.ts';
 
 afterEach(() => void vi.useRealTimers());
@@ -97,3 +98,52 @@ test.each(CENARIOS.filter((cenario) => cenario !== 'api-fora'))(
     expect(leituras.filter((item) => !isValido('leitura', item))).toEqual([]);
   },
 );
+
+test('envia a decisão por POST, só com o que a pessoa escolheu', async () => {
+  const resultado = { estado: 'aprovada', compra: 'concluida', agenteAvisado: true };
+  const { api, buscar } = createApi(async () => Response.json(resultado));
+  expect(await api.decideAprovacao('apr-0001', { decisao: 'aprovar' })).toEqual({ dados: resultado });
+  const [url, opcoes] = buscar.mock.calls[0] ?? [];
+  expect(url).toBe('https://api.exemplo/aprovacoes/apr-0001/decisao');
+  expect([opcoes?.method, opcoes?.body]).toEqual(['POST', '{"decisao":"aprovar"}']);
+});
+
+test.each([400, 409])('recusa %i traz a mensagem da api', async (status) => {
+  const { api } = createApi(async () => Response.json({ erro: 'codigo', mensagem: 'Explicação.' }, { status }));
+  expect(await api.requestAgain('apr-0001')).toEqual({ erro: 'recusado', mensagem: 'Explicação.' });
+});
+
+test('limites e aprovações simulados passam pela mesma validação da api', async () => {
+  const simulado = createClienteSimulado(
+    async () => null,
+    () => 'normal',
+  );
+  const buscas: ((api: ClienteApi) => Promise<Resposta<unknown>>)[] = [
+    (api) => api.getLimites('maq-m204'),
+    (api) => api.getLimites('maq-b110'),
+    (api) => api.listFornecedores(),
+    (api) => api.listAprovacoes(),
+  ];
+  for (const buscarEm of buscas) {
+    const resposta = await buscarEm(simulado);
+    if (!('dados' in resposta)) throw new Error('O cenário deveria ter dados.');
+    expect(await buscarEm(createApi(async () => Response.json(resposta.dados)).api)).toEqual(resposta);
+  }
+});
+
+test('aprovação com situação desconhecida vira indisponível', async () => {
+  const { api } = createApi(async () => Response.json({ agora: '2027-01-01T12:00:00Z', aprovacoes: [{ estado: 'outra' }] }));
+  expect(await api.listAprovacoes()).toEqual({ erro: 'indisponivel' });
+});
+
+test('a decisão espera mais que uma consulta', async () => {
+  vi.useFakeTimers();
+  const { api } = createApi(() => new Promise(() => undefined));
+  const terminou = vi.fn();
+  const decisao = api.decideAprovacao('apr-0001', { decisao: 'aprovar' }).finally(terminou);
+  await vi.advanceTimersByTimeAsync(PRAZO_ACAO_MS - 1);
+  expect(terminou).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await decisao).toEqual({ erro: 'indisponivel' });
+  expect(PRAZO_ACAO_MS).toBe(28_000);
+});

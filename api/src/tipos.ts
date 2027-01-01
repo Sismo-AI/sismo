@@ -38,15 +38,79 @@ export type ServicoSensor = {
   readLeitura: (maquina: Maquina) => Promise<unknown>;
 };
 
+export type Fornecedor = { fornecedorId: string; nome: string };
+
+export type Autorizacao = Maquina & {
+  autorizacaoId: string;
+  limitePorCompraCentavos: number;
+  orcamentoTotalCentavos: number;
+  fornecedores: Fornecedor[];
+  validaAte: string;
+  estado: 'ativa' | 'revogada' | 'expirada';
+};
+
+export type PedidoAutorizacao = Maquina &
+  Pick<Autorizacao, 'limitePorCompraCentavos' | 'orcamentoTotalCentavos' | 'fornecedores' | 'validaAte'> & { usuarioId: string };
+
+export type Saldo = { empresaId: string; autorizacaoId: string; gastoCentavos: number; reservadoCentavos: number };
+
+export type Aprovacao = Maquina & {
+  aprovacaoId: string;
+  chaveCompra: string;
+  fornecedorId: string;
+  descricao: string;
+  valorCentavos: number;
+  motivo: 'acima_do_limite_por_compra' | 'orcamento_excedido';
+  criadaEm: string;
+  expiraEm: string;
+  estado: 'pendente' | 'aprovada' | 'recusada' | 'expirada' | 'usada';
+  motivoRecusa?: string;
+  reabertaEm?: string;
+};
+
+export type PedidoDecisao = Identidade & { aprovacaoId: string; decisao: 'aprovar' | 'recusar'; motivoRecusa?: string };
+
+export type EstadoCompra = 'confirmada' | 'pendente' | 'recusada' | 'aguardando_aprovacao';
+
+export type CompraDoChamado = { chaveCompra: string | null; estado: EstadoCompra; atualizadoEm: string };
+
+export type MotivoRetomada = 'compra_retomada' | 'aprovacao_recusada' | 'aprovacao_vencida' | 'compra_reaberta';
+
+export type AvisoRetomada = Maquina & { eventoId: string; chamadoId: string; motivo: MotivoRetomada; chaveCompra: string };
+
+export type ServicoMandatos = {
+  readAutorizacao: (maquina: Maquina) => Promise<unknown>;
+  createAutorizacao: (pedido: PedidoAutorizacao) => Promise<unknown>;
+  listAprovacoes: (consulta: { empresaId: string }) => Promise<unknown>;
+  decideAprovacao: (pedido: PedidoDecisao) => Promise<unknown>;
+  reopenAprovacao: (pedido: Identidade & { aprovacaoId: string }) => Promise<unknown>;
+};
+
+export type ServicoPagamentos = {
+  readSaldo: (consulta: { empresaId: string; autorizacaoId: string }) => Promise<unknown>;
+  listFornecedores: (consulta: { empresaId: string }) => Promise<unknown>;
+  listCompras: (consulta: { empresaId: string; chamadoId: string }) => Promise<unknown>;
+  resumeCompra: (pedido: { empresaId: string; aprovacaoId: string }) => Promise<unknown>;
+};
+
+export type ServicoAgente = {
+  continueChamado: (chamada: { tipo: 'retomada'; dados: AvisoRetomada }) => Promise<unknown>;
+};
+
 export type Registro = { evento: string } & Record<string, unknown>;
 
 export type Dependencias = {
   verifyToken: VerificadorToken;
   contas: RepositorioContas;
   sensor: ServicoSensor;
+  mandatos: ServicoMandatos;
+  pagamentos: ServicoPagamentos;
+  agente: ServicoAgente;
   maquinas: MaquinaCadastrada[];
   origemDaTela: string;
   prazoServicoMs: number;
+  prazoCompraMs: number;
+  getAgora: () => Date;
   writeRegistro: (registro: Registro) => void;
 };
 
