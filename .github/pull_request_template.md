@@ -32,9 +32,9 @@ Spec:
 
 - [ ] Título do PR em Conventional Commits (`feat:`, `fix:`, `docs:`...)
 - [ ] Self-review do diff feito
-- [ ] Pelo menos um colega marcado para revisar
+- [ ] `mandatos` ou `pagamentos`: um colega aprovou pela página do GitHub
 - [ ] Testes cobrindo o caminho feliz e os casos de erro relevantes
-- [ ] `pr-review` rodado: convenções, arquitetura, correção e segurança, spec
+- [ ] `pr-review` rodado: convenções, arquitetura, correção e segurança, spec. Os dois revisores liberaram a versão final
 - [ ] Limite conferido em código; nenhuma assinatura sem validar mandato, rede, ativo, destinatário e valor
 - [ ] Nenhuma chave, segredo ou credencial no diff ou nos logs
 - [ ] Decisão de arquitetura relevante registrada em `docs/adr/`, se aplicável

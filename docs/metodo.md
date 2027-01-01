@@ -31,8 +31,8 @@ Frentes, divisão e calendário estão no [`README.md`](../README.md#10-como-tra
 4. **`pegar-tarefa`:** o agente reserva a tarefa e os arquivos dela.
 5. **Implementação:** uma tarefa por vez, com plano aprovado e testes.
 6. **`pr-review`:** convenções, arquitetura, segurança e fidelidade à spec.
-7. **Publicação:** o dono da tarefa aprova, e o agente abre o PR.
-8. **Merge na `develop`:** um colega revisa, e as verificações precisam passar.
+7. **PR:** com os dois revisores liberando, o agente abre o PR.
+8. **Merge na `develop`:** o agente do dono faz o merge quando as verificações passam. Em `mandatos` e `pagamentos`, um colega também revisa.
 9. **Merge na `main`:** a `develop` aprovada vai para a `main` em outro PR.
 
 ## 4. Esteira dos agentes
@@ -43,10 +43,10 @@ flowchart TD
   E -- não --> L
   E -- sim --> R["Reserva a tarefa e os arquivos"]
   R --> T["Planeja, implementa e testa"]
-  T --> D{"Dono aprova a publicação?"}
+  T --> D{"Os dois revisores liberam?"}
   D -- não --> T
   D -- sim --> P["Abre o PR"]
-  P --> C{"Verificações e colega aprovam?"}
+  P --> C{"Verificações passam?<br/>Colega aprova, se for pagamento"}
   C -- não --> T
   C -- sim --> M["Merge na develop"]
   M --> S["Arquivos liberados"]
@@ -58,10 +58,15 @@ flowchart TD
 
 | Ação | Quem aprova |
 |---|---|
-| Enviar a branch e abrir o PR | **Dono da tarefa:** a pessoa que comanda o agente |
-| Merge na `develop` | **Outra pessoa da equipe**, pela página do GitHub |
+| Enviar a branch e abrir o PR | **Os dois revisores**, sem nenhum bloqueio |
+| Merge na `develop` | **Agente do dono**, com as verificações passando |
+| Merge na `develop` de `mandatos` ou `pagamentos` | O mesmo, mais **outra pessoa da equipe**, pela página do GitHub |
 | Levar a `develop` para a `main` | **Outra pessoa da equipe**, em um PR aberto quando a PO decidir |
 | Publicar na AWS | **PO** (será configurado na frente 2) |
+
+A guarda do Claude Code continua pedindo confirmação nos comandos de envio, de abertura e de merge de PR.
+
+A PO tirou a aprovação obrigatória da `develop` em 2027-01-01, para cumprir o prazo da entrega. O risco aceito: um erro que os dois revisores e os testes não virem chega à `develop`. Ele ainda precisa passar por uma pessoa para chegar à `main`.
 
 ### Como a issue mostra o que está em uso
 
@@ -96,14 +101,15 @@ Com a `develop` criada e definida como branch padrão, nesta ordem:
 | Reserva única | GitHub | Depende de a tarefa listar os arquivos certos |
 | Guarda de edição e publicação | Claude Code | Não reconhece toda forma de comando no terminal |
 | Verificação `reserva` | PR | Obrigatória só depois do passo 1 |
-| Revisão de um colega | GitHub | Só funciona se ninguém compartilhar a conta |
+| Revisão de um colega em `mandatos` e `pagamentos` | Combinado da equipe | O GitHub não obriga. Só funciona se ninguém compartilhar a conta |
+| Aprovação para a `main` | GitHub | Só funciona se ninguém compartilhar a conta |
 
 ### Branches
 
 | Branch | Recebe | Como entra |
 |---|---|---|
 | `<tipo>/<número>-<descricao>` | O trabalho de uma tarefa | Commits do agente |
-| `develop` | Branches de tarefa | PR aprovado, com *Squash and merge* |
+| `develop` | Branches de tarefa | PR liberado pelos dois revisores, com *Squash and merge* |
 | `main` | Só a `develop` | PR aprovado, com *Create a merge commit* |
 
 A `develop` é a branch padrão porque o GitHub só fecha a issue quando o merge entra na branch padrão. O PR para a `main` usa merge commit para as duas não divergirem.
@@ -139,7 +145,8 @@ Um pacote entra na verificação quando ganha `package.json` ou `pyproject.toml`
 - Problema, KPI, escopo e cenários.
 - Spec de cada frente e plano de cada tarefa.
 - Decisões de arquitetura.
-- Revisão e merge de PR.
+- Revisão de PR que muda `mandatos` ou `pagamentos`.
+- PR da `develop` para a `main`.
 - Publicação e comandos que mudam a AWS.
 
 ## 7. Mudança de formato entre serviços
