@@ -50,5 +50,5 @@ export function getSituacaoAprovacao(aprovacao: Aprovacao, agora: string): Situa
 
 export function getTextoDecisao({ estado, compra, agenteAvisado }: ResultadoDecisao): string {
   const texto = estado === 'recusada' ? 'Compra recusada.' : `${COMPRAS[compra ?? 'indisponivel'].nome}.`;
-  return agenteAvisado ? texto : `${texto} O agente ainda não recebeu o aviso.`;
+  return `${texto} ${agenteAvisado ? 'O agente foi avisado.' : 'O agente ainda não recebeu o aviso.'}`;
 }

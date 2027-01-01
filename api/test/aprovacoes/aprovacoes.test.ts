@@ -317,3 +317,11 @@ test('a retomada usa o prazo maior', async () => {
   const resposta = await servicos.app.request(DECISAO, enviar('usu-ana', { decisao: 'aprovar' }));
   assert.equal(((await resposta.json()) as { compra: string }).compra, 'concluida');
 });
+
+test('reabertura que mandatos não confirmou não avisa o agente', async () => {
+  const servicos = createServicosCompra([recusada]);
+  servicos.dependencias.mandatos.reopenAprovacao = async () => recusada;
+  const resposta = await servicos.app.request('/aprovacoes/apr-0001/reabrir', enviar('usu-ana'));
+  assert.deepEqual(await readErro(resposta), [503, 'servico_indisponivel']);
+  assert.deepEqual(servicos.chamadas, []);
+});

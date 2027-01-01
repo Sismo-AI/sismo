@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { createClienteApi } from '../src/api/create-cliente-api.ts';
-import { PRAZO_API_MS, readConfiguracao } from '../src/configuracao.ts';
+import { PRAZO_ACAO_MS, PRAZO_API_MS, readConfiguracao } from '../src/configuracao.ts';
 import { CENARIOS, createClienteSimulado } from '../src/simulado/create-cliente-simulado.ts';
 import type { ClienteApi, Resposta } from '../src/tipos.ts';
 import { createValidador } from './load-contratos.ts';
@@ -134,4 +134,16 @@ test('limites e aprovações simulados passam pela mesma validação da api', as
 test('aprovação com situação desconhecida vira indisponível', async () => {
   const { api } = createApi(async () => Response.json({ agora: '2027-01-01T12:00:00Z', aprovacoes: [{ estado: 'outra' }] }));
   expect(await api.listAprovacoes()).toEqual({ erro: 'indisponivel' });
+});
+
+test('a decisão espera mais que uma consulta', async () => {
+  vi.useFakeTimers();
+  const { api } = createApi(() => new Promise(() => undefined));
+  const terminou = vi.fn();
+  const decisao = api.decideAprovacao('apr-0001', { decisao: 'aprovar' }).finally(terminou);
+  await vi.advanceTimersByTimeAsync(PRAZO_ACAO_MS - 1);
+  expect(terminou).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await decisao).toEqual({ erro: 'indisponivel' });
+  expect(PRAZO_ACAO_MS).toBe(28_000);
 });

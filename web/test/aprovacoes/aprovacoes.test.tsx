@@ -61,7 +61,7 @@ test('recusar pede confirmação e leva o motivo', async () => {
   expect(decideAprovacao).not.toHaveBeenCalled();
   await userEvent.type(screen.getByLabelText('Motivo da recusa (opcional)'), 'Usar o estoque');
   await userEvent.click(screen.getByRole('button', { name: 'Confirmar recusa' }));
-  expect(await screen.findByText('Compra recusada.')).toBeTruthy();
+  expect(await screen.findByText('Compra recusada. O agente foi avisado.')).toBeTruthy();
   expect(decideAprovacao).toHaveBeenCalledWith('apr-0001', { decisao: 'recusar', motivoRecusa: 'Usar o estoque' });
   expect(screen.getByText('Usar o estoque')).toBeTruthy();
 });
@@ -79,7 +79,7 @@ test('aprovada sem compra concluída deixa concluir, sem nova decisão', async (
   const compra = await findCompra('Aprovada, compra não concluída');
   await userEvent.click(compra.getByRole('button', { name: 'Concluir a compra' }));
   expect(decideAprovacao).toHaveBeenCalledWith('apr-0002', { decisao: 'aprovar' });
-  expect(await compra.findByText('Aprovada e paga.')).toBeTruthy();
+  expect(await compra.findByText('Aprovada e paga. O agente foi avisado.')).toBeTruthy();
 });
 
 test('pagamento em conferência diz que não cobra de novo e não oferece ação', async () => {
@@ -156,7 +156,7 @@ test('a lista que se atualiza no meio da ação não destrava os botões', async
   expect(listAprovacoes).toHaveBeenCalledTimes(2);
   expect(isTravada()).toBe(true);
   await avancar(6_000);
-  expect(compra.getByText('Aprovada e paga.')).toBeTruthy();
+  expect(compra.getByText('Aprovada e paga. O agente foi avisado.')).toBeTruthy();
   expect(isTravada()).toBe(true);
   await avancar(2_000);
   expect(isTravada()).toBe(false);
@@ -176,9 +176,54 @@ test('compra paga ou recusada deixa o administrador avisar o agente de novo', as
 
 test('a compra que espera decisão aparece primeiro, e a lista se atualiza sozinha', async () => {
   vi.useFakeTimers();
-  const { listAprovacoes } = abrir();
+  const { api } = createServicos();
+  const { listAprovacoes } = abrir({
+    listAprovacoes: async () => {
+      const resposta = await api.listAprovacoes();
+      if (!('dados' in resposta)) return resposta;
+      const aprovacoes = resposta.dados.aprovacoes.map((item) =>
+        item.acao === 'decidir' ? { ...item, criadaEm: '2026-01-01T00:00:00Z' } : item,
+      );
+      return { dados: { ...resposta.dados, aprovacoes: aprovacoes.toReversed() } };
+    },
+  });
   await act(() => vi.advanceTimersByTimeAsync(0));
   expect(screen.getAllByRole('article')[0]?.textContent).toContain('Esperando decisão');
   await act(() => vi.advanceTimersByTimeAsync(10_000));
   expect(listAprovacoes).toHaveBeenCalledTimes(2);
+});
+
+test('a resposta de uma compra não tira o foco de quem escreve em outra', async () => {
+  let responder = () => undefined as void;
+  const { api } = createServicos();
+  const resposta = await api.listAprovacoes();
+  if (!('dados' in resposta)) throw new Error('O cenário deveria ter dados.');
+  const [primeira] = resposta.dados.aprovacoes;
+  if (!primeira) throw new Error('O cenário deveria ter uma compra.');
+  const aprovacoes = [primeira, { ...primeira, aprovacaoId: 'apr-0009', descricao: 'Outra compra' }];
+  abrir({
+    listAprovacoes: async () => ({ dados: { ...resposta.dados, aprovacoes } }),
+    decideAprovacao: () =>
+      new Promise((resolve) => {
+        responder = () => resolve({ dados: { estado: 'usada', compra: 'concluida', agenteAvisado: true } });
+      }),
+  });
+  const [compraA, compraB] = await screen.findAllByRole('article');
+  if (!compraA || !compraB) throw new Error('As duas compras deveriam aparecer.');
+  await userEvent.click(within(compraA).getByRole('button', { name: /^Aprovar/ }));
+  await userEvent.click(within(compraB).getByRole('button', { name: 'Recusar' }));
+  const motivo = within(compraB).getByLabelText('Motivo da recusa (opcional)');
+  await userEvent.type(motivo, 'Usar');
+  responder();
+  const aviso = await within(compraA).findByText('Aprovada e paga. O agente foi avisado.');
+  expect(document.activeElement).toBe(motivo);
+  await userEvent.type(motivo, ' o estoque');
+  expect((motivo as HTMLTextAreaElement).value).toBe('Usar o estoque');
+  expect(aviso).toBeTruthy();
+});
+
+test('sem outro campo em uso, o foco vai para o resultado', async () => {
+  abrir();
+  await userEvent.click(await screen.findByRole('button', { name: /^Aprovar/ }));
+  expect(document.activeElement).toBe(await screen.findByText('Aprovada e paga. O agente foi avisado.'));
 });

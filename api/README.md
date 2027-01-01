@@ -41,10 +41,12 @@ Se a compra falhar depois da aprovação, aprovar de novo só refaz os passos 2 
 
 ## Prazos
 
-| Rota      | Pior caso                            | A tela espera |
-| --------- | ------------------------------------ | ------------- |
-| Consultas | `2 × prazoServicoMs`                 | 8 s           |
-| Decisão   | `4 × prazoServicoMs + prazoCompraMs` | 28 s          |
+| Rota          | Pior caso                            | A tela espera |
+| ------------- | ------------------------------------ | ------------- |
+| Consultas     | `2 × prazoServicoMs`                 | 8 s           |
+| Decisão       | `4 × prazoServicoMs + prazoCompraMs` | 28 s          |
+| Pedir de novo | `4 × prazoServicoMs`                 | 28 s          |
+| Reabrir       | `5 × prazoServicoMs`                 | 28 s          |
 
 Some a leitura da conta e uma folga para a rede. Com `prazoServicoMs` de 2,5 segundos, `prazoCompraMs` pode ir até cerca de 15 segundos. O agente precisa confirmar o aviso dentro de `prazoServicoMs` e trabalhar em segundo plano.
 
