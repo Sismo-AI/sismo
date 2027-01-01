@@ -31,6 +31,10 @@ Com as três variáveis, a tela usa a `api` e o Cognito de verdade. Nenhuma dela
 | `VITE_COGNITO_USER_POOL_ID` | Grupo de usuários do Cognito            |
 | `VITE_COGNITO_CLIENT_ID`    | Cliente da tela no Cognito, sem segredo |
 
+As variáveis entram no momento do `npm run build`. Mudar uma delas exige montar o pacote de novo.
+
+A hospedagem precisa devolver `index.html` para endereços como `/chamados/cha-1042`. Sem isso, o link dos avisos dá erro 404. A regra testada está em [`docs/evidencias/amplify.md`](../docs/evidencias/amplify.md).
+
 O pacote publicado sem as três variáveis mostra só um aviso de que falta configurar.
 
 ## Como o painel se comporta
@@ -39,9 +43,10 @@ O pacote publicado sem as três variáveis mostra só um aviso de que falta conf
 - Busca os dados a cada 10 segundos, ou a cada 3 com um chamado aberto.
 - Para de buscar quando a aba fica escondida e busca na hora quando ela volta.
 - Se um serviço cai, só a parte dele mostra o aviso. Se a `api` cai, os últimos dados ficam na tela com a hora deles.
-- A última hora e o chamado aberto ainda não vêm da `api`. Até a tarefa #46, essas duas partes aparecem como indisponíveis fora da simulação.
+- A última hora e o chamado aberto ainda não vêm da `api`. Até os formatos deles existirem em `contratos/`, essas duas partes aparecem como indisponíveis fora da simulação.
+- A hora da medida aparece ao lado do valor, para uma leitura antiga não parecer atual.
 
-A sessão vale só na aba aberta e termina ao fechar a aba.
+A sessão vale só na aba aberta e termina ao fechar a aba ([ADR 0017](../docs/adr/0017-entrar-pela-tela-com-amplify-auth.md)).
 
 ## Pastas
 

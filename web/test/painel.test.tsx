@@ -32,6 +32,7 @@ test('mostra a vibração, o limite, a última hora e a falta de chamado', async
   expect(screen.queryByRole('heading', { name: 'Máquinas' })).toBeNull();
   expect(screen.getByText('2,2')).toBeTruthy();
   expect(screen.getByText('Limite normal: 4,5 mm/s')).toBeTruthy();
+  expect(screen.getByText('Medido às 12:00')).toBeTruthy();
   expect(screen.getByRole('status').textContent).toContain('Normal');
   expect(screen.getByRole('img', { name: /das 11:05 às 12:00: de 2,1 para 2,2 mm\/s, com pico de 2,3/ })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Nenhum chamado aberto' })).toBeTruthy();
@@ -177,4 +178,13 @@ test.each([
 ] as const)('erro %s explica o motivo', async (erro, nome) => {
   await abrir('normal', { getPainel: async () => ({ erro }) });
   expect(screen.getByRole('status').textContent).toContain(nome);
+});
+
+test('leitura de outro dia mostra a data, para não parecer atual', async () => {
+  const { api } = createServicos('uma-maquina');
+  const resposta = await api.getPainel();
+  await abrir('uma-maquina', { getPainel: async () => resposta });
+  vi.setSystemTime(new Date('2027-01-03T15:00:00Z'));
+  await avancar(10_000);
+  expect(screen.getByText('Medido em 01/01 às 12:00')).toBeTruthy();
 });

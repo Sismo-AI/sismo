@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Cena } from '../cena/cena.tsx';
 import { PALETAS } from '../cena/paletas.ts';
-import { formatHora, formatVibracao } from '../formatar.ts';
+import { formatHora, formatInstante, formatVibracao } from '../formatar.ts';
 import { Icone } from '../icone.tsx';
 import type { ChamadoAberto, ClienteApi, Leitura, MaquinaPainel, Parte } from '../tipos.ts';
 import { getSituacao, sortPorUrgencia } from './get-situacao.ts';
@@ -49,11 +49,12 @@ export function TelaPainel({ api, menu, onSessaoEncerrada }: Props) {
   );
 }
 
-const Medida = ({ leitura: { medida } }: { leitura: Leitura }) => (
+const Medida = ({ leitura: { medida, medidoEm } }: { leitura: Leitura }) => (
   <p className="medida">
     <span className="medida-valor">{formatVibracao(medida.valor)}</span>{' '}
     <span className="medida-unidade">
-      <strong>mm/s</strong> <span>Limite normal: {formatVibracao(medida.limiteNormal)} mm/s</span>
+      <strong>mm/s</strong> <span>Limite normal: {formatVibracao(medida.limiteNormal)} mm/s</span>{' '}
+      <span>Medido {formatInstante(medidoEm)}</span>
     </span>
   </p>
 );

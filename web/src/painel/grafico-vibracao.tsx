@@ -15,7 +15,8 @@ function toLinha(leituras: Leitura[]): string {
     .join(' ');
 }
 
-export function GraficoVibracao({ leituras }: { leituras: Leitura[] }) {
+export function GraficoVibracao({ leituras: recebidas }: { leituras: Leitura[] }) {
+  const leituras = recebidas.toSorted((uma, outra) => Date.parse(uma.medidoEm) - Date.parse(outra.medidoEm));
   const [primeira, ultima] = [leituras[0], leituras.at(-1)];
   if (!primeira || !ultima) return null;
   const { limiteNormal } = ultima.medida;

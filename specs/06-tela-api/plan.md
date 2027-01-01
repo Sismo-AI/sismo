@@ -21,6 +21,7 @@ Os passos 2 e 3 mexem no mesmo `dependabot.yml`. Quem começar primeiro reserva 
 
 | Rota | Papel | Origem do dado |
 |---|---|---|
+| `GET /conta` | Todos | Tabela `contas`, para a tela montar o menu |
 | `GET /painel` | Todos | `sensor` e histórico, para todas as máquinas da empresa |
 | `GET /chamados`, `GET /chamados/{id}` | Todos | Histórico, `pagamentos` e `mandatos` |
 | `GET /autorizacao` | Todos | `mandatos` e `pagamentos` |
