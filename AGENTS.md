@@ -20,7 +20,7 @@ Leia antes de começar:
 2. `to-spec` depois das respostas.
 3. `pegar-tarefa` antes de alterar qualquer arquivo: reserva a tarefa e os arquivos dela.
 4. Plano da tarefa, aprovação humana, implementação e testes.
-5. `pr-review` até os dois revisores liberarem sem nenhum bloqueio. Correção nova volta para eles.
+5. `pr-review` até os dois revisores liberarem sem nenhum bloqueio. Toda correção passa por nova revisão dos dois, quantas rodadas forem preciso.
 6. PR para a `develop`, com `Closes #N`.
 7. Merge pelo agente do dono, com todas as verificações do GitHub passando. Em `mandatos` e `pagamentos`, só depois da aprovação de um colega.
 8. PR da `develop` para a `main`, com nova aprovação, quando a PO decidir.
@@ -43,6 +43,7 @@ Correções pontuais podem pular os passos 1 e 2. Nunca invente uma decisão de 
 
 - Só altere arquivos reservados para a sua tarefa. Se outro agente reservou o arquivo, escolha outra tarefa.
 - Não contorne um bloqueio pelo terminal nem edite `.sismo/`.
+- Corrigiu, revisa de novo: os dois revisores conferem a correção, mesmo pequena e mesmo com o PR já aberto. Só vale a liberação dos dois para a mesma versão, a que vai para o merge.
 - Com os dois revisores liberando, o agente do dono pode enviar a branch, abrir o PR e fazer o merge na `develop`.
 - PR que muda `mandatos` ou `pagamentos` também espera a aprovação de um colega, pela página do GitHub.
 - PR para a `main` e publicação na AWS exigem o sim de uma pessoa, dado para aquela mudança.

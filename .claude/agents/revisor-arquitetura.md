@@ -34,3 +34,7 @@ Lista do mais grave para o menos grave. Cada achado tem:
 - **Sugestão:** o que mudar, ou qual ADR abrir.
 
 Separe **bloqueante** (quebra ADR, regra de negócio ou segurança) de **recomendação**. Se não houver achados, diga isso em uma linha e cite o que foi conferido. Não comente estilo nem bugs de linha a linha: isso é do `revisor-codigo`.
+
+## Nova rodada
+
+Quando receber uma correção, confira primeiro se cada bloqueio anterior foi resolvido de verdade, repetindo o cenário que quebrava. Depois veja se a correção criou outro problema. Não confie no resumo de quem corrigiu: leia o diff. Informe o commit que você revisou.

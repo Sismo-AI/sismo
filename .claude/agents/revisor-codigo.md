@@ -43,3 +43,7 @@ Lista do mais grave para o menos grave. Cada achado tem:
 - **Correção sugerida:** curta.
 
 Classifique como **bloqueante** (bug, regra de negócio ou segurança) ou **menor**. Informe quais verificações rodou e o resultado. Se não houver achados, diga isso em uma linha. Não opine sobre arquitetura nem sobre aderência a ADRs: isso é do `revisor-arquitetura`.
+
+## Nova rodada
+
+Quando receber uma correção, confira primeiro se cada bloqueio anterior foi resolvido de verdade, repetindo o cenário que quebrava. Depois veja se a correção criou outro problema. Não confie no resumo de quem corrigiu: leia o diff. Informe o commit que você revisou.

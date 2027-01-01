@@ -37,14 +37,15 @@ compara todos os arquivos com a reserva e recusa a diferença.
 ## 4. Revisar, abrir o PR e fazer o merge
 
 1. Rode os testes e a skill `pr-review`.
-2. Corrija os bloqueios e devolva a correção aos dois revisores, até os dois
-   liberarem a versão final.
+2. Corrija os bloqueios, faça o commit e devolva a correção aos dois
+   revisores. Repita até os dois liberarem o mesmo commit.
 3. Envie a branch e abra o PR para a `develop`, com `Closes #<número>`.
    Nunca abra PR de tarefa para a `main`.
 4. Se o PR mudar `mandatos` ou `pagamentos`, espere a aprovação de um
    colega pela página do GitHub.
 5. Com todas as verificações passando e nenhum pedido de mudança aberto,
-   faça o merge na `develop`. Se algo falhar, corrija e volte ao passo 1.
+   faça o merge na `develop`. Se algo falhar ou alguém
+   pedir mudança, corrija e volte ao passo 1, com nova revisão dos dois.
 6. Conte à pessoa o que mudou, o resultado dos testes e os riscos.
 
 Só faça merge de PR da sua tarefa. Você nunca aprova PR pelo GitHub, nem
