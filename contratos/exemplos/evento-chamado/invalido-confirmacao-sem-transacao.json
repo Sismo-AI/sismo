@@ -1,0 +1,16 @@
+{
+  "eventoId": "cha-0001:peca:confirmacao:confirmada:1",
+  "chamadoId": "cha-0001",
+  "empresaId": "emp-alimentos-ficticia",
+  "maquinaId": "maq-m204",
+  "instante": "2026-12-29T12:04:30.000Z",
+  "origem": "pagamentos",
+  "etapa": "confirmacao",
+  "descricao": "Pagamento confirmado na rede",
+  "motivo": "dentro_do_limite",
+  "chaveCompra": "cha-0001:peca",
+  "fornecedorId": "forn-rolamentos",
+  "valorCentavos": 280000,
+  "estado": "confirmada",
+  "autorizacaoId": "aut-0001"
+}

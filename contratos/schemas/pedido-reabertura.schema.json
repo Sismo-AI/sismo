@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/pedido-reabertura.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresaId", "usuarioId", "aprovacaoId"],
+  "properties": {
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "usuarioId": {
+      "$ref": "comum.schema.json#/$defs/usuarioId"
+    },
+    "aprovacaoId": {
+      "$ref": "comum.schema.json#/$defs/aprovacaoId"
+    }
+  }
+}

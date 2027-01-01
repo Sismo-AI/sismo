@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/retomada-chamado.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventoId", "empresaId", "maquinaId", "chamadoId", "motivo"],
+  "properties": {
+    "eventoId": {
+      "$ref": "comum.schema.json#/$defs/eventoId"
+    },
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "maquinaId": {
+      "$ref": "comum.schema.json#/$defs/maquinaId"
+    },
+    "chamadoId": {
+      "$ref": "comum.schema.json#/$defs/chamadoId"
+    },
+    "motivo": {
+      "enum": ["compra_retomada", "aprovacao_recusada", "aprovacao_vencida", "compra_reaberta", "pagamento_pendente", "maquina_normalizada"]
+    },
+    "chaveCompra": {
+      "$ref": "comum.schema.json#/$defs/chaveCompra"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "motivo": {
+            "enum": ["compra_retomada", "aprovacao_recusada", "aprovacao_vencida", "compra_reaberta", "pagamento_pendente"]
+          }
+        },
+        "required": ["motivo"]
+      },
+      "then": {
+        "required": ["chaveCompra"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "motivo": {
+            "const": "maquina_normalizada"
+          }
+        },
+        "required": ["motivo"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": ["chaveCompra"]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
