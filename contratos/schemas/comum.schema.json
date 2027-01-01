@@ -112,7 +112,7 @@
     },
     "eventoId": {
       "type": "string",
-      "pattern": "^[a-z0-9:_-]{1,200}$"
+      "pattern": "^cha-[a-z0-9-]{1,60}:[a-z0-9:_-]{1,135}$"
     },
     "instanteComMilissegundos": {
       "type": "string",

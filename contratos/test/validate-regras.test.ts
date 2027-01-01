@@ -59,8 +59,27 @@ test('a visita do técnico acontece na data da oferta', () => {
 
 test('os eventos do histórico pertencem ao chamado e não se repetem', () => {
   const eventos = readValidos('evento-chamado');
-  for (const evento of eventos) assert.ok(String(evento.eventoId).startsWith(`${String(evento.chamadoId)}:`));
+  for (const evento of [...eventos, ...readValidos('retomada-chamado')]) {
+    for (const campo of [evento.eventoId, evento.chaveCompra ?? evento.eventoId])
+      assert.ok(String(campo).startsWith(`${String(evento.chamadoId)}:`));
+  }
   assert.equal(new Set(eventos.map((evento) => evento.eventoId)).size, eventos.length);
+});
+
+test('toda etapa de dinheiro diz motivo, autorização, valor e estado', () => {
+  const pagamento = readJson('exemplos/evento-chamado/valido-pagamento.json');
+  for (const etapa of ['reserva', 'pagamento', 'confirmacao']) {
+    for (const campo of ['motivo', 'estado', 'autorizacaoId', 'chaveCompra', 'valorCentavos']) {
+      const incompleto = Object.fromEntries(Object.entries({ ...pagamento, etapa }).filter(([nome]) => nome !== campo));
+      assert.equal(isValido('evento-chamado', incompleto), false, `${etapa} sem ${campo}`);
+    }
+  }
+});
+
+test('só a recusa antes da oferta fica sem a compra', () => {
+  const recusa = readJson('exemplos/evento-chamado/valido-vendedor-fora-do-ar.json');
+  assert.equal(isValido('evento-chamado', { ...recusa, motivo: 'oferta_inexistente' }), true);
+  assert.equal(isValido('evento-chamado', { ...recusa, motivo: 'fornecedor_nao_autorizado' }), false);
 });
 
 test('o instante do histórico só aceita UTC com três casas de milissegundos', () => {

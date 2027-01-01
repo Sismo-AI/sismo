@@ -1,5 +1,5 @@
 {
-  "eventoId": "cha-0001:peca:pagamento:1",
+  "eventoId": "cha-0001:peca:pagamento:pendente:1",
   "chamadoId": "cha-0001",
   "empresaId": "emp-alimentos-ficticia",
   "maquinaId": "maq-m204",
@@ -7,6 +7,11 @@
   "origem": "pagamentos",
   "etapa": "pagamento",
   "descricao": "Pagamento enviado",
+  "motivo": "dentro_do_limite",
   "chaveCompra": "cha-0001:peca",
+  "fornecedorId": "forn-rolamentos",
+  "valorCentavos": 280000,
+  "estado": "pendente",
+  "autorizacaoId": "aut-0001",
   "assinatura": "nao-pode"
 }

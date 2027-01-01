@@ -129,13 +129,37 @@
       "if": {
         "properties": {
           "etapa": {
-            "enum": ["verificacao", "reserva", "pagamento", "confirmacao"]
+            "const": "verificacao"
           }
         },
         "required": ["etapa"]
       },
       "then": {
-        "required": ["chaveCompra"]
+        "required": ["motivo", "estado"],
+        "if": {
+          "properties": {
+            "motivo": {
+              "enum": ["oferta_inexistente", "vendedor_indisponivel"]
+            }
+          },
+          "required": ["motivo"]
+        },
+        "else": {
+          "required": ["chaveCompra", "valorCentavos"]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "etapa": {
+            "enum": ["reserva", "pagamento", "confirmacao"]
+          }
+        },
+        "required": ["etapa"]
+      },
+      "then": {
+        "required": ["motivo", "estado", "autorizacaoId", "chaveCompra", "valorCentavos"]
       }
     },
     {
@@ -148,7 +172,7 @@
         "required": ["etapa"]
       },
       "then": {
-        "required": ["chaveCompra", "aprovacaoId"]
+        "required": ["motivo", "estado", "aprovacaoId", "chaveCompra", "valorCentavos"]
       }
     },
     {
@@ -161,7 +185,7 @@
         "required": ["etapa"]
       },
       "then": {
-        "required": ["chaveCompra", "fornecedorId", "comprovanteId"]
+        "required": ["estado", "autorizacaoId", "chaveCompra", "fornecedorId", "valorCentavos", "comprovanteId"]
       }
     }
   ]

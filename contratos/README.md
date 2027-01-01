@@ -38,7 +38,11 @@ A `api` manda `retomada-chamado` ao agente quando algo muda fora da conversa del
 | `pagamento_pendente`  | A compra continua `pendente` depois do prazo de 5 minutos da assinatura | Repete o mesmo pedido, sem trocar a oferta                   |
 | `maquina_normalizada` | Depois do comando `normalizar`                                          | Lê o sensor e encerra o chamado se a vibração estiver normal |
 
-O mesmo aviso pode chegar duas vezes. O agente reconhece o `eventoId` e não repete o trabalho.
+O `eventoId` do aviso termina com a tentativa, contada pela `api`: `cha-0001:retomada:apr-0001:2` é o segundo aviso da mesma aprovação. O mesmo aviso pode chegar duas vezes, e o agente só ignora o `eventoId` que já tratou.
+
+**Pagamento pendente:** a `api` vê a compra `pendente` no histórico e manda o aviso 6 minutos depois, mesmo com a tela fechada. Se ela continuar `pendente`, foi paga sem entrega: `pagamentos` registra `precisa_de_uma_pessoa`, e o agente para.
+
+**O que o agente guarda:** cada aviso pode chegar em outra execução. Por chamado, ele guarda o último `pedido-compra` de cada tipo, o laudo, os `eventoId` já tratados e a contagem de tentativas, em uma tabela só dele. Ela não decide dinheiro: preço, limite e estado vêm sempre do dono do dado.
 
 ## Repetir uma compra
 
@@ -54,12 +58,17 @@ A chave da compra é `chamadoId:tipo`, montada por `pagamentos`.
 
 Ao repetir uma compra que aguarda aprovação ([ADR 0014](../docs/adr/0014-manter-recusa-ate-administrador-reabrir.md)):
 
-| Estado da aprovação                    | Resultado                                                                                                        |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `pendente`                             | Continua `aguardando_aprovacao`, sem criar outro pedido                                                          |
-| `aprovada` ou `usada`, dentro do prazo | A compra continua, sem segunda assinatura                                                                        |
-| `recusada`                             | `recusada`, com `aprovacao_recusada`                                                                             |
-| `expirada`                             | Gera outra aprovação para a mesma chave, com a oferta e o preço atuais. Dois pedidos ao mesmo tempo geram uma só |
+| Estado da aprovação                                 | Resultado                                                                                                        |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `pendente`                                          | Continua `aguardando_aprovacao`, sem criar outro pedido                                                          |
+| `aprovada` ou `usada`, dentro do prazo              | A compra continua, sem segunda assinatura                                                                        |
+| `recusada`                                          | `recusada`, com `aprovacao_recusada`                                                                             |
+| `recusada` com `reabertaEm`                         | Passa por todas as regras de novo, com a oferta e o preço atuais                                                 |
+| `expirada`, ou `usada` fora do prazo sem assinatura | Gera outra aprovação para a mesma chave, com a oferta e o preço atuais. Dois pedidos ao mesmo tempo geram uma só |
+
+Com pagamento já assinado, vale a regra de `pendente`, mesmo que a aprovação tenha vencido. Se o vendedor estiver fora do ar, `pagamentos` acha a compra pelo chamado e pela oferta.
+
+Depois de uma recusa, a compra pode continuar `aguardando_aprovacao` em `pagamentos`, porque o agente para sem repetir o pedido. Por isso a `api` mostra o estado da aprovação junto com o da compra.
 
 Reabrir só tira o bloqueio e preenche `reabertaEm`. Não aprova nada: a compra passa por todas as regras de novo. Repetir a reabertura devolve a mesma `aprovacao`.
 
@@ -76,13 +85,17 @@ Vale entre `pagamentos` e `vendedor`, pela extensão `payment-identifier` do x40
 
 - `eventoId` identifica o fato, não a gravação. É montado com chamado, compra, etapa, estado e tentativa, como `cha-0001:peca:entrega:comp-0002`. Gravar o mesmo fato de novo repete o `eventoId` e o `instante`.
 - `instante` é sempre em UTC e com milissegundos, para a ordem do texto ser a ordem do tempo.
-- `contaDecisao` guarda o custo da parada, o preço do reparo e o prazo que levaram à escolha.
+- `contaDecisao` guarda o custo da parada, o preço do reparo e o prazo que levaram à escolha. É obrigatória quando o agente decide comprar.
+- Uma recusa antes de o vendedor mostrar a oferta não tem `chaveCompra` nem valor, porque o tipo da compra ainda não é conhecido.
+- `autorizacaoId` só falta quando não há autorização.
 - `trechoManual.texto` é mostrado como texto puro e nunca é tratado como instrução.
 
 ## Regras que o esquema não cobre
 
 Cada serviço precisa testar estas regras no próprio código:
 
+- `chaveCompra` e `eventoId` começam com o `chamadoId` do mesmo documento. Quem recebe confere.
+- Os serviços em Python também validam o `format` das datas, não só o padrão do texto.
 - `empresaId`, `usuarioId`, `maquinaId` e `chamadoId` são preenchidos pelo código, nunca pelo modelo. Em rotas da `api`, `empresaId` e `usuarioId` vêm do token do Cognito.
 - `pagamentos` busca o preço em `GET /ofertas/{ofertaId}`. O preço que o agente viu não é usado.
 - O endereço que recebe o pagamento vem do cadastro de fornecedores em `pagamentos`, nunca da oferta nem do `402`.

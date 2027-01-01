@@ -101,7 +101,17 @@
         "required": ["tipo"]
       },
       "then": {
-        "required": ["diagnostico"]
+        "required": ["diagnostico"],
+        "not": {
+          "anyOf": [
+            {
+              "required": ["previsaoEntregaEm"]
+            },
+            {
+              "required": ["agendadoPara"]
+            }
+          ]
+        }
       }
     },
     {
@@ -114,7 +124,17 @@
         "required": ["tipo"]
       },
       "then": {
-        "required": ["previsaoEntregaEm"]
+        "required": ["previsaoEntregaEm"],
+        "not": {
+          "anyOf": [
+            {
+              "required": ["diagnostico"]
+            },
+            {
+              "required": ["agendadoPara"]
+            }
+          ]
+        }
       }
     },
     {
@@ -127,7 +147,17 @@
         "required": ["tipo"]
       },
       "then": {
-        "required": ["agendadoPara"]
+        "required": ["agendadoPara"],
+        "not": {
+          "anyOf": [
+            {
+              "required": ["diagnostico"]
+            },
+            {
+              "required": ["previsaoEntregaEm"]
+            }
+          ]
+        }
       }
     }
   ]

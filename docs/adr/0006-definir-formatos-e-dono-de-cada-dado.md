@@ -15,6 +15,7 @@ As frentes 1 a 6 só andam em paralelo com os formatos combinados.
 - `mandatos` é dono das autorizações e aprovações. `pagamentos` é dono das compras, do saldo gasto e reservado e do cadastro de endereços dos fornecedores.
 - Dinheiro trafega em centavos inteiros.
 - O aviso para continuar um chamado leva só identificadores e o motivo. O agente repete o pedido e recebe o resultado do dono do dado (acrescentado em 2027-01-01, na #35).
+- O agente guarda em uma tabela própria o que precisa para continuar: pedidos, laudo, avisos tratados e tentativas (acrescentado em 2027-01-01, na #35).
 
 ## Alternativas consideradas
 
