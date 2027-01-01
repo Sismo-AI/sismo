@@ -11,6 +11,7 @@ function hasSomenteCampos(pedido: unknown, campos: string[]): pedido is Record<s
 
 function findMaquina(pedido: Record<string, unknown>): Maquina | ErroPedido {
   if (typeof pedido.empresaId !== 'string' || typeof pedido.maquinaId !== 'string') return { erro: 'pedido_invalido' };
+  if (!pedido.empresaId.trim() || !pedido.maquinaId.trim()) return { erro: 'pedido_invalido' };
   const maquina = MAQUINAS.find((item) => item.empresaId === pedido.empresaId && item.maquinaId === pedido.maquinaId);
   return maquina ?? { erro: 'maquina_desconhecida' };
 }

@@ -21,14 +21,15 @@ O código não usa relógio nem sorteio: o horário e os identificadores vêm de
 
 Os formatos de resposta do comando e de erro são provisórios até a tarefa #46.
 
-| Resposta do comando                       | Significa                                                                          |
-| ----------------------------------------- | ---------------------------------------------------------------------------------- |
-| `alerta_enviado`                          | O alerta chegou à fila                                                             |
-| `alerta_ja_enviado`                       | A falha já estava aberta, e nada foi enviado de novo                               |
-| `normalizada`, `ja_normal`                | A máquina está normal                                                              |
-| `envio_falhou`                            | A falha está gravada, mas o alerta não saiu. Repetir "simular falha" envia o mesmo |
-| `estado_mudou`                            | Outro comando chegou no meio. Pode repetir                                         |
-| `pedido_invalido`, `maquina_desconhecida` | Nada mudou. Máquina de outra empresa também recebe `maquina_desconhecida`          |
+| Resposta do comando                       | Significa                                                                                      |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `alerta_enviado`                          | O alerta chegou à fila                                                                         |
+| `alerta_ja_enviado`                       | A falha já estava aberta, e nada foi enviado de novo                                           |
+| `envio_em_andamento`                      | Outro clique está enviando este alerta. Nada foi enviado de novo                               |
+| `normalizada`, `ja_normal`                | A máquina está normal                                                                          |
+| `envio_falhou`                            | A falha está gravada, mas a fila não confirmou o alerta. Repetir "simular falha" envia o mesmo |
+| `estado_mudou`                            | Outro comando chegou no meio. Pode repetir                                                     |
+| `pedido_invalido`, `maquina_desconhecida` | Nada mudou. Máquina de outra empresa também recebe `maquina_desconhecida`                      |
 
 | Variável             | Lambda  | O que é                                                             |
 | -------------------- | ------- | ------------------------------------------------------------------- |
@@ -37,7 +38,9 @@ Os formatos de resposta do comando e de erro são provisórios até a tarefa #46
 
 Permissões mínimas na tabela: comando usa `GetItem`, `PutItem` e `UpdateItem`; leitura usa só `GetItem`. O comando também precisa de `sqs:SendMessage` na fila.
 
-O alerta pode chegar mais de uma vez à fila, sempre com os mesmos identificadores. Se alguém normalizar a máquina durante um envio em andamento, o alerta ainda pode chegar, e "simular falha" responde `estado_mudou`. Por isso, a spec propõe que o agente leia a vibração antes da primeira compra.
+Antes de enviar, o comando reserva o envio por 30 segundos no banco. Por isso, cliques simultâneos enviam um só alerta. **O tempo limite da Lambda de comando precisa ser menor que 30 segundos.** Se o envio for interrompido, "simular falha" pode tentar de novo depois do prazo.
+
+A fila ainda pode entregar o mesmo alerta mais de uma vez, sempre com os mesmos identificadores. Quem recebe reconhece a repetição pelo `chamadoId`. Se alguém normalizar a máquina durante um envio em andamento, o alerta ainda pode chegar, e "simular falha" responde `estado_mudou`. Por isso, a spec propõe que o agente leia a vibração antes da primeira compra.
 
 ## De onde vem cada valor
 

@@ -1,3 +1,4 @@
+import { PRAZO_ENVIO_MS } from '../src/configuracao.ts';
 import type { Alerta, Dependencias, EstadoMaquina, Maquina, Registro } from '../src/tipos.ts';
 
 export const maquina: Maquina = { empresaId: 'emp-alimentos-ficticia', maquinaId: 'maq-m204' };
@@ -5,6 +6,8 @@ export const maquina: Maquina = { empresaId: 'emp-alimentos-ficticia', maquinaId
 export function createDependencias() {
   let estado: EstadoMaquina = { situacao: 'normal' };
   let sequencia = 0;
+  let instante = new Date('2026-12-31T12:00:00Z');
+  let reservadoAte = 0;
   const enviados: Alerta[] = [];
   const registros: Registro[] = [];
   const isMesmoChamado = (alerta: Alerta) => estado.situacao === 'falha' && estado.alerta.chamadoId === alerta.chamadoId;
@@ -12,10 +15,19 @@ export function createDependencias() {
   const dependencias: Dependencias = {
     repositorio: {
       getEstado: async () => structuredClone(estado),
-      async openFalha(alerta) {
+      async openFalha(alerta, agora) {
         if (estado.situacao === 'falha') return false;
         estado = { situacao: 'falha', alerta, alertaEnviado: false };
+        reservadoAte = agora.getTime() + PRAZO_ENVIO_MS;
         return true;
+      },
+      async claimEnvio(alerta, agora) {
+        if (estado.situacao !== 'falha' || !isMesmoChamado(alerta) || estado.alertaEnviado || reservadoAte > agora.getTime()) return false;
+        reservadoAte = agora.getTime() + PRAZO_ENVIO_MS;
+        return true;
+      },
+      async releaseEnvio(alerta) {
+        if (isMesmoChamado(alerta)) reservadoAte = 0;
       },
       async confirmEnvio(alerta) {
         if (estado.situacao !== 'falha' || !isMesmoChamado(alerta)) return false;
@@ -35,7 +47,7 @@ export function createDependencias() {
         return true;
       },
     },
-    getInstante: () => new Date('2026-12-31T12:00:00Z'),
+    getInstante: () => instante,
     createIdentificadores() {
       sequencia += 1;
       return { alertaId: `ale-000${sequencia}`, chamadoId: `cha-000${sequencia}` };
@@ -43,5 +55,11 @@ export function createDependencias() {
     writeRegistro: (registro) => registros.push(registro),
   };
 
-  return { dependencias, enviados, registros, getEstado: () => estado };
+  return {
+    dependencias,
+    enviados,
+    registros,
+    getEstado: () => estado,
+    advanceTempo: (ms: number) => (instante = new Date(instante.getTime() + ms)),
+  };
 }

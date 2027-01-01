@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { PRAZO_ENVIO_MS } from '../src/configuracao.ts';
 import { processComando } from '../src/process-comando.ts';
 import { readMedida } from '../src/read-medida.ts';
 import { createDependencias, maquina } from './create-dependencias.ts';
@@ -24,11 +25,45 @@ test('repetir simular falha não envia outro alerta', async () => {
   assert.equal(enviados.length, 1);
 });
 
-test('dois cliques ao mesmo tempo abrem um só chamado', async () => {
+test('dois cliques ao mesmo tempo abrem um só chamado e enviam um só alerta', async () => {
   const { dependencias, enviados } = createDependencias();
   const resultados = await Promise.all([processComando(simular, dependencias), processComando(simular, dependencias)]);
-  for (const resultado of resultados) assert.equal('chamadoId' in resultado && resultado.chamadoId, 'cha-0001');
-  assert.deepEqual([...new Set(enviados.map((alerta) => alerta.chamadoId))], ['cha-0001']);
+  assert.deepEqual(resultados, [
+    { resultado: 'alerta_enviado', chamadoId: 'cha-0001' },
+    { resultado: 'envio_em_andamento', chamadoId: 'cha-0001' },
+  ]);
+  assert.equal(enviados.length, 1);
+});
+
+test('dois cliques ao mesmo tempo depois de uma falha da fila reenviam um só alerta', async () => {
+  const { dependencias, enviados } = createDependencias();
+  await processComando(simular, { ...dependencias, fila: { sendAlerta: async () => false } });
+  await Promise.all([processComando(simular, dependencias), processComando(simular, dependencias)]);
+  assert.equal(enviados.length, 1);
+});
+
+test('envio interrompido pode ser retomado depois do prazo, com o mesmo alerta', async () => {
+  const { dependencias, enviados, getEstado, advanceTempo } = createDependencias();
+  const interrompido = { ...dependencias, fila: { sendAlerta: () => Promise.reject(new Error('Lambda interrompida')) } };
+  await assert.rejects(processComando(simular, interrompido));
+  advanceTempo(PRAZO_ENVIO_MS - 1);
+  assert.deepEqual(await processComando(simular, dependencias), { resultado: 'envio_em_andamento', chamadoId: 'cha-0001' });
+  advanceTempo(1);
+  assert.deepEqual(await processComando(simular, dependencias), { resultado: 'alerta_enviado', chamadoId: 'cha-0001' });
+  const estado = getEstado();
+  assert.ok(estado.situacao === 'falha');
+  assert.deepEqual(enviados, [estado.alerta]);
+});
+
+test('se a reserva não puder ser liberada, a resposta continua sendo a falha do envio', async () => {
+  const { dependencias, registros } = createDependencias();
+  const semLiberar = {
+    ...dependencias,
+    fila: { sendAlerta: async () => false },
+    repositorio: { ...dependencias.repositorio, releaseEnvio: () => Promise.reject(new Error('banco fora do ar')) },
+  };
+  assert.deepEqual(await processComando(simular, semLiberar), { erro: 'envio_falhou' });
+  assert.ok(registros.some((registro) => registro.evento === 'liberacao_do_envio_falhou'));
 });
 
 test('se a fila falhar, repetir envia o mesmo alerta', async () => {
@@ -88,14 +123,15 @@ test('o fim atrasado de um envio antigo não confirma o alerta de uma falha mais
   assert.equal(estado.alertaEnviado, false);
 });
 
-test('se o banco falhar depois do envio, o resultado diz que o alerta saiu, e repetir envia o mesmo', async () => {
-  const { dependencias, enviados, registros } = createDependencias();
+test('se o banco falhar depois do envio, o resultado diz que o alerta saiu, e repetir depois do prazo envia o mesmo', async () => {
+  const { dependencias, enviados, registros, advanceTempo } = createDependencias();
   const semConfirmacao = {
     ...dependencias,
     repositorio: { ...dependencias.repositorio, confirmEnvio: () => Promise.reject(new Error('banco fora do ar')) },
   };
   assert.deepEqual(await processComando(simular, semConfirmacao), { resultado: 'alerta_enviado', chamadoId: 'cha-0001' });
   assert.ok(registros.some((registro) => registro.evento === 'confirmacao_do_envio_falhou'));
+  advanceTempo(PRAZO_ENVIO_MS);
   await processComando(simular, dependencias);
   assert.deepEqual(enviados[1], enviados[0]);
 });
@@ -122,6 +158,8 @@ const recusados = [
   { nome: 'máquina de outra empresa', pedido: { ...simular, empresaId: 'emp-outra' }, erro: 'maquina_desconhecida' },
   { nome: 'máquina desconhecida', pedido: { ...simular, maquinaId: 'maq-outra' }, erro: 'maquina_desconhecida' },
   { nome: 'ação desconhecida', pedido: { ...simular, acao: 'explodir' }, erro: 'pedido_invalido' },
+  { nome: 'empresa vazia', pedido: { ...simular, empresaId: ' ' }, erro: 'pedido_invalido' },
+  { nome: 'máquina vazia', pedido: { ...simular, maquinaId: '' }, erro: 'pedido_invalido' },
   { nome: 'campo a mais', pedido: { ...simular, valor: 9 }, erro: 'pedido_invalido' },
   { nome: 'campo a menos', pedido: maquina, erro: 'pedido_invalido' },
   { nome: 'pedido vazio', pedido: null, erro: 'pedido_invalido' },

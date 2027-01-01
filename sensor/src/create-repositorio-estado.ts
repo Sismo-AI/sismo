@@ -1,5 +1,5 @@
-import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { type DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { PRAZO_ENVIO_MS } from './configuracao.ts';
 import type { Alerta, EstadoFalha, EstadoMaquina, RepositorioEstado } from './tipos.ts';
 
 const MESMO_CHAMADO = 'situacao = :falha AND alerta.chamadoId = :chamadoId';
@@ -10,7 +10,7 @@ async function applyCondicional<T>(gravacao: Promise<T>): Promise<T | null> {
   try {
     return await gravacao;
   } catch (erro) {
-    if (erro instanceof ConditionalCheckFailedException) return null;
+    if (erro instanceof Error && erro.name === 'ConditionalCheckFailedException') return null;
     throw erro;
   }
 }
@@ -22,16 +22,54 @@ export function createRepositorioEstado(cliente: Pick<DynamoDBDocumentClient, 's
       return Item?.situacao === 'falha' ? toEstadoFalha(Item) : ({ situacao: 'normal' } satisfies EstadoMaquina);
     },
 
-    async openFalha(alerta) {
+    async openFalha(alerta, instante) {
       const gravacao = cliente.send(
         new PutCommand({
           TableName: tabela,
-          Item: { ...getChave(alerta), situacao: 'falha', alerta, alertaEnviado: false },
+          Item: {
+            ...getChave(alerta),
+            situacao: 'falha',
+            alerta,
+            alertaEnviado: false,
+            envioReservadoAte: instante.getTime() + PRAZO_ENVIO_MS,
+          },
           ConditionExpression: 'attribute_not_exists(empresaId) OR situacao = :normal',
           ExpressionAttributeValues: { ':normal': 'normal' },
         }),
       );
       return (await applyCondicional(gravacao)) !== null;
+    },
+
+    async claimEnvio(alerta, instante) {
+      const gravacao = cliente.send(
+        new UpdateCommand({
+          TableName: tabela,
+          Key: getChave(alerta),
+          UpdateExpression: 'SET envioReservadoAte = :prazo',
+          ConditionExpression: `${MESMO_CHAMADO} AND alertaEnviado = :enviado AND envioReservadoAte <= :agora`,
+          ExpressionAttributeValues: {
+            ':prazo': instante.getTime() + PRAZO_ENVIO_MS,
+            ':agora': instante.getTime(),
+            ':enviado': false,
+            ':falha': 'falha',
+            ':chamadoId': alerta.chamadoId,
+          },
+        }),
+      );
+      return (await applyCondicional(gravacao)) !== null;
+    },
+
+    async releaseEnvio(alerta) {
+      const gravacao = cliente.send(
+        new UpdateCommand({
+          TableName: tabela,
+          Key: getChave(alerta),
+          UpdateExpression: 'SET envioReservadoAte = :livre',
+          ConditionExpression: MESMO_CHAMADO,
+          ExpressionAttributeValues: { ':livre': 0, ':falha': 'falha', ':chamadoId': alerta.chamadoId },
+        }),
+      );
+      await applyCondicional(gravacao);
     },
 
     async confirmEnvio(alerta) {
@@ -63,6 +101,14 @@ export function createRepositorioEstado(cliente: Pick<DynamoDBDocumentClient, 's
   };
 }
 
+function isAlerta(valor: unknown): valor is Alerta {
+  if (typeof valor !== 'object' || valor === null) return false;
+  const campos = valor as Record<string, unknown>;
+  const textos = [campos.alertaId, campos.chamadoId, campos.empresaId, campos.maquinaId, campos.detectadoEm];
+  return textos.every((texto) => typeof texto === 'string' && texto !== '') && typeof campos.medida === 'object' && campos.medida !== null;
+}
+
 function toEstadoFalha({ alerta, alertaEnviado }: Record<string, unknown>): EstadoFalha {
-  return { situacao: 'falha', alerta: alerta as Alerta, alertaEnviado: alertaEnviado === true };
+  if (!isAlerta(alerta)) throw new Error('O estado gravado da máquina está sem um alerta válido.');
+  return { situacao: 'falha', alerta, alertaEnviado: alertaEnviado === true };
 }

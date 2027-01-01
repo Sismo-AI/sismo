@@ -5,12 +5,15 @@ import type { SQSClient } from '@aws-sdk/client-sqs';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { createFilaAlertas } from '../src/create-fila-alertas.ts';
 import { createRepositorioEstado } from '../src/create-repositorio-estado.ts';
+import { PRAZO_ENVIO_MS } from '../src/configuracao.ts';
 import { createAlerta } from '../src/create-alerta.ts';
 import { simulateLeituraFalha } from '../src/simulate-leituras.ts';
 import type { Registro } from '../src/tipos.ts';
 import { maquina } from './create-dependencias.ts';
 
-const alerta = createAlerta(simulateLeituraFalha(maquina, new Date('2026-12-31T12:00:00Z')), {
+const instante = new Date('2026-12-31T12:00:00Z');
+const prazo = instante.getTime() + PRAZO_ENVIO_MS;
+const alerta = createAlerta(simulateLeituraFalha(maquina, instante), {
   alertaId: 'ale-0001',
   chamadoId: 'cha-0001',
 });
@@ -40,19 +43,48 @@ test('a falha gravada volta como foi guardada', async () => {
   assert.deepEqual(await createRepositorioEstado(cliente, 'estado').getEstado(maquina), falha);
 });
 
+test('estado de falha sem alerta válido é erro, não máquina normal', async () => {
+  for (const invalido of [undefined, {}, { ...alerta, chamadoId: '' }, { ...alerta, medida: undefined }]) {
+    const { cliente } = createCliente(() => ({ Item: { ...maquina, ...falha, alerta: invalido } }));
+    await assert.rejects(createRepositorioEstado(cliente, 'estado').getEstado(maquina), /sem um alerta válido/);
+  }
+});
+
 test('cada gravação do estado leva os dados e a condição certos', async () => {
   const { cliente, pedidos } = createCliente(() => ({ Attributes: falha }));
   const repositorio = createRepositorioEstado(cliente, 'estado');
-  assert.equal(await repositorio.openFalha(alerta), true);
+  assert.equal(await repositorio.openFalha(alerta, instante), true);
+  assert.equal(await repositorio.claimEnvio(alerta, instante), true);
+  await repositorio.releaseEnvio(alerta);
   assert.equal(await repositorio.confirmEnvio(alerta), true);
   assert.deepEqual(await repositorio.closeFalha(alerta), falha);
   const mesmoChamado = 'situacao = :falha AND alerta.chamadoId = :chamadoId';
   assert.deepEqual(pedidos, [
     {
       TableName: 'estado',
-      Item: { ...maquina, ...falha },
+      Item: { ...maquina, ...falha, envioReservadoAte: prazo },
       ConditionExpression: 'attribute_not_exists(empresaId) OR situacao = :normal',
       ExpressionAttributeValues: { ':normal': 'normal' },
+    },
+    {
+      TableName: 'estado',
+      Key: maquina,
+      UpdateExpression: 'SET envioReservadoAte = :prazo',
+      ConditionExpression: `${mesmoChamado} AND alertaEnviado = :enviado AND envioReservadoAte <= :agora`,
+      ExpressionAttributeValues: {
+        ':prazo': prazo,
+        ':agora': instante.getTime(),
+        ':enviado': false,
+        ':falha': 'falha',
+        ':chamadoId': 'cha-0001',
+      },
+    },
+    {
+      TableName: 'estado',
+      Key: maquina,
+      UpdateExpression: 'SET envioReservadoAte = :livre',
+      ConditionExpression: mesmoChamado,
+      ExpressionAttributeValues: { ':livre': 0, ':falha': 'falha', ':chamadoId': 'cha-0001' },
     },
     {
       TableName: 'estado',
@@ -73,13 +105,15 @@ test('cada gravação do estado leva os dados e a condição certos', async () =
 
 test('condição recusada é um retorno, e outro erro do banco sobe', async () => {
   const recusado = createRepositorioEstado(createCliente(throwCondicional).cliente, 'estado');
-  assert.equal(await recusado.openFalha(alerta), false);
+  assert.equal(await recusado.openFalha(alerta, instante), false);
+  assert.equal(await recusado.claimEnvio(alerta, instante), false);
+  await recusado.releaseEnvio(alerta);
   assert.equal(await recusado.confirmEnvio(alerta), false);
   assert.equal(await recusado.closeFalha(alerta), null);
   const foraDoAr = createCliente(() => {
     throw new Error('banco fora do ar');
   });
-  await assert.rejects(createRepositorioEstado(foraDoAr.cliente, 'estado').openFalha(alerta), /banco fora do ar/);
+  await assert.rejects(createRepositorioEstado(foraDoAr.cliente, 'estado').openFalha(alerta, instante), /banco fora do ar/);
 });
 
 test('a fila recebe o alerta como JSON no endereço configurado', async () => {
