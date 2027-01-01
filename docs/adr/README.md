@@ -37,3 +37,4 @@ Correção de bug e detalhe interno de um pacote não precisam de ADR.
 | [0012](0012-separar-papeis-de-acesso.md) | Separar os papéis de acesso | proposta |
 | [0013](0013-avisar-por-email-a-partir-do-historico.md) | Avisar por e-mail a partir do histórico | proposta |
 | [0014](0014-manter-recusa-ate-administrador-reabrir.md) | Manter a recusa até um administrador reabrir | proposta |
+| [0017](0017-entrar-pela-tela-com-amplify-auth.md) | Entrar pela tela com o Amplify Auth | proposta |
