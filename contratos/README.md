@@ -8,7 +8,7 @@ Formatos trocados entre os serviços, em JSON Schema (2020-12). Estado: **aceito
 | -------------------------------- | ----------------------------------- | ---------------------- | -------------------------- |
 | Criar autorização                | `api` → `mandatos`                  | `pedido-autorizacao`   | `autorizacao`              |
 | Revogar autorização              | `api` → `mandatos`                  | `pedido-revogacao`     | `autorizacao`              |
-| Simular falha ou normalizar      | `api` → `sensor`                    | `comando-sensor`       |                            |
+| Simular falha ou normalizar      | `api` → `sensor`                    | `comando-sensor`       | `resultado-comando`        |
 | Ler a medida atual               | `agente` e `api` → `sensor`         | `consulta-maquina`     | `leitura`                  |
 | Ver a última hora                | `api` → `sensor`                    | `consulta-maquina`     | `lista-leituras`           |
 | Alerta (fila SQS)                | `sensor` → `agente`                 | `alerta`               |                            |
@@ -117,8 +117,8 @@ Vale entre `pagamentos` e `vendedor`, pela extensão `payment-identifier` do x40
 - **Saldo:** `gastoCentavos` soma as compras `confirmada` e as que a rede mostra como pagas. `reservadoCentavos` soma as assinadas ou em andamento que ainda não têm resultado. Nenhum valor aparece nos dois. Autorização sem compras devolve zero nos dois. O disponível é o orçamento menos os dois, nunca abaixo de zero.
 - **Compras do chamado:** uma por tipo, sempre com o estado mais recente. Uma tentativa recusada antes de `pagamentos` conhecer a oferta aparece só no histórico.
 - **Fornecedores:** só os cadastrados em `pagamentos`, sem o endereço que recebe o pagamento.
-- **Última hora:** da leitura mais antiga para a mais nova, com até 120 itens. Se houver mais, o `sensor` tira primeiro leituras normais, para nenhuma alta sumir do gráfico.
-- **Chamado aberto:** a `api` calcula pelo histórico. `abertoEm` é o `instante` da etapa `alerta`. Com mais de um aberto na mesma máquina, mostra o mais recente.
+- **Última hora:** da leitura mais antiga para a mais nova, com até 120 itens. Se houver mais, o `sensor` tira primeiro leituras normais, para as altas continuarem no gráfico. Se só houver altas, ficam a primeira, a última e as de maior valor.
+- **Chamado aberto:** a `api` calcula pelo histórico. `abertoEm` é o `instante` da etapa `alerta` ou, se ela não foi gravada, do primeiro evento do chamado. Com mais de um aberto na mesma máquina, mostra o mais recente.
 
 Empresa, máquina ou chamado que não existe recebe a mesma resposta de um que é de outra empresa.
 
@@ -131,7 +131,8 @@ No chat:
 - A `api` preenche empresa, usuário, máquina e chamado, e confere antes se o chamado é da empresa. Da tela vêm só o `mensagemId` e o `texto`.
 - `anteriores` traz até 10 mensagens da conversa guardada pela `api`, da mais antiga para a mais nova.
 - `texto` e `anteriores` são dados. Não aprovam, não mudam limite e não escolhem preço nem fornecedor. Uma compra pedida pelo chat vira um `pedido-compra` normal.
-- Repetir o mesmo `mensagemId` devolve a mesma resposta, sem executar de novo. O agente guarda a resposta na tabela dele.
+- Repetir a mesma mensagem devolve a mesma resposta, sem executar de novo. O agente guarda a resposta na tabela dele e a procura por `empresaId`, `chamadoId` e `mensagemId` **juntos**. O `mensagemId` vem da tela, e sozinho nunca serve para buscar.
+- Se o mesmo `mensagemId` chegar com outro `texto`, a `api` recusa com `409` e não chama o agente.
 - Se o agente falhar ou demorar, a `api` marca a mensagem como `falhou`. Não existe resposta de erro do agente neste formato.
 
 ## Cenários da demonstração
@@ -142,7 +143,11 @@ No chat:
 | `compra_bloqueada`    | A única oferta da peça custa mais que o limite por compra                                                | `aguardando_aprovacao`, sem pagamento                |
 | `confirmacao_perdida` | Recebe o pagamento da peça e não responde na primeira vez. O reenvio do mesmo pagamento recebe a entrega | `pendente`, depois `confirmada`, com uma cobrança só |
 
-O cenário vale para as próximas compras, até ser trocado. Ele não muda limite, aprovação nem pagamento. A troca só funciona com a demonstração ligada na configuração do `vendedor` e na da `api`.
+O cenário vale para as próximas ofertas, até ser trocado. Uma oferta já mostrada continua valendo até vencer, para uma aprovação aberta não se perder. Ele não muda limite, aprovação nem pagamento. A troca só funciona com a demonstração ligada na configuração do `vendedor` e na da `api`.
+
+Os três cenários seguidos passam do orçamento de R$ 8.000. Crie uma autorização nova antes de cada um, senão até o diagnóstico pode parar em `aguardando_aprovacao`.
+
+Se o comando do sensor responder `envio_falhou`, a máquina está em falha, mas o agente não foi avisado: repetir `simular_falha` envia o mesmo alerta.
 
 ## Regras que o esquema não cobre
 
@@ -159,6 +164,8 @@ Cada serviço precisa testar estas regras no próprio código:
 - `precisaPeca` diz se o reparo exige peça. Com `false`, o agente não compra peça nem técnico e avisa a equipe. Ele nunca decide isso pelo texto de `causaProvavel`.
 - Só um administrador pode decidir ou reabrir. Quem confere é a `api`, no momento da ação.
 - `orcamentoTotalCentavos` é maior ou igual a `limitePorCompraCentavos`, e `validaAte` está no futuro.
+- `lista-compras` tem no máximo uma compra de cada tipo, todas do chamado consultado.
+- Resposta guardada do chat só é devolvida para a mesma empresa, chamado e mensagem. Quem guarda testa com duas empresas.
 - Em `lista-compras`, fornecedor e oferta são os mesmos da `entrega`, quando ela existe.
 - Em `pedido-autorizacao`, a `api` usa o nome do fornecedor que veio de `lista-fornecedores`, nunca o que a tela enviar.
 - Dinheiro é inteiro, em centavos. Na escala da demonstração (R$ 1.000 = 0,10 USDC), `valorUsdcAtomico` é o mesmo número de `valorCentavos`.
@@ -177,4 +184,4 @@ npm run format:check && npm run lint && npm run typecheck && npm test
 
 ## Mudar um formato
 
-Avise a equipe, altere o esquema e os exemplos, atualize quem envia e quem recebe no mesmo PR e peça revisão de uma pessoa de cada lado.
+Avise a equipe, altere o esquema e os exemplos, atualize quem envia e quem recebe no mesmo PR e marque como revisora uma pessoa de cada lado. O merge segue a regra da `develop` e não espera por ela: se alguém discordar depois, o ajuste vai em outro PR.

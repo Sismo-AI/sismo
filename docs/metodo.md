@@ -153,7 +153,7 @@ Um pacote entra na verificação quando ganha `package.json` ou `pyproject.toml`
 
 1. Avise a equipe e altere o arquivo em `contratos/`.
 2. Atualize quem envia e quem recebe no mesmo PR.
-3. Peça revisão de uma pessoa de cada lado.
+3. Marque como revisora uma pessoa de cada lado. O merge não espera por ela: se alguém discordar depois, o ajuste vai em outro PR.
 
 ## Referências
 

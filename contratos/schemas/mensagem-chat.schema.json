@@ -40,7 +40,23 @@
           "texto": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 2000
+            "maxLength": 2000,
+            "pattern": "\\S"
+          }
+        },
+        "if": {
+          "properties": {
+            "autor": {
+              "const": "usuario"
+            }
+          },
+          "required": ["autor"]
+        },
+        "then": {
+          "properties": {
+            "texto": {
+              "maxLength": 500
+            }
           }
         }
       }

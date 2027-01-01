@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/resultado-comando.schema.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resultado", "chamadoId"],
+      "properties": {
+        "resultado": {
+          "enum": ["alerta_enviado", "alerta_ja_enviado"]
+        },
+        "chamadoId": {
+          "$ref": "comum.schema.json#/$defs/chamadoId"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resultado"],
+      "properties": {
+        "resultado": {
+          "enum": ["normalizada", "ja_normal"]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["erro"],
+      "properties": {
+        "erro": {
+          "enum": ["envio_falhou", "estado_mudou", "pedido_invalido", "maquina_desconhecida"]
+        }
+      }
+    }
+  ]
+}

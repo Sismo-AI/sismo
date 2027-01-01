@@ -149,3 +149,13 @@ test('a compra listada é a mesma que foi entregue', () => {
     }
   }
 });
+
+test('as compras de um chamado são dele e de tipos diferentes', () => {
+  for (const { compras } of readValidos('lista-compras')) {
+    const chaves = (compras as { resultado: { chaveCompra: string; chamadoId: string } }[]).map(({ resultado }) => {
+      assert.ok(resultado.chaveCompra.startsWith(`${resultado.chamadoId}:`));
+      return resultado.chaveCompra;
+    });
+    assert.equal(new Set(chaves).size, chaves.length);
+  }
+});
