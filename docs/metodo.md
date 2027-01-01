@@ -59,7 +59,7 @@ flowchart TD
 | Ação | Quem aprova |
 |---|---|
 | Enviar a branch e abrir o PR | **Os dois revisores**, sem nenhum bloqueio na versão final |
-| Merge na `develop` | **Agente do dono**, com as verificações passando |
+| Merge na `develop` | **Agente do dono**, no commit que os dois revisores liberaram e com as verificações passando |
 | Merge na `develop` de `mandatos` ou `pagamentos` | O mesmo, mais **outra pessoa da equipe**, pela página do GitHub |
 | Levar a `develop` para a `main` | **Outra pessoa da equipe**, em um PR aberto quando a PO decidir |
 | Publicar na AWS | **PO** (será configurado na frente 2) |

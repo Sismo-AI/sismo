@@ -139,7 +139,8 @@ Toda correção passa por nova revisão dos dois agentes, mesmo que seja
 pequena ou que só um deles tenha apontado o problema. Atualizar a branch
 com a `develop` também, mesmo sem conflito. Isso vale com o PR já aberto.
 
-1. Rode os testes e faça o commit.
+1. Rode os testes e faça o commit. A ponta a revisar é o `HEAD` local, mesmo
+   com o PR já aberto.
 2. Envie aos dois o commit anterior, o novo e o que mudou, inclusive o que
    você decidiu não corrigir e por quê.
 3. Se a mudança tocar em achado de "Convenções" ou "Spec", confira essas

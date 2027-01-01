@@ -37,8 +37,9 @@ compara todos os arquivos com a reserva e recusa a diferença.
 ## 4. Revisar, abrir o PR e fazer o merge
 
 1. Rode os testes e a skill `pr-review`.
-2. Corrija, rode os testes de novo, faça o commit e devolva a correção aos
-   dois revisores. Repita até os dois liberarem o mesmo commit.
+2. Se houver o que corrigir, corrija, rode os testes de novo, faça o commit
+   e devolva a correção aos dois revisores. Repita até os dois liberarem o
+   mesmo commit.
 3. Envie a branch e abra o PR para a `develop`, com `Closes #<número>`. Se o
    PR já existe, só envie a branch. Nunca abra PR de tarefa para a `main`.
 4. Se o PR mudar `mandatos` ou `pagamentos`, espere a aprovação de um
@@ -46,9 +47,10 @@ compara todos os arquivos com a reserva e recusa a diferença.
 5. Com todas as verificações passando e nenhum pedido de mudança aberto,
    faça o merge na `develop`, no commit que os dois liberaram.
    - Se algum arquivo precisar mudar, corrija e volte ao passo 1.
-   - Se a branch estiver atrás da `develop`, atualize e volte ao passo 1,
-     mesmo sem conflito. Para não repetir à toa, atualize antes de pedir a
-     revisão e faça o merge assim que puder.
+   - Se a branch estiver atrás da `develop`, atualize com
+     `git merge origin/develop` e volte ao passo 1, mesmo sem conflito.
+     Para não repetir à toa, atualize antes de pedir a revisão e faça o
+     merge assim que puder.
    - Título do PR errado ou falha passageira do GitHub não muda arquivo:
      corrija ou rode de novo, sem outra revisão.
 6. Conte à pessoa o que mudou, o resultado dos testes e os riscos.
