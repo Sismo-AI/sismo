@@ -8,6 +8,9 @@ export function createRepositorioEntregasEmMemoria(): RepositorioEntregas {
       return encontrado ? { ...encontrado } : null;
     },
     async saveEntrega(registro: RegistroEntrega): Promise<void> {
+      if (registros.has(registro.identificadorPagamento)) {
+        return;
+      }
       registros.set(registro.identificadorPagamento, { ...registro });
     },
   };

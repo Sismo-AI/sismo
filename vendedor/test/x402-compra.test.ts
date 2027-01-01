@@ -232,3 +232,69 @@ test('recusa oferta inexistente (404), expirada (410), pagamento recusado (402) 
   const rotaRemovida = await app.request('/entregas/comp-123');
   assert.equal(rotaRemovida.status, 404);
 });
+
+test('chamadas concorrentes com mesmo payment-identifier liquidam uma única vez e devolvem o mesmo comprovanteId', async () => {
+  let chamadasVerify = 0;
+  let chamadasSettle = 0;
+  const facilitadorBase = createFacilitadorMemoria();
+  const facilitadorEspiao: FacilitadorX402 = {
+    async verify(envelope, requisito) {
+      chamadasVerify += 1;
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      return facilitadorBase.verify(envelope, requisito);
+    },
+    async settle(envelope, requisito) {
+      chamadasSettle += 1;
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      return facilitadorBase.settle(envelope, requisito);
+    },
+  };
+
+  const app = createApp({ facilitador: facilitadorEspiao, obterAgora: () => AGORA_INICIAL });
+  const comprovante = createEnvelopeTeste('ofe-peca-01', 'id-pagamento-concorrente-0001-xyz');
+
+  const [primeira, segunda] = await Promise.all([
+    app.request('/ofertas/ofe-peca-01/comprar', { method: 'POST', headers: { 'PAYMENT-SIGNATURE': comprovante } }),
+    app.request('/ofertas/ofe-peca-01/comprar', { method: 'POST', headers: { 'PAYMENT-SIGNATURE': comprovante } }),
+  ]);
+
+  assert.equal(primeira.status, 200);
+  assert.equal(segunda.status, 200);
+  const corpo1 = (await primeira.json()) as EntregaPeca;
+  const corpo2 = (await segunda.json()) as EntregaPeca;
+  assert.equal(corpo2.comprovanteId, corpo1.comprovanteId);
+  assert.equal(segunda.headers.get('PAYMENT-RESPONSE'), primeira.headers.get('PAYMENT-RESPONSE'));
+  assert.equal(chamadasVerify, 1);
+  assert.equal(chamadasSettle, 1);
+});
+
+test('facilitador em memoria recusa envelope sem accepted ou com requisitos divergentes', async () => {
+  const app = createApp({ obterAgora: () => AGORA_INICIAL });
+  const semAccepted = encodeCabecalhoBase64({
+    x402Version: 2,
+    extensions: { 'payment-identifier': { info: { id: 'id-sem-accepted-0001-xyz' } } },
+  });
+  const resSemAccepted = await app.request('/ofertas/ofe-peca-01/comprar', {
+    method: 'POST',
+    headers: { 'PAYMENT-SIGNATURE': semAccepted },
+  });
+  assert.equal(resSemAccepted.status, 402);
+
+  const valorDivergente = encodeCabecalhoBase64({
+    x402Version: 2,
+    accepted: {
+      scheme: 'exact',
+      network: REDE_BASE_SEPOLIA,
+      amount: '1',
+      asset: ATIVO_USDC_BASE_SEPOLIA,
+      payTo: ENDERECOS_RECEBEDORES_PADRAO['forn-rolamentos'],
+      maxTimeoutSeconds: 300,
+    },
+    extensions: { 'payment-identifier': { info: { id: 'id-valor-divergente-0001-xyz' } } },
+  });
+  const resValorDivergente = await app.request('/ofertas/ofe-peca-01/comprar', {
+    method: 'POST',
+    headers: { 'PAYMENT-SIGNATURE': valorDivergente },
+  });
+  assert.equal(resValorDivergente.status, 402);
+});

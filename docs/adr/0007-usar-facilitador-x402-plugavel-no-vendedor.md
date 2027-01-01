@@ -1,6 +1,6 @@
 # 0007 — Usar porta plugável de facilitador x402 no vendedor
 
-Status: aceita
+Status: proposta
 
 Data: 2026-12-29 (atualizada em 2027-01-01)
 

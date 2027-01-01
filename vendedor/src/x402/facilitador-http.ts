@@ -14,7 +14,20 @@ export interface OpcoesFacilitadorHttp {
 
 const TIMEOUT_PADRAO_MS = 10_000;
 
-const normalizarUrl = (url: string): string => url.replace(/\/+$/, '');
+const normalizarUrl = (url: string): string => url.trim().replace(/\/+$/, '');
+
+function readMotivoErro(dados: Record<string, unknown>, caminho: '/verify' | '/settle', padrao: string): string {
+  if (caminho === '/settle' && typeof dados.errorReason === 'string') {
+    return dados.errorReason;
+  }
+  if (typeof dados.invalidReason === 'string') {
+    return dados.invalidReason;
+  }
+  if (typeof dados.errorReason === 'string') {
+    return dados.errorReason;
+  }
+  return padrao;
+}
 
 export function createFacilitadorHttp(opcoes: OpcoesFacilitadorHttp): FacilitadorX402 {
   const urls = opcoes.urlsFacilitadores.map(normalizarUrl).filter((url) => url.length > 0);
@@ -25,14 +38,20 @@ export function createFacilitadorHttp(opcoes: OpcoesFacilitadorHttp): Facilitado
     caminho: '/verify' | '/settle',
     corpo: Record<string, unknown>,
   ): Promise<
-    | { readonly ok: true; readonly dados: Record<string, unknown> }
+    | { readonly ok: true; readonly dados: Record<string, unknown>; readonly houveFailover: boolean }
     | { readonly ok: false; readonly erro: 'pagamento_recusado' | 'facilitador_indisponivel'; readonly mensagem: string }
   > {
     if (urls.length === 0) {
       return { ok: false, erro: 'facilitador_indisponivel', mensagem: 'Nenhum facilitador x402 configurado.' };
     }
 
-    for (const urlBase of urls) {
+    let houveFailover = false;
+    for (let indice = 0; indice < urls.length; indice += 1) {
+      const urlBase = urls[indice];
+      if (indice > 0) {
+        houveFailover = true;
+      }
+
       let resposta: Response;
       try {
         resposta = await fetchFn(`${urlBase}${caminho}`, {
@@ -60,11 +79,21 @@ export function createFacilitadorHttp(opcoes: OpcoesFacilitadorHttp): Facilitado
       }
 
       if (resposta.status >= 400) {
-        const motivo = typeof dados.invalidReason === 'string' ? dados.invalidReason : 'Pagamento recusado pelo facilitador.';
-        return { ok: false, erro: 'pagamento_recusado', mensagem: motivo };
+        if (caminho === '/settle' && houveFailover) {
+          return {
+            ok: false,
+            erro: 'facilitador_indisponivel',
+            mensagem: 'Resultado da liquidação incerto após falha no facilitador primário.',
+          };
+        }
+        return {
+          ok: false,
+          erro: 'pagamento_recusado',
+          mensagem: readMotivoErro(dados, caminho, 'Pagamento recusado pelo facilitador.'),
+        };
       }
 
-      return { ok: true, dados };
+      return { ok: true, dados, houveFailover };
     }
 
     return { ok: false, erro: 'facilitador_indisponivel', mensagem: 'Facilitadores x402 indisponíveis no momento.' };
@@ -81,9 +110,11 @@ export function createFacilitadorHttp(opcoes: OpcoesFacilitadorHttp): Facilitado
         return { valido: false, erro: resultado.erro, mensagem: resultado.mensagem };
       }
       if (resultado.dados.isValid !== true) {
-        const motivo =
-          typeof resultado.dados.invalidReason === 'string' ? resultado.dados.invalidReason : 'Pagamento recusado pelo facilitador.';
-        return { valido: false, erro: 'pagamento_recusado', mensagem: motivo };
+        return {
+          valido: false,
+          erro: 'pagamento_recusado',
+          mensagem: readMotivoErro(resultado.dados, '/verify', 'Pagamento recusado pelo facilitador.'),
+        };
       }
       return { valido: true };
     },
@@ -96,14 +127,24 @@ export function createFacilitadorHttp(opcoes: OpcoesFacilitadorHttp): Facilitado
       if (!resultado.ok) {
         return { liquidado: false, erro: resultado.erro, mensagem: resultado.mensagem };
       }
-      if (resultado.dados.success !== true || typeof resultado.dados.transaction !== 'string') {
-        const motivo =
-          typeof resultado.dados.errorReason === 'string' ? resultado.dados.errorReason : 'Liquidação recusada pelo facilitador.';
-        return { liquidado: false, erro: 'pagamento_recusado', mensagem: motivo };
+      const transacao = typeof resultado.dados.transaction === 'string' ? resultado.dados.transaction.trim() : '';
+      if (resultado.dados.success !== true || transacao.length === 0) {
+        if (resultado.houveFailover) {
+          return {
+            liquidado: false,
+            erro: 'facilitador_indisponivel',
+            mensagem: 'Resultado da liquidação incerto após falha no facilitador primário.',
+          };
+        }
+        return {
+          liquidado: false,
+          erro: 'pagamento_recusado',
+          mensagem: readMotivoErro(resultado.dados, '/settle', 'Liquidação recusada pelo facilitador.'),
+        };
       }
       return {
         liquidado: true,
-        transacao: resultado.dados.transaction,
+        transacao,
         pagador: typeof resultado.dados.payer === 'string' ? resultado.dados.payer : '',
       };
     },

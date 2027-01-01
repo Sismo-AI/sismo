@@ -27,14 +27,15 @@ export function createFacilitadorMemoria(opcoes: OpcoesFacilitadorMemoria = {}):
         return { valido: false, erro: 'pagamento_recusado', mensagem: 'Versão x402 incompatível.' };
       }
       const aceito = envelopePagamento.accepted;
-      if (typeof aceito === 'object' && aceito !== null && !Array.isArray(aceito)) {
-        const registro = aceito as Record<string, unknown>;
-        if (registro.amount !== requisito.amount || registro.network !== requisito.network || registro.asset !== requisito.asset) {
-          return { valido: false, erro: 'pagamento_recusado', mensagem: 'Requisitos do pagamento divergem da oferta.' };
-        }
-        if (registro.payTo !== requisito.payTo) {
-          return { valido: false, erro: 'pagamento_recusado', mensagem: 'Destinatário do pagamento diverge do fornecedor.' };
-        }
+      if (typeof aceito !== 'object' || aceito === null || Array.isArray(aceito)) {
+        return { valido: false, erro: 'pagamento_recusado', mensagem: 'Requisitos aceitos ausentes ou inválidos.' };
+      }
+      const registro = aceito as Record<string, unknown>;
+      if (registro.amount !== requisito.amount || registro.network !== requisito.network || registro.asset !== requisito.asset) {
+        return { valido: false, erro: 'pagamento_recusado', mensagem: 'Requisitos do pagamento divergem da oferta.' };
+      }
+      if (registro.payTo !== requisito.payTo) {
+        return { valido: false, erro: 'pagamento_recusado', mensagem: 'Destinatário do pagamento diverge do fornecedor.' };
       }
       return { valido: true };
     },

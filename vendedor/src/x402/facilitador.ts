@@ -14,7 +14,10 @@ export function createFacilitador(config: ConfigFacilitadorX402): FacilitadorX40
   if (config.modo === 'memoria') {
     return createFacilitadorMemoria();
   }
-  const urls = [config.urlPrimario, config.urlSecundario].filter((url): url is string => typeof url === 'string' && url.trim().length > 0);
+  const urls = [config.urlPrimario, config.urlSecundario]
+    .filter((url): url is string => typeof url === 'string')
+    .map((url) => url.trim())
+    .filter((url) => url.length > 0);
   return createFacilitadorHttp({
     urlsFacilitadores: urls,
     timeoutMs: config.timeoutMs,
