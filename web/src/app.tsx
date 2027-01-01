@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { TelaLogin } from './acesso/tela-login.tsx';
+import { TelaAprovacoes } from './aprovacoes/tela-aprovacoes.tsx';
+import { TelaLimites } from './limites/tela-limites.tsx';
 import { Menu } from './menu.tsx';
 import { TelaPainel } from './painel/tela-painel.tsx';
 import { TelaAviso } from './tela-aviso.tsx';
@@ -50,14 +52,15 @@ export function App({ acesso, api }: { acesso: Acesso; api: ClienteApi }) {
     if (sessao.etapa !== 'dentro') return <TelaAviso etapa={sessao.etapa} onTentar={conferirDeNovo} onSair={() => void sair()} />;
     const { papel } = sessao.conta;
     const menu = <Menu papel={papel} onSair={() => void sair()} />;
+    const tela = { api, papel, menu, onSessaoEncerrada: avisarSessaoEncerrada };
     const construir = (titulo: string) => <TelaEmConstrucao titulo={titulo} texto={EM_CONSTRUCAO} menu={menu} />;
     return (
       <BrowserRouter>
         <Routes>
           <Route index element={<TelaPainel api={api} menu={menu} onSessaoEncerrada={avisarSessaoEncerrada} />} />
           <Route path="/chamados/:chamadoId?" element={construir('Chamado')} />
-          <Route path="/aprovacoes" element={construir('Aprovações')} />
-          <Route path="/limites" element={construir('Limites do agente')} />
+          <Route path="/aprovacoes" element={<TelaAprovacoes {...tela} />} />
+          <Route path="/limites" element={<TelaLimites {...tela} />} />
           {papel === 'administrador' && <Route path="/equipe" element={construir('Equipe')} />}
           <Route
             path="*"

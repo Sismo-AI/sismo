@@ -1,6 +1,9 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { addRotasAprovacoes } from './aprovacoes/add-rotas.ts';
+import { addRotasAutorizacoes } from './autorizacoes/add-rotas.ts';
 import { readPainel } from './read-painel.ts';
+import { Recusa } from './recusa.ts';
 import { requireLogin } from './require-acesso.ts';
 import { respondErro } from './respond-erro.ts';
 import type { Ambiente, Dependencias } from './tipos.ts';
@@ -11,6 +14,7 @@ export function createApp(dependencias: Dependencias): Hono<Ambiente> {
   const app = new Hono<Ambiente>();
 
   app.onError((erro, contexto) => {
+    if (erro instanceof Recusa) return respondErro(contexto, erro.codigo);
     writeRegistro({ evento: 'erro_interno', rota: contexto.req.path, tipo: getTipoErro(erro) });
     return respondErro(contexto, 'erro_interno');
   });
@@ -25,6 +29,9 @@ export function createApp(dependencias: Dependencias): Hono<Ambiente> {
   });
 
   app.get('/painel', async (contexto) => contexto.json(await readPainel(contexto.get('conta'), dependencias)));
+
+  addRotasAutorizacoes(app, dependencias);
+  addRotasAprovacoes(app, dependencias);
 
   return app;
 }
