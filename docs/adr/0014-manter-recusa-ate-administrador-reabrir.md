@@ -21,7 +21,8 @@ Data: 2026-12-30
 | `pendente` | Continua `aguardando_aprovacao`, sem criar outro pedido |
 | `aprovada` ou `usada`, dentro do prazo | A compra continua, sem segunda assinatura |
 | `recusada` | Fica `recusada`, até um administrador reabrir |
-| `expirada` | Gera outra aprovação, com a oferta e o preço atuais |
+| `recusada` com `reabertaEm` | Passa por todas as regras de novo |
+| `expirada`, ou `usada` fora do prazo sem assinatura | Gera outra aprovação, com a oferta e o preço atuais |
 
 ## Alternativas consideradas
 
@@ -31,5 +32,5 @@ Data: 2026-12-30
 
 ## Consequências
 
-- `contratos/README.md` e a frente 1 precisam refletir estas regras. Hoje, repetir uma compra `aguardando_aprovacao` devolve o mesmo resultado.
+- `contratos/README.md` e a frente 1 precisam refletir estas regras. `contratos/README.md` foi atualizado na #35.
 - O chamado recusado fica em "Precisa de uma pessoa", e o motor pode continuar com defeito até alguém agir.

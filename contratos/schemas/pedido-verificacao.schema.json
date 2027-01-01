@@ -31,6 +31,12 @@
     },
     "aprovacaoId": {
       "$ref": "comum.schema.json#/$defs/aprovacaoId"
+    },
+    "aprovacaoGasta": {
+      "$ref": "comum.schema.json#/$defs/aprovacaoId"
     }
+  },
+  "not": {
+    "required": ["aprovacaoId", "aprovacaoGasta"]
   }
 }

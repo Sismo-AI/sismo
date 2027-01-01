@@ -40,7 +40,16 @@ A `api` manda `retomada-chamado` ao agente quando algo muda fora da conversa del
 
 O `eventoId` do aviso termina com a tentativa, contada pela `api`: `cha-0001:retomada:apr-0001:2` é o segundo aviso da mesma aprovação. O mesmo aviso pode chegar duas vezes, e o agente só ignora o `eventoId` que já tratou.
 
-**Pagamento pendente:** a `api` vê a compra `pendente` no histórico e manda o aviso 6 minutos depois, mesmo com a tela fechada. Se ela continuar `pendente`, foi paga sem entrega: `pagamentos` registra `precisa_de_uma_pessoa`, e o agente para.
+**Pagamento pendente:** a `api` vê a compra `pendente` no histórico e manda o aviso 6 minutos depois, mesmo com a tela fechada. Ao repetir o pedido, `pagamentos` consulta a rede:
+
+| O que a rede mostra             | O que acontece                                                                                                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Foi pago e a entrega veio       | `confirmada`                                                                                                                                                     |
+| Foi pago e não há entrega       | Continua `pendente`, e `pagamentos` registra `precisa_de_uma_pessoa`                                                                                             |
+| Não foi usado, e o prazo passou | Libera a reserva e fica `recusada`, com `pagamento_recusado`                                                                                                     |
+| Não respondeu                   | Continua `pendente`. A `api` avisa de novo depois de 6 minutos. Na terceira vez sem resposta, a `api` registra `precisa_de_uma_pessoa`, sem afirmar que foi pago |
+
+Se o evento `pendente` não for gravado no histórico, o aviso não sai, e o valor continua reservado até alguém repetir o pedido.
 
 **O que o agente guarda:** cada aviso pode chegar em outra execução. Por chamado, ele guarda o último `pedido-compra` de cada tipo, o laudo, os `eventoId` já tratados e a contagem de tentativas, em uma tabela só dele. Ela não decide dinheiro: preço, limite e estado vêm sempre do dono do dado.
 
@@ -66,7 +75,11 @@ Ao repetir uma compra que aguarda aprovação ([ADR 0014](../docs/adr/0014-mante
 | `recusada` com `reabertaEm`                         | Passa por todas as regras de novo, com a oferta e o preço atuais                                                 |
 | `expirada`, ou `usada` fora do prazo sem assinatura | Gera outra aprovação para a mesma chave, com a oferta e o preço atuais. Dois pedidos ao mesmo tempo geram uma só |
 
-Com pagamento já assinado, vale a regra de `pendente`, mesmo que a aprovação tenha vencido. Se o vendedor estiver fora do ar, `pagamentos` acha a compra pelo chamado e pela oferta.
+**Com pagamento já assinado:** enquanto a compra estiver `pendente`, vale a regra de `pendente`, mesmo que a aprovação tenha vencido.
+
+**Se a assinatura venceu sem ser usada:** a compra fica `recusada` e pode ser tentada de novo, mas a aprovação antiga não serve mais ([ADR 0010](../docs/adr/0010-definir-uso-da-aprovacao-e-troca-de-autorizacao.md)). `pagamentos` guarda essa informação e manda o identificador dela em `aprovacaoGasta`. `mandatos` passa a compra por todas as regras e, se for o caso, gera outra aprovação. Repetir a mesma `aprovacaoGasta` devolve a mesma aprovação nova.
+
+Se o vendedor estiver fora do ar, `pagamentos` acha a compra pelo chamado e pela oferta.
 
 Depois de uma recusa, a compra pode continuar `aguardando_aprovacao` em `pagamentos`, porque o agente para sem repetir o pedido. Por isso a `api` mostra o estado da aprovação junto com o da compra.
 
@@ -85,9 +98,9 @@ Vale entre `pagamentos` e `vendedor`, pela extensão `payment-identifier` do x40
 
 - `eventoId` identifica o fato, não a gravação. É montado com chamado, compra, etapa, estado e tentativa, como `cha-0001:peca:entrega:comp-0002`. Gravar o mesmo fato de novo repete o `eventoId` e o `instante`.
 - `instante` é sempre em UTC e com milissegundos, para a ordem do texto ser a ordem do tempo.
-- `contaDecisao` guarda o custo da parada, o preço do reparo e o prazo que levaram à escolha. É obrigatória quando o agente decide comprar.
+- `contaDecisao` guarda o custo da parada, o preço do reparo e o prazo que levaram à escolha. O agente sempre a preenche ao escolher o reparo. Na compra do diagnóstico, o preço do reparo ainda não é conhecido, e ela não vai.
 - Uma recusa antes de o vendedor mostrar a oferta não tem `chaveCompra` nem valor, porque o tipo da compra ainda não é conhecido.
-- `autorizacaoId` só falta quando não há autorização.
+- `autorizacaoId` só falta quando não há autorização ou quando a compra foi recusada antes de consultá-la.
 - `trechoManual.texto` é mostrado como texto puro e nunca é tratado como instrução.
 
 ## Regras que o esquema não cobre
@@ -95,6 +108,7 @@ Vale entre `pagamentos` e `vendedor`, pela extensão `payment-identifier` do x40
 Cada serviço precisa testar estas regras no próprio código:
 
 - `chaveCompra` e `eventoId` começam com o `chamadoId` do mesmo documento. Quem recebe confere.
+- O agente preenche `contaDecisao` no evento em que escolhe o reparo.
 - Os serviços em Python também validam o `format` das datas, não só o padrão do texto.
 - `empresaId`, `usuarioId`, `maquinaId` e `chamadoId` são preenchidos pelo código, nunca pelo modelo. Em rotas da `api`, `empresaId` e `usuarioId` vêm do token do Cognito.
 - `pagamentos` busca o preço em `GET /ofertas/{ofertaId}`. O preço que o agente viu não é usado.

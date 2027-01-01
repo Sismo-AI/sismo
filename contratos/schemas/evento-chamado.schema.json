@@ -136,17 +136,48 @@
       },
       "then": {
         "required": ["motivo", "estado"],
-        "if": {
-          "properties": {
-            "motivo": {
-              "enum": ["oferta_inexistente", "vendedor_indisponivel"]
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "motivo": {
+                  "enum": ["oferta_inexistente", "vendedor_indisponivel"]
+                }
+              },
+              "required": ["motivo"]
+            },
+            "else": {
+              "required": ["chaveCompra", "valorCentavos"]
             }
           },
-          "required": ["motivo"]
-        },
-        "else": {
-          "required": ["chaveCompra", "valorCentavos"]
-        }
+          {
+            "if": {
+              "properties": {
+                "motivo": {
+                  "enum": ["dentro_do_limite", "aprovada_pelo_usuario", "acima_do_limite_por_compra", "orcamento_excedido"]
+                }
+              },
+              "required": ["motivo"]
+            },
+            "then": {
+              "required": ["autorizacaoId"]
+            }
+          },
+          {
+            "if": {
+              "not": {
+                "required": ["chaveCompra"]
+              }
+            },
+            "then": {
+              "properties": {
+                "estado": {
+                  "const": "recusada"
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -172,7 +203,7 @@
         "required": ["etapa"]
       },
       "then": {
-        "required": ["motivo", "estado", "aprovacaoId", "chaveCompra", "valorCentavos"]
+        "required": ["motivo", "estado", "autorizacaoId", "aprovacaoId", "chaveCompra", "valorCentavos"]
       }
     },
     {
@@ -186,6 +217,22 @@
       },
       "then": {
         "required": ["estado", "autorizacaoId", "chaveCompra", "fornecedorId", "valorCentavos", "comprovanteId"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "etapa": {
+            "const": "confirmacao"
+          },
+          "estado": {
+            "const": "confirmada"
+          }
+        },
+        "required": ["etapa", "estado"]
+      },
+      "then": {
+        "required": ["txHash"]
       }
     }
   ]

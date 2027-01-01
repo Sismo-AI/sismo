@@ -8,6 +8,7 @@
   "etapa": "aprovacao",
   "descricao": "A compra passa do limite e espera uma pessoa",
   "motivo": "acima_do_limite_por_compra",
+  "autorizacaoId": "aut-0001",
   "chaveCompra": "cha-0001:peca",
   "fornecedorId": "forn-rolamentos",
   "valorCentavos": 900000,

@@ -76,10 +76,23 @@ test('toda etapa de dinheiro diz motivo, autorização, valor e estado', () => {
   }
 });
 
+test('a verificação diz qual autorização foi consultada', () => {
+  const { autorizacaoId, ...semAutorizacao } = {
+    ...readJson('exemplos/evento-chamado/valido-pagamento.json'),
+    etapa: 'verificacao',
+  } as Record<string, unknown>;
+  for (const motivo of ['dentro_do_limite', 'aprovada_pelo_usuario', 'acima_do_limite_por_compra', 'orcamento_excedido']) {
+    assert.equal(isValido('evento-chamado', { ...semAutorizacao, motivo }), false, motivo);
+    assert.equal(isValido('evento-chamado', { ...semAutorizacao, motivo, autorizacaoId }), true, motivo);
+  }
+  assert.equal(isValido('evento-chamado', { ...semAutorizacao, motivo: 'autorizacao_inexistente', estado: 'recusada' }), true);
+});
+
 test('só a recusa antes da oferta fica sem a compra', () => {
   const recusa = readJson('exemplos/evento-chamado/valido-vendedor-fora-do-ar.json');
   assert.equal(isValido('evento-chamado', { ...recusa, motivo: 'oferta_inexistente' }), true);
   assert.equal(isValido('evento-chamado', { ...recusa, motivo: 'fornecedor_nao_autorizado' }), false);
+  assert.equal(isValido('evento-chamado', { ...recusa, estado: 'pendente' }), false);
 });
 
 test('o instante do histórico só aceita UTC com três casas de milissegundos', () => {
