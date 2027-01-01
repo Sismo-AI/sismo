@@ -27,7 +27,7 @@ export function DecisaoChamado({ etapas, compras }: Props) {
           <Dado nome="Diagnóstico" valor={diagnostico.causaProvavel} />
           <Dado nome="Certeza" valor={`${Math.round(diagnostico.confianca * 100)}%`} />
           <Dado nome="Previsão de falha" valor={formatHoras(diagnostico.diasAteFalha * 24)} />
-          {diagnostico.codigoPeca && <Dado nome="Peça indicada" valor={diagnostico.codigoPeca} />}
+          <Dado nome="Peça indicada" valor={diagnostico.precisaPeca ? diagnostico.codigoPeca : 'Não precisa de peça'} />
         </dl>
       )}
     </section>

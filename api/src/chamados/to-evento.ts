@@ -35,6 +35,7 @@ export function toEvento(resposta: unknown): EventoChamado | null {
   const etapa = ETAPAS.find((item) => item === resposta.etapa);
   const textos = [eventoId, chamadoId, empresaId, maquinaId, descricao];
   if (!etapa || !textos.every(isTexto) || !isInstante(instante)) return null;
+  if (!String(eventoId).startsWith(`${String(chamadoId)}:`)) return null;
   const evento = { eventoId, chamadoId, empresaId, maquinaId, instante, etapa, descricao } as EventoChamado;
   const trechoManual = toTrecho(resposta.trechoManual);
   const contaDecisao = toConta(resposta.contaDecisao);

@@ -37,6 +37,7 @@ const MOTIVOS: Aprovacao['motivo'][] = ['acima_do_limite_por_compra', 'orcamento
 const SITUACOES: SituacaoChamado[] = [
   'resolvido',
   'esperando_aprovacao',
+  'falta_concluir',
   'precisa_de_uma_pessoa',
   'aprovacao_vencida',
   'conferindo_pagamento',
@@ -56,6 +57,7 @@ const ETAPAS: EtapaChamado['etapa'][] = [
   'normalizacao',
   'precisa_de_uma_pessoa',
 ];
+const ESTADOS_APROVACAO: NonNullable<CompraChamado['aprovacao']>[] = [...ESTADOS, 'reaberta', 'indisponivel'];
 const TIPOS: CompraChamado['tipo'][] = ['diagnostico', 'peca', 'tecnico'];
 const ESTADOS_COMPRA: CompraChamado['estado'][] = ['confirmada', 'pendente', 'recusada', 'aguardando_aprovacao'];
 
@@ -184,6 +186,7 @@ const isDiagnostico = (dado: unknown): boolean =>
   isTexto(dado.causaProvavel) &&
   isNumero(dado.confianca) &&
   isNumero(dado.diasAteFalha) &&
+  typeof dado.precisaPeca === 'boolean' &&
   isOpcional(dado.codigoPeca, isTexto);
 
 const isEntrega = (dado: unknown): boolean =>
@@ -203,7 +206,7 @@ const isCompraChamado = (dado: unknown): dado is CompraChamado =>
   [dado.descricao, dado.fornecedorNome, dado.motivo].every(isTexto) &&
   isNumero(dado.valorCentavos) &&
   isInstante(dado.atualizadoEm) &&
-  (dado.aprovacao === null || isUmDe(ESTADOS, dado.aprovacao)) &&
+  (dado.aprovacao === null || isUmDe(ESTADOS_APROVACAO, dado.aprovacao)) &&
   isOpcional(dado.txHash, isTransacao) &&
   isOpcional(dado.entrega, isEntrega);
 

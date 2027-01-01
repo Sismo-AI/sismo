@@ -790,7 +790,7 @@ button.botao:disabled {
 
 .etapas > li {
   display: grid;
-  grid-template-columns: 170px minmax(0, 1fr);
+  grid-template-columns: 215px minmax(0, 1fr);
   gap: 4px 28px;
   padding-bottom: 26px;
 }

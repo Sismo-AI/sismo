@@ -4,10 +4,14 @@ import { readContrato } from '../load-contratos.ts';
 
 export const readEvento = (nome: string) => readContrato(`exemplos/evento-chamado/valido-${nome}.json`);
 
-export const evento = (etapa: EtapaChamado, instante = '2026-12-29T12:00:00.000Z', mudancas: object = {}) => ({
+export const evento = (
+  etapa: EtapaChamado,
+  instante = '2026-12-29T12:00:00.000Z',
+  { chamadoId = 'cha-0001', ...mudancas }: { chamadoId?: string; [campo: string]: unknown } = {},
+) => ({
   ...maquina,
-  eventoId: `cha-0001:${etapa}:1`,
-  chamadoId: 'cha-0001',
+  eventoId: `${chamadoId}:${etapa}:1`,
+  chamadoId,
   instante,
   origem: 'agente',
   etapa,

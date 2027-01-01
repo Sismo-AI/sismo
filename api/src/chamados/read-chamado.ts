@@ -1,6 +1,6 @@
 import { getAcao, isVencida } from '../aprovacoes/get-acao.ts';
-import { findSituacao, getChamadoId, keepUltimas, listAprovacoes, readNomes } from '../aprovacoes/read-aprovacoes.ts';
-import { callServico } from '../call-servico.ts';
+import { findSituacao, getChamadoId, keepUltimas, readComprasComo, readListaAprovacoes, readNomes } from '../aprovacoes/read-aprovacoes.ts';
+import { requireDados } from '../call-servico.ts';
 import { Recusa } from '../recusa.ts';
 import type { Aprovacao, Conta, Dependencias, EventoChamado, Parte } from '../tipos.ts';
 import { getSituacaoChamado, isResolvido, type SituacaoChamado } from './get-situacao-chamado.ts';
@@ -9,9 +9,11 @@ import { toComprasDetalhadas, type CompraDetalhada } from './to-compra.ts';
 
 export type ChamadoDaLista = { chamadoId: string; maquinaNome: string; abertoEm: string; resolvidoEm: string | null };
 
+export type EstadoAprovacaoDaTela = Aprovacao['estado'] | 'reaberta' | 'indisponivel';
+
 export type CompraDaTela = Omit<CompraDetalhada, 'chaveCompra' | 'fornecedorId'> & {
   fornecedorNome: string;
-  aprovacao: Aprovacao['estado'] | null;
+  aprovacao: EstadoAprovacaoDaTela | null;
 };
 
 export type EtapaDaTela = Omit<EventoChamado, 'chamadoId' | 'empresaId' | 'maquinaId' | 'fornecedorId'> & { fornecedorNome?: string };
@@ -26,7 +28,7 @@ const getMaquinaNome = (empresaId: string, maquinaId: string, { maquinas }: Depe
   maquinas.find((item) => item.empresaId === empresaId && item.maquinaId === maquinaId)?.nome ?? maquinaId;
 
 export async function readChamados(conta: Conta, dependencias: Dependencias): Promise<ChamadoDaLista[]> {
-  const eventos = await readEventos({ empresaId: conta.empresaId }, dependencias);
+  const eventos = requireDados(await readEventos({ empresaId: conta.empresaId }, dependencias));
   return listResumos(eventos).map(({ chamadoId, empresaId, maquinaId, abertoEm, resolvidoEm }) => ({
     chamadoId,
     maquinaNome: getMaquinaNome(empresaId, maquinaId, dependencias),
@@ -35,25 +37,18 @@ export async function readChamados(conta: Conta, dependencias: Dependencias): Pr
   }));
 }
 
-const readCompras = (empresaId: string, chamadoId: string, dependencias: Dependencias): Promise<Parte<CompraDetalhada[]>> =>
-  callServico(
-    {
-      servico: 'pagamentos',
-      operacao: 'compras_do_chamado',
-      chamar: () => dependencias.pagamentos.listCompras({ empresaId, chamadoId }),
-      toDados: (resposta) => toComprasDetalhadas(resposta, chamadoId),
-    },
-    dependencias,
-  );
-
 async function readAprovacoes(conta: Conta, chamadoId: string, dependencias: Dependencias): Promise<Parte<Aprovacao[]>> {
-  try {
-    const todas = await listAprovacoes(conta, dependencias);
-    return { estado: 'disponivel', dados: keepUltimas(todas).filter((aprovacao) => getChamadoId(aprovacao) === chamadoId) };
-  } catch (erro) {
-    if (erro instanceof Recusa) return { estado: 'indisponivel' };
-    throw erro;
-  }
+  const todas = await readListaAprovacoes(conta, dependencias);
+  if (todas.estado !== 'disponivel') return todas;
+  return { estado: 'disponivel', dados: keepUltimas(todas.dados).filter((aprovacao) => getChamadoId(aprovacao) === chamadoId) };
+}
+
+function findEstadoAprovacao(chave: string, aprovacoes: Parte<Aprovacao[]>, agora: Date): EstadoAprovacaoDaTela | null {
+  if (aprovacoes.estado !== 'disponivel') return 'indisponivel';
+  const aprovacao = aprovacoes.dados.find(({ chaveCompra }) => chaveCompra === chave);
+  if (!aprovacao) return null;
+  if (aprovacao.reabertaEm) return 'reaberta';
+  return aprovacao.estado === 'pendente' && isVencida(aprovacao, agora) ? 'expirada' : aprovacao.estado;
 }
 
 function getSituacao(
@@ -88,20 +83,15 @@ function toEtapa(evento: EventoChamado, nomes: Map<string, string>): EtapaDaTela
 }
 
 export async function readChamado(chamadoId: string, conta: Conta, dependencias: Dependencias): Promise<Chamado> {
-  const eventos = await readEventos({ empresaId: conta.empresaId, chamadoId }, dependencias);
+  const eventos = requireDados(await readEventos({ empresaId: conta.empresaId, chamadoId }, dependencias));
   const [resumo] = listResumos(eventos);
   if (!resumo) throw new Recusa('nao_encontrado');
   const [compras, aprovacoes, nomes] = await Promise.all([
-    readCompras(conta.empresaId, chamadoId, dependencias),
+    readComprasComo({ empresaId: conta.empresaId, chamadoId }, (resposta) => toComprasDetalhadas(resposta, chamadoId), dependencias),
     readAprovacoes(conta, chamadoId, dependencias),
     readNomes(conta, dependencias),
   ]);
   const agora = dependencias.getAgora();
-  const findAprovacao = (chave: string): Aprovacao['estado'] | null => {
-    const aprovacao = aprovacoes.estado === 'disponivel' ? aprovacoes.dados.find(({ chaveCompra }) => chaveCompra === chave) : undefined;
-    if (!aprovacao) return null;
-    return aprovacao.estado === 'pendente' && isVencida(aprovacao, agora) ? 'expirada' : aprovacao.estado;
-  };
   return {
     chamadoId,
     maquinaNome: getMaquinaNome(resumo.empresaId, resumo.maquinaId, dependencias),
@@ -116,7 +106,7 @@ export async function readChamado(chamadoId: string, conta: Conta, dependencias:
             dados: compras.dados.map(({ chaveCompra, fornecedorId, ...compra }) => ({
               ...compra,
               fornecedorNome: nomes.get(fornecedorId) ?? fornecedorId,
-              aprovacao: findAprovacao(chaveCompra),
+              aprovacao: findEstadoAprovacao(chaveCompra, aprovacoes, agora),
             })),
           }
         : compras,

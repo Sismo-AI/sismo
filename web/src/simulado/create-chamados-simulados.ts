@@ -27,7 +27,13 @@ function createCompras(inicio: number): CompraChamado[] {
       entrega: {
         comprovanteId: 'comp-0001',
         entregueEm: emHoras(0.1),
-        diagnostico: { causaProvavel: 'Desgaste do rolamento', confianca: 0.92, diasAteFalha: 9, codigoPeca: 'ROL-6205' },
+        diagnostico: {
+          causaProvavel: 'Desgaste do rolamento',
+          confianca: 0.92,
+          diasAteFalha: 9,
+          precisaPeca: true,
+          codigoPeca: 'ROL-6205',
+        },
       },
     },
     {

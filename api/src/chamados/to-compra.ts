@@ -7,7 +7,7 @@ const TRANSACAO = /^0x[0-9a-fA-F]{64}$/;
 
 export type TipoCompra = (typeof TIPOS)[number];
 
-export type Diagnostico = { causaProvavel: string; confianca: number; diasAteFalha: number; codigoPeca?: string };
+export type Diagnostico = { causaProvavel: string; confianca: number; diasAteFalha: number; precisaPeca: boolean; codigoPeca?: string };
 
 export type Entrega = {
   comprovanteId: string;
@@ -30,10 +30,11 @@ export type CompraDetalhada = CompraDoChamado & {
 
 function toDiagnostico(valor: unknown): Diagnostico | undefined {
   if (!isObjeto(valor)) return undefined;
-  const { causaProvavel, confianca, diasAteFalha, codigoPeca } = valor;
+  const { causaProvavel, confianca, diasAteFalha, precisaPeca, codigoPeca } = valor;
   if (!isTexto(causaProvavel) || typeof confianca !== 'number' || confianca < 0 || confianca > 1) return undefined;
   if (typeof diasAteFalha !== 'number' || !Number.isInteger(diasAteFalha) || diasAteFalha < 0) return undefined;
-  return { causaProvavel, confianca, diasAteFalha, ...(isTexto(codigoPeca) ? { codigoPeca } : {}) };
+  if (typeof precisaPeca !== 'boolean') return undefined;
+  return { causaProvavel, confianca, diasAteFalha, precisaPeca, ...(isTexto(codigoPeca) ? { codigoPeca } : {}) };
 }
 
 function toEntrega(valor: unknown): Entrega | undefined {
@@ -79,5 +80,6 @@ export function toComprasDetalhadas(resposta: unknown, chamadoId: string): Compr
   if (!isObjeto(resposta) || !Array.isArray(resposta.compras)) return null;
   const compras = resposta.compras.map((compra) => toCompraDetalhada(compra, chamadoId));
   if (!compras.every((compra) => compra !== null)) return null;
+  if (new Set(compras.map(({ tipo }) => tipo)).size < compras.length) return null;
   return compras.toSorted((a, b) => TIPOS.indexOf(a.tipo) - TIPOS.indexOf(b.tipo));
 }

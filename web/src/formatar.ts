@@ -11,8 +11,10 @@ export const formatVibracao = (valor: number): string => DECIMAL.format(valor);
 export const formatHora = (instante: string | Date): string => HORA.format(new Date(instante));
 
 export function formatInstante(instante: string, agora = new Date()): string {
-  const dia = DIA.format(new Date(instante));
-  return dia === DIA.format(agora) ? `às ${formatHora(instante)}` : `em ${dia} às ${formatHora(instante)}`;
+  const [dia, hoje] = [toDataDoCampo(instante), toDataDoCampo(agora)];
+  if (dia === hoje) return `às ${formatHora(instante)}`;
+  const isMesmoAno = dia.slice(0, 4) === hoje.slice(0, 4);
+  return `em ${isMesmoAno ? DIA.format(new Date(instante)) : formatData(instante)} às ${formatHora(instante)}`;
 }
 
 export const formatReais = (centavos: number): string => REAIS.format(centavos / 100);

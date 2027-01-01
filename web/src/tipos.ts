@@ -85,6 +85,7 @@ export type ChamadoDaLista = { chamadoId: string; maquinaNome: string; abertoEm:
 export type SituacaoChamado =
   | 'resolvido'
   | 'esperando_aprovacao'
+  | 'falta_concluir'
   | 'precisa_de_uma_pessoa'
   | 'aprovacao_vencida'
   | 'conferindo_pagamento'
@@ -114,7 +115,7 @@ export type EtapaChamado = {
   contaDecisao?: { custoParadaCentavos: number; custoReparoCentavos: number; prazoHoras: number };
 };
 
-export type Diagnostico = { causaProvavel: string; confianca: number; diasAteFalha: number; codigoPeca?: string };
+export type Diagnostico = { causaProvavel: string; confianca: number; diasAteFalha: number; precisaPeca: boolean; codigoPeca?: string };
 
 export type CompraChamado = {
   tipo: 'diagnostico' | 'peca' | 'tecnico';
@@ -124,7 +125,7 @@ export type CompraChamado = {
   estado: 'confirmada' | 'pendente' | 'recusada' | 'aguardando_aprovacao';
   motivo: string;
   atualizadoEm: string;
-  aprovacao: EstadoAprovacao | null;
+  aprovacao: EstadoAprovacao | 'reaberta' | 'indisponivel' | null;
   txHash?: string;
   entrega?: {
     comprovanteId: string;

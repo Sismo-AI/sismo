@@ -1,7 +1,6 @@
 import { callServico } from './call-servico.ts';
 import { listResumos, readEventos, type ResumoChamado } from './chamados/read-eventos.ts';
 import { findDaEmpresa } from './find-da-empresa.ts';
-import { Recusa } from './recusa.ts';
 import type { Conta, Dependencias, Leitura, Maquina, Parte } from './tipos.ts';
 import { toLeitura } from './to-leitura.ts';
 import { isObjeto } from './validar.ts';
@@ -57,12 +56,8 @@ const readUltimaHora = (maquina: Maquina, dependencias: DependenciasPainel): Pro
   );
 
 async function readResumos({ empresaId }: Conta, dependencias: DependenciasPainel): Promise<Parte<ResumoChamado[]>> {
-  try {
-    return { estado: 'disponivel', dados: listResumos(await readEventos({ empresaId }, dependencias)) };
-  } catch (erro) {
-    if (erro instanceof Recusa) return { estado: 'indisponivel' };
-    throw erro;
-  }
+  const eventos = await readEventos({ empresaId }, dependencias);
+  return eventos.estado === 'disponivel' ? { estado: 'disponivel', dados: listResumos(eventos.dados) } : eventos;
 }
 
 function findChamado(maquinaId: string, resumos: Parte<ResumoChamado[]>): Parte<ChamadoAberto | null> {

@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test, vi } from 'vitest';
 import { TelaChamado } from '../../src/chamados/tela-chamado.tsx';
 import { TelaChamados } from '../../src/chamados/tela-chamados.tsx';
+import { formatInstante } from '../../src/formatar.ts';
 import type { Chamado, ClienteApi, CompraChamado, SituacaoChamado } from '../../src/tipos.ts';
 import { createServicos, expectAcessivel } from '../apoio.ts';
 
@@ -99,6 +100,14 @@ test.each<[string, Partial<CompraChamado>, string]>([
     'Recusada',
   ],
   ['venceu', { estado: 'aguardando_aprovacao', motivo: 'acima_do_limite_por_compra', aprovacao: 'expirada' }, 'Aprovação vencida'],
+  ['foi reaberta', { estado: 'aguardando_aprovacao', aprovacao: 'reaberta' }, 'Reaberta'],
+  [
+    'falhou depois de reaberta',
+    { estado: 'recusada', motivo: 'vendedor_indisponivel', aprovacao: 'reaberta' },
+    'O fornecedor não respondeu.',
+  ],
+  ['foi aprovada e não terminou', { estado: 'aguardando_aprovacao', aprovacao: 'aprovada' }, 'Aprovada, falta concluir'],
+  ['não teve a aprovação conferida', { estado: 'aguardando_aprovacao', aprovacao: 'indisponivel' }, 'Aprovação não conferida'],
   ['não foi aceita', { estado: 'recusada', motivo: 'pagamento_recusado', aprovacao: null }, 'Não concluída'],
 ])('compra que %s mostra o estado certo', async (_, mudancas, esperado) => {
   const base = {
@@ -116,7 +125,8 @@ test.each<[string, Partial<CompraChamado>, string]>([
 test.each<[SituacaoChamado, string, boolean]>([
   ['esperando_aprovacao', 'Esperando aprovação', true],
   ['aprovacao_vencida', 'Aprovação vencida', true],
-  ['precisa_de_uma_pessoa', 'Precisa de uma pessoa', true],
+  ['falta_concluir', 'Aprovada, falta concluir', true],
+  ['precisa_de_uma_pessoa', 'Precisa de uma pessoa', false],
   ['em_andamento', 'Em andamento', false],
 ])('situação %s aparece no topo', async (situacao, nome, hasLink) => {
   await abrirCom({ situacao: { estado: 'disponivel', dados: situacao } });
@@ -138,4 +148,18 @@ test('chamado que não existe oferece a lista; api fora do ar oferece tentar de 
   unmount();
   await abrir('/chamados/cha-1042', { getChamado: async () => ({ erro: 'indisponivel' }) });
   expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+});
+
+test('recusa em vigor leva às aprovações, para alguém poder reabrir', async () => {
+  const { compras } = await readChamado();
+  if (compras.estado !== 'disponivel') throw new Error('simulado sem compras');
+  const dados = compras.dados.map((compra) => ({ ...compra, estado: 'aguardando_aprovacao', aprovacao: 'recusada' }) as const);
+  await abrirCom({ situacao: { estado: 'disponivel', dados: 'precisa_de_uma_pessoa' }, compras: { estado: 'disponivel', dados } });
+  expect(await screen.findByRole('link', { name: 'Ver aprovações' })).toBeTruthy();
+});
+
+test('a data mostra o ano quando não é o atual', () => {
+  const agora = new Date('2027-01-01T15:00:00Z');
+  expect(formatInstante('2027-01-01T13:00:00Z', agora)).toBe('às 10:00');
+  expect(formatInstante('2026-01-01T13:00:00Z', agora)).toBe('em 01/01/2026 às 10:00');
 });

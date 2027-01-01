@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Cabecalho } from '../cabecalho.tsx';
+import { INTERVALO_SEM_CHAMADO_MS } from '../configuracao.ts';
 import { formatInstante } from '../formatar.ts';
 import { Icone } from '../icone.tsx';
 import type { ChamadoDaLista, ClienteApi, ErroApi } from '../tipos.ts';
 import { useBusca } from '../use-busca.ts';
+
+const getIntervalo = (): number => INTERVALO_SEM_CHAMADO_MS;
 
 type Props = { api: ClienteApi; menu: ReactNode; onSessaoEncerrada: () => void };
 
@@ -16,7 +19,7 @@ function getTexto(chamados: ChamadoDaLista[] | undefined, erro: ErroApi | null):
 }
 
 export function TelaChamados({ api, menu, onSessaoEncerrada }: Props) {
-  const { dados, erro, recarregar } = useBusca(api.listChamados, { onSessaoEncerrada });
+  const { dados, erro, recarregar } = useBusca(api.listChamados, { onSessaoEncerrada, getIntervalo });
   const chamados = dados?.chamados;
   return (
     <main className="pagina">

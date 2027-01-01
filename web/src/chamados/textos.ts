@@ -12,6 +12,12 @@ const SITUACOES: Record<SituacaoChamado, Situacao> = {
     icone: 'espera',
     cena: 'alerta',
   },
+  falta_concluir: {
+    nome: 'Aprovada, falta concluir',
+    texto: 'Um administrador aprovou, mas a compra ainda não terminou. Se demorar, conclua em Aprovações.',
+    icone: 'espera',
+    cena: 'alerta',
+  },
   precisa_de_uma_pessoa: {
     nome: 'Precisa de uma pessoa',
     texto: 'O agente parou e não vai comprar mais nada sozinho neste chamado.',
@@ -20,7 +26,7 @@ const SITUACOES: Record<SituacaoChamado, Situacao> = {
   },
   aprovacao_vencida: {
     nome: 'Aprovação vencida',
-    texto: 'Ninguém decidiu a tempo. Qualquer pessoa da empresa pode pedir de novo.',
+    texto: 'O prazo acabou antes de a compra terminar. Qualquer pessoa da empresa pode pedir de novo.',
     icone: 'espera',
     cena: 'alerta',
   },
@@ -41,7 +47,7 @@ const SITUACOES: Record<SituacaoChamado, Situacao> = {
 
 const SEM_SITUACAO: Situacao = {
   nome: 'Situação indisponível',
-  texto: 'Não conseguimos conferir as compras agora. As etapas abaixo continuam valendo.',
+  texto: 'Não conseguimos conferir as compras ou as aprovações agora. As etapas abaixo continuam valendo.',
   icone: 'vazio',
   cena: 'vazio',
 };
@@ -71,21 +77,33 @@ const MOTIVOS: Record<string, string> = {
 
 export type Selo = { nome: string; texto: string; icone: NomeIcone; selo: 'espera' | 'certo' | 'problema' | 'neutro' };
 
+const SELOS_DE_ESPERA: Record<NonNullable<CompraChamado['aprovacao']>, Selo> = {
+  pendente: { nome: 'Esperando aprovação', texto: '', icone: 'espera', selo: 'espera' },
+  aprovada: { nome: 'Aprovada, falta concluir', texto: 'Nada foi pago ainda.', icone: 'espera', selo: 'espera' },
+  usada: { nome: 'Aprovada, falta concluir', texto: 'Nada foi pago ainda.', icone: 'espera', selo: 'espera' },
+  recusada: { nome: 'Recusada', texto: 'Uma pessoa recusou a compra.', icone: 'erro', selo: 'problema' },
+  expirada: { nome: 'Aprovação vencida', texto: 'O prazo para decidir acabou. Nada foi pago.', icone: 'espera', selo: 'neutro' },
+  reaberta: { nome: 'Reaberta', texto: 'O agente pode pedir esta compra de novo.', icone: 'espera', selo: 'espera' },
+  indisponivel: {
+    nome: 'Aprovação não conferida',
+    texto: 'Não conseguimos conferir a aprovação agora. Nada foi pago.',
+    icone: 'vazio',
+    selo: 'neutro',
+  },
+};
+
 export function getSeloCompra({ estado, motivo, aprovacao }: CompraChamado): Selo {
   if (estado === 'confirmada') return { nome: 'Paga', texto: '', icone: 'normal', selo: 'certo' };
   if (estado === 'pendente') {
     const texto = 'O pagamento está sendo conferido e não será cobrado de novo.';
     return { nome: 'Conferindo o pagamento', texto, icone: 'carregando', selo: 'espera' };
   }
-  if (aprovacao === 'recusada') return { nome: 'Recusada', texto: 'Uma pessoa recusou a compra.', icone: 'erro', selo: 'problema' };
-  if (estado === 'aguardando_aprovacao' && aprovacao === 'expirada') {
-    return { nome: 'Aprovação vencida', texto: 'O prazo para decidir acabou. Nada foi pago.', icone: 'espera', selo: 'neutro' };
+  if (estado === 'recusada') {
+    if (aprovacao === 'recusada') return SELOS_DE_ESPERA.recusada;
+    return { nome: 'Não concluída', texto: MOTIVOS[motivo] ?? 'Nada foi pago.', icone: 'alerta', selo: 'problema' };
   }
-  if (estado === 'aguardando_aprovacao' && aprovacao !== 'aprovada' && aprovacao !== 'usada') {
-    return { nome: 'Esperando aprovação', texto: MOTIVOS[motivo] ?? '', icone: 'espera', selo: 'espera' };
-  }
-  const nome = estado === 'recusada' ? 'Não concluída' : 'Aprovada, compra não concluída';
-  return { nome, texto: MOTIVOS[motivo] ?? 'Nada foi pago.', icone: 'alerta', selo: 'problema' };
+  const selo = SELOS_DE_ESPERA[aprovacao ?? 'pendente'];
+  return selo.texto ? selo : { ...selo, texto: MOTIVOS[motivo] ?? '' };
 }
 
 const ETAPAS: Record<EtapaChamado['etapa'], string> = {
