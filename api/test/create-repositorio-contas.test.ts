@@ -14,7 +14,7 @@ function createRepositorio(Item: Record<string, unknown> | undefined) {
       return { Item };
     },
   };
-  return { enviados, repositorio: createRepositorioContas(cliente as never, 'contas') };
+  return { enviados, repositorio: createRepositorioContas(cliente as never, { tabela: 'contas', prazoMs: 1000 }) };
 }
 
 test('busca a conta pela empresa e pela pessoa, com o papel mais recente', async () => {
