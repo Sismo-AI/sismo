@@ -1,0 +1,9 @@
+{
+  "eventoId": "cha-0001:retomada:apr-0001",
+  "empresaId": "emp-alimentos-ficticia",
+  "maquinaId": "maq-m204",
+  "chamadoId": "cha-0001",
+  "motivo": "compra_retomada",
+  "chaveCompra": "cha-0001:peca",
+  "estado": "confirmada"
+}

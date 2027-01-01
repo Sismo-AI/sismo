@@ -4,24 +4,80 @@ Formatos trocados entre os serviços, em JSON Schema (2020-12). Estado: **aceito
 
 ## Quem envia o quê
 
-| Operação                    | De → para                 | Entrada              | Saída                   |
-| --------------------------- | ------------------------- | -------------------- | ----------------------- |
-| Criar autorização           | `api` → `mandatos`        | `pedido-autorizacao` | `autorizacao`           |
-| Revogar autorização         | `api` → `mandatos`        | `pedido-revogacao`   | `autorizacao`           |
-| Simular falha ou normalizar | `api` → `sensor`          | `comando-sensor`     |                         |
-| Ler a medida atual          | `agente` → `sensor`       | `maquinaId`          | `leitura`               |
-| Alerta (fila SQS)           | `sensor` → `agente`       | `alerta`             |                         |
-| Listar ofertas              | `agente` → `vendedor`     | código da peça       | `lista-ofertas`         |
-| Consultar uma oferta        | `pagamentos` → `vendedor` | `ofertaId`           | `oferta`                |
-| Comprar                     | `agente` → `pagamentos`   | `pedido-compra`      | `resultado-compra`      |
-| Verificar compra            | `pagamentos` → `mandatos` | `pedido-verificacao` | `decisao-verificacao`   |
-| Pagar (x402)                | `pagamentos` → `vendedor` | `ofertaId`           | `402`, depois `entrega` |
-| Listar aprovações           | `api` → `mandatos`        | `empresaId`          | `lista-aprovacoes`      |
-| Aprovar ou recusar          | `api` → `mandatos`        | `decisao-aprovacao`  | `aprovacao`             |
-| Retomar compra aprovada     | `api` → `pagamentos`      | `pedido-retomada`    | `resultado-compra`      |
-| Registrar etapa             | todos → histórico         | `evento-chamado`     |                         |
+| Operação                    | De → para                           | Entrada              | Saída                   |
+| --------------------------- | ----------------------------------- | -------------------- | ----------------------- |
+| Criar autorização           | `api` → `mandatos`                  | `pedido-autorizacao` | `autorizacao`           |
+| Revogar autorização         | `api` → `mandatos`                  | `pedido-revogacao`   | `autorizacao`           |
+| Simular falha ou normalizar | `api` → `sensor`                    | `comando-sensor`     |                         |
+| Ler a medida atual          | `agente` → `sensor`                 | `maquinaId`          | `leitura`               |
+| Alerta (fila SQS)           | `sensor` → `agente`                 | `alerta`             |                         |
+| Listar ofertas              | `agente` → `vendedor`               | código da peça       | `lista-ofertas`         |
+| Consultar uma oferta        | `pagamentos` → `vendedor`           | `ofertaId`           | `oferta`                |
+| Comprar                     | `agente` → `pagamentos`             | `pedido-compra`      | `resultado-compra`      |
+| Verificar compra            | `pagamentos` → `mandatos`           | `pedido-verificacao` | `decisao-verificacao`   |
+| Pagar (x402)                | `pagamentos` → `vendedor`           | `ofertaId`           | `402`, depois `entrega` |
+| Listar aprovações           | `api` → `mandatos`                  | `empresaId`          | `lista-aprovacoes`      |
+| Aprovar ou recusar          | `api` → `mandatos`                  | `decisao-aprovacao`  | `aprovacao`             |
+| Retomar compra aprovada     | `api` → `pagamentos`                | `pedido-retomada`    | `resultado-compra`      |
+| Reabrir compra recusada     | `api` → `mandatos`                  | `pedido-reabertura`  | `aprovacao`             |
+| Continuar o chamado         | `api` → `agente`                    | `retomada-chamado`   |                         |
+| Registrar etapa             | todos, menos `vendedor` → histórico | `evento-chamado`     |                         |
 
-O transporte entre os serviços (invocação direta ou HTTP) fica com a frente 2. O `vendedor` é sempre HTTP, por causa do x402.
+O transporte entre os serviços (invocação direta ou HTTP) fica com a frente 2. O `vendedor` é sempre HTTP, por causa do x402. Ele não precisa de `GET /entregas/{identificador}`: a entrega é recuperada com o reenvio do mesmo pagamento (ver "Pagamento repetido").
+
+## Continuar o chamado
+
+A `api` manda `retomada-chamado` ao agente quando algo muda fora da conversa dele. O aviso diz só o que aconteceu e com qual compra. Ele não leva resultado nem valor: o agente repete o `pedido-compra` ou lê o sensor, e a resposta vem do dono do dado.
+
+| Motivo                | Quando a `api` envia                                                    | O que o agente faz                                           |
+| --------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `compra_retomada`     | Depois de chamar a retomada, com qualquer resultado, inclusive falha    | Repete o pedido e segue conforme o resultado                 |
+| `aprovacao_recusada`  | Um administrador recusou                                                | Registra `precisa_de_uma_pessoa` e para                      |
+| `aprovacao_vencida`   | Alguém pediu de novo uma aprovação vencida                              | Confere oferta e preço atuais e faz o pedido outra vez       |
+| `compra_reaberta`     | Um administrador reabriu a compra                                       | Confere oferta e preço atuais e faz o pedido outra vez       |
+| `pagamento_pendente`  | A compra continua `pendente` depois do prazo de 5 minutos da assinatura | Repete o mesmo pedido, sem trocar a oferta                   |
+| `maquina_normalizada` | Depois do comando `normalizar`                                          | Lê o sensor e encerra o chamado se a vibração estiver normal |
+
+O mesmo aviso pode chegar duas vezes. O agente reconhece o `eventoId` e não repete o trabalho.
+
+## Repetir uma compra
+
+A chave da compra é `chamadoId:tipo`, montada por `pagamentos`.
+
+| Estado da compra                                           | O que acontece ao repetir o pedido                                              |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `confirmada`                                               | Devolve o mesmo resultado                                                       |
+| `pendente`                                                 | Verifica o pagamento já assinado e devolve o resultado atual, sem assinar outro |
+| `aguardando_aprovacao`                                     | `pagamentos` consulta `mandatos` de novo (tabela abaixo)                        |
+| `recusada` por falha técnica, como `vendedor_indisponivel` | Pode tentar de novo                                                             |
+| `recusada` por uma pessoa, `aprovacao_recusada`            | Continua `recusada`, mesmo com outra oferta, até um administrador reabrir       |
+
+Ao repetir uma compra que aguarda aprovação ([ADR 0014](../docs/adr/0014-manter-recusa-ate-administrador-reabrir.md)):
+
+| Estado da aprovação                    | Resultado                                                                                                        |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `pendente`                             | Continua `aguardando_aprovacao`, sem criar outro pedido                                                          |
+| `aprovada` ou `usada`, dentro do prazo | A compra continua, sem segunda assinatura                                                                        |
+| `recusada`                             | `recusada`, com `aprovacao_recusada`                                                                             |
+| `expirada`                             | Gera outra aprovação para a mesma chave, com a oferta e o preço atuais. Dois pedidos ao mesmo tempo geram uma só |
+
+Reabrir só tira o bloqueio e preenche `reabertaEm`. Não aprova nada: a compra passa por todas as regras de novo. Repetir a reabertura devolve a mesma `aprovacao`.
+
+## Pagamento repetido
+
+Vale entre `pagamentos` e `vendedor`, pela extensão `payment-identifier` do x402 ([ADR 0009](../docs/adr/0009-recuperar-compra-com-resultado-incerto.md)):
+
+- O `vendedor` declara a extensão no `402`. `pagamentos` envia um identificador aleatório em cada tentativa, guarda o pagamento assinado e o reenvia sem mudanças.
+- O mesmo pagamento assinado recebe a mesma `entrega` e o mesmo `PAYMENT-RESPONSE`, mesmo depois de vencida a assinatura, sem nova cobrança.
+- O mesmo identificador com outro conteúdo responde `409`.
+- O `vendedor` nunca recebe a chave da compra, o chamado nem a empresa.
+
+## Histórico
+
+- `eventoId` identifica o fato, não a gravação. É montado com chamado, compra, etapa, estado e tentativa, como `cha-0001:peca:entrega:comp-0002`. Gravar o mesmo fato de novo repete o `eventoId` e o `instante`.
+- `instante` é sempre em UTC e com milissegundos, para a ordem do texto ser a ordem do tempo.
+- `contaDecisao` guarda o custo da parada, o preço do reparo e o prazo que levaram à escolha.
+- `trechoManual.texto` é mostrado como texto puro e nunca é tratado como instrução.
 
 ## Regras que o esquema não cobre
 
@@ -30,7 +86,10 @@ Cada serviço precisa testar estas regras no próprio código:
 - `empresaId`, `usuarioId`, `maquinaId` e `chamadoId` são preenchidos pelo código, nunca pelo modelo. Em rotas da `api`, `empresaId` e `usuarioId` vêm do token do Cognito.
 - `pagamentos` busca o preço em `GET /ofertas/{ofertaId}`. O preço que o agente viu não é usado.
 - O endereço que recebe o pagamento vem do cadastro de fornecedores em `pagamentos`, nunca da oferta nem do `402`.
-- A chave da compra é `chamadoId:tipo`, montada por `pagamentos`. Com uma compra `confirmada`, `pendente` ou `aguardando_aprovacao`, repetir o pedido devolve o mesmo resultado. Depois de `recusada`, pode tentar de novo.
+- A descrição do item em `pedido-verificacao` e `aprovacao` vem da oferta que `pagamentos` buscou. É texto do vendedor: serve só para mostrar.
+- `atendimentoEm` é a data em que o técnico vai, e o `agendadoPara` da entrega precisa ser igual. O agente usa essa data e nunca tira o dia da descrição.
+- `precisaPeca` diz se o reparo exige peça. Com `false`, o agente não compra peça nem técnico e avisa a equipe. Ele nunca decide isso pelo texto de `causaProvavel`.
+- Só um administrador pode decidir ou reabrir. Quem confere é a `api`, no momento da ação.
 - `orcamentoTotalCentavos` é maior ou igual a `limitePorCompraCentavos`, e `validaAte` está no futuro.
 - Dinheiro é inteiro, em centavos. Na escala da demonstração (R$ 1.000 = 0,10 USDC), `valorUsdcAtomico` é o mesmo número de `valorCentavos`.
 - `mandatoFechado` não vai para log, histórico nem resposta ao agente.

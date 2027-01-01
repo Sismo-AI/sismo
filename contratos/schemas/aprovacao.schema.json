@@ -10,6 +10,7 @@
     "chaveCompra",
     "fornecedorId",
     "ofertaId",
+    "descricao",
     "valorCentavos",
     "motivo",
     "criadaEm",
@@ -35,6 +36,9 @@
     "ofertaId": {
       "$ref": "comum.schema.json#/$defs/ofertaId"
     },
+    "descricao": {
+      "$ref": "comum.schema.json#/$defs/descricaoItem"
+    },
     "valorCentavos": {
       "$ref": "comum.schema.json#/$defs/centavos"
     },
@@ -49,6 +53,36 @@
     },
     "estado": {
       "enum": ["pendente", "aprovada", "recusada", "expirada", "usada"]
+    },
+    "motivoRecusa": {
+      "$ref": "comum.schema.json#/$defs/motivoRecusa"
+    },
+    "reabertaEm": {
+      "$ref": "comum.schema.json#/$defs/instante"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "estado": {
+            "enum": ["pendente", "aprovada", "expirada", "usada"]
+          }
+        },
+        "required": ["estado"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": ["motivoRecusa"]
+            },
+            {
+              "required": ["reabertaEm"]
+            }
+          ]
+        }
+      }
+    }
+  ]
 }

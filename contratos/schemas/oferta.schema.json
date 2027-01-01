@@ -15,9 +15,7 @@
       "$ref": "comum.schema.json#/$defs/tipoCompra"
     },
     "descricao": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 300
+      "$ref": "comum.schema.json#/$defs/descricaoItem"
     },
     "precoCentavos": {
       "$ref": "comum.schema.json#/$defs/centavos"
@@ -33,6 +31,9 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 40
+    },
+    "atendimentoEm": {
+      "$ref": "comum.schema.json#/$defs/instante"
     }
   },
   "allOf": [
@@ -47,6 +48,38 @@
       },
       "then": {
         "required": ["codigoPeca"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "tecnico"
+          }
+        },
+        "required": ["tipo"]
+      },
+      "then": {
+        "required": ["atendimentoEm"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "enum": ["diagnostico", "peca"]
+          }
+        },
+        "required": ["tipo"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": ["atendimentoEm"]
+            }
+          ]
+        }
       }
     }
   ]

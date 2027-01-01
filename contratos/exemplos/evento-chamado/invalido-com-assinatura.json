@@ -1,9 +1,12 @@
 {
+  "eventoId": "cha-0001:peca:pagamento:1",
   "chamadoId": "cha-0001",
   "empresaId": "emp-alimentos-ficticia",
-  "instante": "2026-12-29T12:00:00Z",
+  "maquinaId": "maq-m204",
+  "instante": "2026-12-29T12:04:00.000Z",
   "origem": "pagamentos",
   "etapa": "pagamento",
   "descricao": "Pagamento enviado",
+  "chaveCompra": "cha-0001:peca",
   "assinatura": "nao-pode"
 }

@@ -14,11 +14,13 @@ As frentes 1 a 6 só andam em paralelo com os formatos combinados.
 - O pedido de compra do agente leva fornecedor e oferta. Não leva valor, destinatário, autorização nem chave de compra.
 - `mandatos` é dono das autorizações e aprovações. `pagamentos` é dono das compras, do saldo gasto e reservado e do cadastro de endereços dos fornecedores.
 - Dinheiro trafega em centavos inteiros.
+- O aviso para continuar um chamado leva só identificadores e o motivo. O agente repete o pedido e recebe o resultado do dono do dado (acrescentado em 2027-01-01, na #35).
 
 ## Alternativas consideradas
 
 - **Tipos em TypeScript:** `mandatos` e `agente` são em Python.
 - **Agente envia o preço:** o modelo passaria a influenciar o valor pago.
+- **Avisar o agente já com o resultado da compra:** o agente confiaria em uma cópia, que pode estar velha.
 - **`mandatos` controla o saldo:** a contabilidade ficaria dividida entre dois serviços.
 
 ## Consequências
