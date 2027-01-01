@@ -16,6 +16,8 @@ export type Maquina = {
   maquinaId: string;
 };
 
+export type MaquinaCadastrada = Maquina & { nome: string };
+
 export type Leitura = Maquina & {
   medidoEm: string;
   medida: { grandeza: 'vibracao_rms_mm_s'; valor: number; limiteNormal: number };
@@ -42,7 +44,7 @@ export type Dependencias = {
   verifyToken: VerificadorToken;
   contas: RepositorioContas;
   sensor: ServicoSensor;
-  maquinas: Maquina[];
+  maquinas: MaquinaCadastrada[];
   origemDaTela: string;
   prazoServicoMs: number;
   writeRegistro: (registro: Registro) => void;

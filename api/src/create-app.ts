@@ -1,6 +1,5 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { findDaEmpresa } from './find-da-empresa.ts';
 import { readPainel } from './read-painel.ts';
 import { requireLogin } from './require-acesso.ts';
 import { respondErro } from './respond-erro.ts';
@@ -8,7 +7,7 @@ import type { Ambiente, Dependencias } from './tipos.ts';
 import { getTipoErro } from './write-registro.ts';
 
 export function createApp(dependencias: Dependencias): Hono<Ambiente> {
-  const { maquinas, origemDaTela, writeRegistro } = dependencias;
+  const { origemDaTela, writeRegistro } = dependencias;
   const app = new Hono<Ambiente>();
 
   app.onError((erro, contexto) => {
@@ -25,11 +24,7 @@ export function createApp(dependencias: Dependencias): Hono<Ambiente> {
     return contexto.json({ nome, email, papel });
   });
 
-  app.get('/painel', async (contexto) => {
-    const conta = contexto.get('conta');
-    const maquina = maquinas.find((item) => findDaEmpresa(item, conta));
-    return maquina ? contexto.json(await readPainel(maquina, dependencias)) : respondErro(contexto, 'nao_encontrado');
-  });
+  app.get('/painel', async (contexto) => contexto.json(await readPainel(contexto.get('conta'), dependencias)));
 
   return app;
 }

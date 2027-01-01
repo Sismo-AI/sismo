@@ -15,12 +15,12 @@ O token precisa trazer a empresa em `custom:empresaId`. Papéis: `administrador`
 
 ## Rotas
 
-| Rota          | Quem pode | Resposta                                                             |
-| ------------- | --------- | -------------------------------------------------------------------- |
-| `GET /conta`  | Todos     | `{ nome, email, papel }`, para a tela montar o menu                  |
-| `GET /painel` | Todos     | `{ maquinaId, leitura }`. A última hora e o chamado entram com a #46 |
+| Rota          | Quem pode | Resposta                                                                                                                  |
+| ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `GET /conta`  | Todos     | `{ nome, email, papel }`, para a tela montar o menu                                                                       |
+| `GET /painel` | Todos     | `{ maquinas: [{ maquinaId, nome, leitura }] }`, só com as máquinas da empresa. A última hora e o chamado entram com a #46 |
 
-Cada parte do painel vem como `{ estado: "disponivel", dados }` ou `{ estado: "indisponivel" }`. Assim, um serviço fora do ar ou lento não derruba a tela: depois de `prazoServicoMs`, a parte dele fica indisponível.
+Cada parte do painel vem como `{ estado: "disponivel", dados }` ou `{ estado: "indisponivel" }`. Assim, um serviço fora do ar ou lento não derruba a tela nem as outras máquinas: depois de `prazoServicoMs`, a parte dele fica indisponível.
 
 ## Erros
 

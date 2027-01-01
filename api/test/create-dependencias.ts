@@ -1,11 +1,17 @@
 import { createApp } from '../src/create-app.ts';
-import type { Conta, Dependencias, Leitura, Maquina, Registro } from '../src/tipos.ts';
+import type { Conta, Dependencias, Leitura, Maquina, MaquinaCadastrada, Registro } from '../src/tipos.ts';
 import { createToken, verifyToken } from './create-tokens.ts';
 import { readContrato } from './load-contratos.ts';
 
 export const ORIGEM = 'https://tela.exemplo';
 export const maquina: Maquina = { empresaId: 'emp-alimentos-ficticia', maquinaId: 'maq-m204' };
 export const maquinaDeOutraEmpresa: Maquina = { empresaId: 'emp-outra', maquinaId: 'maq-outra' };
+export const segundaMaquina: Maquina = { ...maquina, maquinaId: 'maq-b110' };
+
+export const MAQUINAS: MaquinaCadastrada[] = [
+  { ...maquina, nome: 'Motor M-204' },
+  { ...maquinaDeOutraEmpresa, nome: 'Prensa' },
+];
 
 export const CONTAS: Conta[] = [
   { empresaId: 'emp-alimentos-ficticia', usuarioId: 'usu-ana', nome: 'Ana', email: 'ana@exemplo.com', papel: 'administrador' },
@@ -33,7 +39,7 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
         return { ...exemplo, ...pedido };
       },
     },
-    maquinas: [maquina, maquinaDeOutraEmpresa],
+    maquinas: MAQUINAS,
     origemDaTela: ORIGEM,
     prazoServicoMs: 1000,
     writeRegistro: (registro) => registros.push(registro),
