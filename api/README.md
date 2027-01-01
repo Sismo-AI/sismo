@@ -2,7 +2,7 @@
 
 Porta de entrada da tela. Confere quem é a pessoa, de qual empresa ela é e o que pode fazer, antes de falar com os outros serviços.
 
-Estado: base pronta no código, com os outros serviços simulados nos testes. A entrada da Lambda e os clientes reais entram na ligação com a AWS, e as tabelas e o Cognito ficam com a frente 2 ([plano](../specs/06-tela-api/plan.md)).
+Estado: pronta para subir na AWS com login, contas e leitura do sensor. Os outros serviços aparecem como indisponíveis até a ligação final ([plano](../specs/06-tela-api/plan.md), passo 10).
 
 ## Como uma requisição passa
 
@@ -70,6 +70,30 @@ Toda resposta de erro tem o formato `{ erro, mensagem }`. A mensagem pode ser mo
 | `aprovacao_vencida`, `aprovacao_substituida`, `acao_indisponivel`  | 409    | A compra mudou desde que a tela foi aberta                                             |
 | `servico_indisponivel`                                             | 503    | Um serviço sem o qual a ação não pode continuar não respondeu                          |
 | `erro_interno`                                                     | 500    | Falha inesperada. O detalhe fica só no registro do serviço                             |
+
+## Publicar na AWS
+
+A entrada é `handler`, em `src/handler.ts`. Ela recebe o evento HTTP do API Gateway ou do endereço da própria função. A frente 2 cria a função, e estas são as configurações dela:
+
+| Variável                     | O que é                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| `COGNITO_USER_POOL_ID`       | Grupo de usuários do Cognito                                                                       |
+| `COGNITO_CLIENT_ID`          | Cliente da tela no Cognito, sem segredo                                                            |
+| `CONTAS_TABELA_NOME`         | Tabela de contas, com partição `empresaId` e ordenação `usuarioId`                                 |
+| `SENSOR_LEITURA_FUNCAO_NOME` | Função de leitura do sensor                                                                        |
+| `TELA_ORIGEM`                | Endereço da tela, sem barra no fim, como `https://tela.exemplo`                                    |
+| `MAQUINAS`                   | Lista JSON: `[{"empresaId":"emp-alimentos-ficticia","maquinaId":"maq-m204","nome":"Motor M-204"}]` |
+
+Se faltar alguma, a função não sobe, e o registro diz quais são, sem mostrar valores.
+
+Permissões mínimas, além de gravar os próprios registros:
+
+- `dynamodb:GetItem` só na tabela de contas
+- `lambda:InvokeFunction` só na função de leitura do sensor
+
+Use 29 segundos como prazo da função: a tela espera até 28 por uma decisão, e o API Gateway corta em 30.
+
+O pacote tem dependências e é escrito em TypeScript, então precisa ser montado em um arquivo só antes de subir, no formato ESM.
 
 ## Acrescentar uma rota
 
