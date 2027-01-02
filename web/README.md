@@ -63,6 +63,13 @@ O pacote publicado sem as três variáveis mostra só um aviso de que falta conf
 - Compra paga ou recusada mostra "Avisar o agente de novo". Ele repete a mesma decisão, sem cobrar outra vez, para o chamado não ficar parado se o aviso se perdeu.
 - Sem resposta, a tela pede para conferir antes de repetir. Ela não diz que falhou, porque a compra pode ter acontecido.
 
+## Como a barra de demonstração se comporta
+
+- Só aparece para contas de desenvolvedor e com a demonstração ligada na `api`, que confere as duas regras de novo em cada ação.
+- Troca o cenário, simula a falha e normaliza a máquina. Não muda limite, aprovação nem pagamento.
+- O cenário só aparece escolhido depois que a `api` confirma. Ao recarregar a página, nenhum aparece escolhido, porque o `vendedor` não informa o atual.
+- Para testar no computador, entre com `davi@sismo.exemplo`.
+
 A sessão vale só na aba aberta e termina ao fechar a aba ([ADR 0017](../docs/adr/0017-entrar-pela-tela-com-amplify-auth.md)).
 
 ## Pastas

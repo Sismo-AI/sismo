@@ -172,3 +172,12 @@ test('a lista de chamados simulada passa na conferência', async () => {
   if ('erro' in resposta) throw new Error(resposta.erro);
   expect(await createApi(async () => Response.json(resposta.dados)).api.listChamados()).toEqual(resposta);
 });
+
+test('os comandos da demonstração vão no formato esperado, e resposta estranha não vira sucesso', async () => {
+  const { api, buscar } = createApi(async () => Response.json({ resultado: 'alerta_enviado', chamadoId: 'cha-0001' }));
+  expect(await api.runComando('simular_falha')).toMatchObject({ dados: { resultado: 'alerta_enviado' } });
+  expect(buscar.mock.calls[0]?.[0]).toBe('https://api.exemplo/demonstracao/maquina');
+  expect(buscar.mock.calls[0]?.[1]?.body).toBe('{"acao":"simular_falha"}');
+  expect(await api.changeCenario('compra_bloqueada')).toEqual({ erro: 'indisponivel' });
+  expect(buscar.mock.calls[1]?.[1]?.body).toBe('{"cenario":"compra_bloqueada"}');
+});

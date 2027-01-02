@@ -13,7 +13,12 @@ const VARIAVEIS = [
   'MAQUINAS',
 ] as const;
 
-type Variavel = (typeof VARIAVEIS)[number];
+const VARIAVEIS_DEMONSTRACAO = ['DEMONSTRACAO_MAQUINA_ID', 'SENSOR_COMANDO_FUNCAO_NOME', 'VENDEDOR_CENARIO_FUNCAO_NOME'] as const;
+
+type Variavel = (typeof VARIAVEIS)[number] | (typeof VARIAVEIS_DEMONSTRACAO)[number];
+type Leitor = (nome: Variavel) => string;
+
+export type ConfiguracaoDemonstracao = { maquinaId: string; funcaoComando: string; funcaoCenario: string };
 
 export type Configuracao = {
   userPoolId: string;
@@ -22,6 +27,7 @@ export type Configuracao = {
   funcaoLeitura: string;
   origemDaTela: string;
   maquinas: MaquinaCadastrada[];
+  demonstracao: ConfiguracaoDemonstracao | null;
 };
 
 function toMaquina(valor: unknown): MaquinaCadastrada | null {
@@ -62,16 +68,32 @@ function readUserPoolId(texto: string): string {
   return texto;
 }
 
-export function readConfiguracao(ambiente: Record<string, string | undefined>): Configuracao {
-  const faltando = VARIAVEIS.filter((nome) => !ambiente[nome]?.trim());
+function requireVariaveis(nomes: readonly Variavel[], read: Leitor): void {
+  const faltando = nomes.filter((nome) => !read(nome));
   if (faltando.length > 0) throw new Error(`Configure as variáveis de ambiente: ${faltando.join(', ')}.`);
-  const read = (nome: Variavel): string => ambiente[nome]?.trim() ?? '';
+}
+
+function readDemonstracao(read: Leitor, maquinas: MaquinaCadastrada[]): ConfiguracaoDemonstracao | null {
+  if (VARIAVEIS_DEMONSTRACAO.every((nome) => !read(nome))) return null;
+  requireVariaveis(VARIAVEIS_DEMONSTRACAO, read);
+  const maquinaId = read('DEMONSTRACAO_MAQUINA_ID');
+  if (!maquinas.some((maquina) => maquina.maquinaId === maquinaId)) {
+    throw new Error('DEMONSTRACAO_MAQUINA_ID precisa ser uma das máquinas de MAQUINAS.');
+  }
+  return { maquinaId, funcaoComando: read('SENSOR_COMANDO_FUNCAO_NOME'), funcaoCenario: read('VENDEDOR_CENARIO_FUNCAO_NOME') };
+}
+
+export function readConfiguracao(ambiente: Record<string, string | undefined>): Configuracao {
+  const read: Leitor = (nome) => ambiente[nome]?.trim() ?? '';
+  requireVariaveis(VARIAVEIS, read);
+  const maquinas = readMaquinas(read('MAQUINAS'));
   return {
     userPoolId: readUserPoolId(read('COGNITO_USER_POOL_ID')),
     clientId: read('COGNITO_CLIENT_ID'),
     tabelaContas: read('CONTAS_TABELA_NOME'),
     funcaoLeitura: read('SENSOR_LEITURA_FUNCAO_NOME'),
     origemDaTela: readOrigem(read('TELA_ORIGEM')),
-    maquinas: readMaquinas(read('MAQUINAS')),
+    maquinas,
+    demonstracao: readDemonstracao(read, maquinas),
   };
 }

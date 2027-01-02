@@ -28,6 +28,9 @@ O token precisa trazer a empresa em `custom:empresaId`. Papéis: `administrador`
 | `POST /aprovacoes/{id}/decisao`       | Administrador | Aprova ou recusa. Aprovar também retoma a compra                                                     |
 | `POST /aprovacoes/{id}/pedir-de-novo` | Todos         | Avisa o agente para conferir o preço e pedir de novo uma aprovação vencida                           |
 | `POST /aprovacoes/{id}/reabrir`       | Administrador | Reabre uma compra recusada e avisa o agente                                                          |
+| `GET /demonstracao`                   | Desenvolvedor | `{ maquinaNome }`. Responde 404 com a demonstração desligada                                         |
+| `POST /demonstracao/cenario`          | Desenvolvedor | Troca o cenário no `vendedor`                                                                        |
+| `POST /demonstracao/maquina`          | Desenvolvedor | Simula a falha ou normaliza a máquina da demonstração                                                |
 
 Cada parte do painel vem como `{ estado: "disponivel", dados }` ou `{ estado: "indisponivel" }`. Assim, um serviço fora do ar ou lento não derruba a tela nem as outras máquinas: depois de `prazoServicoMs`, a parte dele fica indisponível.
 
@@ -63,11 +66,14 @@ Toda resposta de erro tem o formato `{ erro, mensagem }`. A mensagem pode ser mo
 | `token_invalido`                                                   | 401    | Sem token, vencido, de outro aplicativo ou sem empresa                                 |
 | `conta_sem_acesso`                                                 | 403    | O login é válido, mas não há conta na tabela                                           |
 | `sem_permissao`                                                    | 403    | A ação exige administrador                                                             |
+| `so_desenvolvedor`                                                 | 403    | A rota é da demonstração                                                               |
 | `pedido_invalido`                                                  | 400    | Corpo que não é JSON, campo faltando, valor fora do formato ou fornecedor sem cadastro |
 | `limite_maior_que_orcamento`, `sem_fornecedor`, `validade_passada` | 400    | Limites recusados                                                                      |
 | `nao_encontrado`                                                   | 404    | Não existe ou é de outra empresa                                                       |
 | `ja_aprovada`, `ja_recusada`                                       | 409    | Outra pessoa decidiu o contrário antes                                                 |
 | `aprovacao_vencida`, `aprovacao_substituida`, `acao_indisponivel`  | 409    | A compra mudou desde que a tela foi aberta                                             |
+| `envio_falhou`                                                     | 409    | A máquina está em falha, mas o alerta não chegou ao agente. Repetir envia o mesmo      |
+| `estado_mudou`                                                     | 409    | Dois comandos chegaram juntos ao sensor                                                |
 | `servico_indisponivel`                                             | 503    | Um serviço sem o qual a ação não pode continuar não respondeu                          |
 | `erro_interno`                                                     | 500    | Falha inesperada. O detalhe fica só no registro do serviço                             |
 
@@ -84,12 +90,20 @@ A entrada é `handler`, em `src/handler.ts`. Ela recebe o evento HTTP do API Gat
 | `TELA_ORIGEM`                | Endereço da tela, sem barra no fim, como `https://tela.exemplo`                                    |
 | `MAQUINAS`                   | Lista JSON: `[{"empresaId":"emp-alimentos-ficticia","maquinaId":"maq-m204","nome":"Motor M-204"}]` |
 
+A demonstração fica desligada até estas três serem configuradas juntas:
+
+| Variável                       | O que é                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| `DEMONSTRACAO_MAQUINA_ID`      | Máquina em que a barra de demonstração age. Precisa estar em `MAQUINAS` |
+| `SENSOR_COMANDO_FUNCAO_NOME`   | Função de comando do sensor                                             |
+| `VENDEDOR_CENARIO_FUNCAO_NOME` | Função do `vendedor` que troca o cenário                                |
+
 Se faltar alguma, a função não sobe, e o registro diz quais são, sem mostrar valores.
 
 Permissões mínimas, além de gravar os próprios registros:
 
 - `dynamodb:GetItem` só na tabela de contas
-- `lambda:InvokeFunction` só na função de leitura do sensor
+- `lambda:InvokeFunction` só na função de leitura do sensor e, com a demonstração ligada, nas de comando e de cenário
 
 Use 29 segundos como prazo da função: a tela espera até 28 por uma decisão, e o API Gateway corta em 30.
 

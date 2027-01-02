@@ -34,9 +34,18 @@ export type RepositorioContas = {
   getConta: (identidade: Identidade) => Promise<Conta | null>;
 };
 
+export type AcaoSensor = 'simular_falha' | 'normalizar';
+
+export type CenarioDemonstracao = 'reparo_concluido' | 'compra_bloqueada' | 'confirmacao_perdida';
+
 export type ServicoSensor = {
   readLeitura: (maquina: Maquina) => Promise<unknown>;
   listLeituras: (maquina: Maquina) => Promise<unknown>;
+  runComando: (comando: Maquina & { acao: AcaoSensor }) => Promise<unknown>;
+};
+
+export type ServicoVendedor = {
+  changeCenario: (pedido: { cenario: CenarioDemonstracao }) => Promise<unknown>;
 };
 
 export type Fornecedor = { fornecedorId: string; nome: string };
@@ -138,6 +147,8 @@ export type Dependencias = {
   mandatos: ServicoMandatos;
   pagamentos: ServicoPagamentos;
   agente: ServicoAgente;
+  vendedor: ServicoVendedor;
+  demonstracao: { maquinaId: string } | null;
   maquinas: MaquinaCadastrada[];
   origemDaTela: string;
   prazoServicoMs: number;

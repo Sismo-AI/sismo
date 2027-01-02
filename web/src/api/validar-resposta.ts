@@ -3,10 +3,13 @@ import type {
   Aprovacao,
   Autorizacao,
   AvisoAgente,
+  CenarioDemonstracao,
   Chamado,
   ChamadoAberto,
   ChamadoDaLista,
   CompraChamado,
+  Demonstracao,
+  ResultadoComando,
   Conta,
   EstadoAprovacao,
   EtapaChamado,
@@ -60,6 +63,9 @@ const ETAPAS: EtapaChamado['etapa'][] = [
 const ESTADOS_APROVACAO: NonNullable<CompraChamado['aprovacao']>[] = [...ESTADOS, 'reaberta', 'indisponivel'];
 const TIPOS: CompraChamado['tipo'][] = ['diagnostico', 'peca', 'tecnico'];
 const ESTADOS_COMPRA: CompraChamado['estado'][] = ['confirmada', 'pendente', 'recusada', 'aguardando_aprovacao'];
+
+const CENARIOS: CenarioDemonstracao[] = ['reparo_concluido', 'compra_bloqueada', 'confirmacao_perdida'];
+const RESULTADOS: ResultadoComando['resultado'][] = ['alerta_enviado', 'alerta_ja_enviado', 'normalizada', 'ja_normal'];
 
 const isUmDe = <T>(opcoes: T[], dado: unknown): boolean => opcoes.some((opcao) => opcao === dado);
 const isCampos = (dado: unknown): dado is Campos => typeof dado === 'object' && dado !== null;
@@ -218,3 +224,9 @@ export const isChamado = (dado: unknown): dado is Chamado =>
   isParteDe(isSituacaoChamado)((dado as Campos).situacao) &&
   isListaDe(isEtapa)((dado as Campos).etapas) &&
   isParteDe(isListaDe(isCompraChamado))((dado as Campos).compras);
+
+export const isDemonstracao = (dado: unknown): dado is Demonstracao => isCampos(dado) && isTexto(dado.maquinaNome);
+
+export const isCenario = (dado: unknown): dado is { cenario: CenarioDemonstracao } => isCampos(dado) && isUmDe(CENARIOS, dado.cenario);
+
+export const isResultadoComando = (dado: unknown): dado is ResultadoComando => isCampos(dado) && isUmDe(RESULTADOS, dado.resultado);
