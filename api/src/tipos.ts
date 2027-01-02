@@ -194,7 +194,7 @@ export type Dependencias = {
   writeRegistro: (registro: Registro) => void;
 };
 
-export type DependenciasChat = Pick<Dependencias, 'conversa' | 'prazoServicoMs' | 'writeRegistro'> & {
+export type DependenciasChat = Pick<Dependencias, 'conversa' | 'prazoServicoMs' | 'getAgora' | 'writeRegistro'> & {
   agente: { answerChat: (chamada: { tipo: 'chat'; dados: MensagemChat }) => Promise<unknown> };
 };
 

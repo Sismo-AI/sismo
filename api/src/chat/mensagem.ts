@@ -4,6 +4,7 @@ import { isObjeto, isTexto } from '../validar.ts';
 
 export const PRAZO_AGENTE_MS = 90_000;
 export const ESPERA_MAXIMA_MS = 120_000;
+export const ATRASO_MAXIMO_MS = ESPERA_MAXIMA_MS - PRAZO_AGENTE_MS;
 export const MAXIMO_PERGUNTA = 500;
 export const MAXIMO_RESPOSTA = 2_000;
 

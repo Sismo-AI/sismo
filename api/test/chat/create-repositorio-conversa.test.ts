@@ -34,8 +34,13 @@ test('a conversa é lida inteira, só da empresa e do chamado pedidos', async ()
   );
   const lidas = await conversa.listMensagens({ empresaId: maquina.empresaId, chamadoId: 'cha-0001' });
   assert.deepEqual(lidas, [mensagem, { ...mensagem, mensagemId: 'msg-0002', estado: 'respondida', resposta: 'Olá' }]);
-  assert.deepEqual(enviados[0]?.ExpressionAttributeValues, { ':empresa': maquina.empresaId, ':chamado': 'cha-0001#' });
-  assert.deepEqual(enviados[1]?.ExclusiveStartKey, Key);
+  const consulta = {
+    TableName: 'conversas',
+    KeyConditionExpression: 'empresaId = :empresa AND begins_with(chave, :chamado)',
+    ExpressionAttributeValues: { ':empresa': maquina.empresaId, ':chamado': 'cha-0001#' },
+    ConsistentRead: true,
+  };
+  assert.deepEqual(enviados, [consulta, { ...consulta, ExclusiveStartKey: Key }]);
 });
 
 test('gravar não sobrescreve mensagem que já existe', async () => {
@@ -51,20 +56,37 @@ test('gravar não sobrescreve mensagem que já existe', async () => {
 test('reenviar, responder e marcar falha só valem se a mensagem ainda estiver como foi lida', async () => {
   const { conversa, enviados } = createRepositorio(recusar, recusar, recusar);
   const resultados = [
-    await conversa.restartMensagem(mensagem, '2026-12-29T12:20:00.000Z'),
+    await conversa.restartMensagem({ ...mensagem, estado: 'falhou' }, '2026-12-29T12:20:00.000Z'),
     await conversa.saveResposta(mensagem, 'Olá'),
     await conversa.markFalhou(mensagem),
   ];
   assert.deepEqual(resultados, [false, false, false]);
-  assert.deepEqual(
-    enviados.map(({ ConditionExpression }) => ConditionExpression),
-    [
-      'estado = :estado AND tentativaEm = :anterior',
-      'attribute_exists(chave) AND estado <> :respondida',
-      'estado = :processando AND tentativaEm = :tentativa',
-    ],
-  );
-  assert.ok(enviados.every((enviado) => JSON.stringify(enviado.Key) === JSON.stringify(Key)));
+  const comum = { TableName: 'conversas', Key };
+  assert.deepEqual(enviados, [
+    {
+      ...comum,
+      UpdateExpression: 'SET estado = :processando, tentativaEm = :nova',
+      ConditionExpression: 'estado = :estado AND tentativaEm = :anterior',
+      ExpressionAttributeValues: {
+        ':processando': 'processando',
+        ':nova': '2026-12-29T12:20:00.000Z',
+        ':estado': 'falhou',
+        ':anterior': mensagem.tentativaEm,
+      },
+    },
+    {
+      ...comum,
+      UpdateExpression: 'SET estado = :respondida, resposta = :resposta',
+      ConditionExpression: 'attribute_exists(chave) AND estado <> :respondida',
+      ExpressionAttributeValues: { ':respondida': 'respondida', ':resposta': 'Olá' },
+    },
+    {
+      ...comum,
+      UpdateExpression: 'SET estado = :falhou',
+      ConditionExpression: 'estado = :processando AND tentativaEm = :tentativa',
+      ExpressionAttributeValues: { ':falhou': 'falhou', ':processando': 'processando', ':tentativa': mensagem.tentativaEm },
+    },
+  ]);
 });
 
 test('falha da tabela e item incompleto não viram resposta normal', async () => {

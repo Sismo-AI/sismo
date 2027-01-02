@@ -2,7 +2,7 @@ import { callServico } from '../call-servico.ts';
 import type { DependenciasChat, MensagemChat, MensagemGuardada, PedidoResposta } from '../tipos.ts';
 import { isObjeto, isTexto } from '../validar.ts';
 import { callConversa } from './call-conversa.ts';
-import { isTextoAte, MAXIMO_RESPOSTA, PRAZO_AGENTE_MS, sortMensagens } from './mensagem.ts';
+import { ATRASO_MAXIMO_MS, isTextoAte, MAXIMO_RESPOSTA, PRAZO_AGENTE_MS, sortMensagens } from './mensagem.ts';
 
 const MAXIMO_ANTERIORES = 10;
 
@@ -39,11 +39,15 @@ function toTextoResposta(resposta: unknown, mensagemId: string): string | null {
 }
 
 export async function answerMensagem(pedido: PedidoResposta, dependencias: DependenciasChat): Promise<void> {
-  const { conversa, agente } = dependencias;
+  const { conversa, agente, getAgora } = dependencias;
   const { tentativaEm, ...chave } = pedido;
   const mensagens = await callConversa('listar_mensagens', () => conversa.listMensagens(chave), dependencias);
   const mensagem = mensagens.find(({ mensagemId }) => mensagemId === chave.mensagemId);
   if (!mensagem || mensagem.estado !== 'processando' || mensagem.tentativaEm !== tentativaEm) return;
+  if (getAgora().getTime() - Date.parse(tentativaEm) >= ATRASO_MAXIMO_MS) {
+    await callConversa('marcar_falha', () => conversa.markFalhou(pedido), dependencias);
+    return;
+  }
   const { empresaId, chamadoId, mensagemId, maquinaId, usuarioId, texto } = mensagem;
   const dados = { mensagemId, empresaId, usuarioId, maquinaId, chamadoId, texto, anteriores: listAnteriores(mensagens, mensagem) };
   const resposta = await callServico(

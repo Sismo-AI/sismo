@@ -44,5 +44,6 @@ export const createDependenciasChat = (
   conversa: createRepositorioConversa(banco, { tabela: tabelaConversas, prazoMs: PRAZO_SERVICO_MS }),
   agente: { answerChat: rejectNaoLigado },
   prazoServicoMs: PRAZO_SERVICO_MS,
+  getAgora: () => new Date(),
   writeRegistro,
 });

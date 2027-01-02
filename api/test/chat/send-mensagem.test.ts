@@ -119,3 +119,10 @@ test('sem a tabela de conversas ou o histórico, a resposta é serviço indispon
   const semHistorico = createChat({ historico: { listEventos: foraDoAr } });
   assert.deepEqual(await readErro(await semHistorico.app.request(ROTA, enviar('usu-ana', pergunta))), [503, 'servico_indisponivel']);
 });
+
+test('a conversa vem da mensagem mais antiga para a mais nova', async () => {
+  const nova = guardada({ mensagemId: 'msg-0000', criadaEm: '2026-12-29T12:09:50.000Z' });
+  const { app } = createChat({ conversa: createConversaNaMemoria([nova, guardada()]) });
+  const ids = (await readLista(await app.request(ROTA, loginComo('usu-ana')))).map(({ mensagemId }) => mensagemId);
+  assert.deepEqual(ids, ['msg-0001', 'msg-0000']);
+});

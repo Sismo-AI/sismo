@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answerMensagem, toPedidoResposta } from '../../src/chat/answer-mensagem.ts';
+import { ESPERA_MAXIMA_MS, PRAZO_AGENTE_MS } from '../../src/chat/mensagem.ts';
 import type { MensagemGuardada, PedidoResposta, Registro } from '../../src/tipos.ts';
 import { maquina } from '../create-dependencias.ts';
 import { createValidador, readContrato } from '../load-contratos.ts';
@@ -33,6 +34,7 @@ async function responder(
   resposta: () => Promise<unknown>,
   mensagens: MensagemGuardada[] = [atual],
   mudancas: Partial<PedidoResposta> = {},
+  agora = TENTATIVA,
 ) {
   const enviados: { tipo: string; dados: { texto: string; anteriores: { texto: string }[] } }[] = [];
   const registros: Registro[] = [];
@@ -47,7 +49,8 @@ async function responder(
           return resposta();
         },
       },
-      prazoServicoMs: 1000,
+      prazoServicoMs: 20,
+      getAgora: () => new Date(agora),
       writeRegistro: (registro) => registros.push(registro),
     },
   );
@@ -115,4 +118,17 @@ test('mensagem já respondida, de outra tentativa ou inexistente não chama o ag
 test('pedido incompleto não passa da entrada', () => {
   assert.deepEqual(toPedidoResposta({ ...pedido, extra: 1 }), pedido);
   for (const evento of [null, {}, { ...pedido, empresaId: '' }]) assert.throws(() => toPedidoResposta(evento));
+});
+
+test('pedido entregue com atraso vira falha sem chamar o agente', async () => {
+  const { enviados, guardada } = await responder(explicacao, [atual], {}, '2026-12-29T12:10:30.000Z');
+  assert.deepEqual([enviados.length, guardada?.estado], [0, 'falhou']);
+  const noPrazo = await responder(explicacao, [atual], {}, '2026-12-29T12:10:29.000Z');
+  assert.equal(noPrazo.guardada?.estado, 'respondida');
+});
+
+test('o agente tem mais tempo que os outros serviços, e a tela espera mais que ele', async () => {
+  const devagar = () => new Promise((resolve) => setTimeout(() => resolve(explicacao()), 60));
+  assert.equal((await responder(devagar)).guardada?.estado, 'respondida');
+  assert.ok(ESPERA_MAXIMA_MS > PRAZO_AGENTE_MS);
 });

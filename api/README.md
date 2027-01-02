@@ -149,7 +149,8 @@ A função que responde o chat é montada do mesmo jeito, a partir de `src/handl
 - **Variável:** só `CONVERSAS_TABELA_NOME`.
 - **Permissões:** `dynamodb:Query` e `UpdateItem` na tabela de conversas. A chamada ao agente entra na ligação final.
 - **Prazo:** 110 segundos. Ela espera o agente por 90.
-- **Repetição automática:** 0 em `MaximumRetryAttempts`. Quem decide reenviar é a pessoa.
+- **Chamada assíncrona:** 0 em `MaximumRetryAttempts` e 60 em `MaximumEventAgeInSeconds`. Quem decide reenviar é a pessoa.
+- **Entrega atrasada:** um pedido que chega mais de 30 segundos depois vira falha sem chamar o agente. Assim, nada é executado depois de a tela mostrar "Não consegui responder".
 
 Sem `--main-fields`, a função não sobe. Não use `--minify`: ele troca os nomes dos erros que aparecem nos registros.
 

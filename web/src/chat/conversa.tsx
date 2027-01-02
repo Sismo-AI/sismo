@@ -18,7 +18,7 @@ export function Conversa({ api, chamadoId, onSessaoEncerrada }: Props) {
   const buscar = useCallback(() => api.listMensagens(chamadoId), [api, chamadoId]);
   const { dados, erro, recarregar } = useBusca(buscar, { onSessaoEncerrada, getIntervalo });
   const [texto, setTexto] = useState('');
-  const [incerta, setIncerta] = useState<Envio | null>(null);
+  const [incertas, setIncertas] = useState<Envio[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState('');
   const campoId = useId();
@@ -27,28 +27,33 @@ export function Conversa({ api, chamadoId, onSessaoEncerrada }: Props) {
     setAviso('');
     setEnviando(true);
     const resposta = await api.sendMensagem(chamadoId, envio);
-    if ('erro' in resposta) {
-      if (resposta.erro === 'sessao_encerrada') {
-        onSessaoEncerrada();
-        return false;
-      }
-      setIncerta(resposta.erro === 'indisponivel' ? envio : null);
-      setAviso(resposta.erro === 'indisponivel' ? SEM_RESPOSTA : (resposta.mensagem ?? 'Não foi possível enviar a mensagem.'));
-    } else {
-      setIncerta(null);
-      await recarregar();
+    if ('erro' in resposta && resposta.erro === 'sessao_encerrada') {
+      onSessaoEncerrada();
+      return false;
     }
+    const isIncerta = 'erro' in resposta && resposta.erro === 'indisponivel';
+    setIncertas((anteriores) => [...anteriores.filter(({ mensagemId }) => mensagemId !== envio.mensagemId), ...(isIncerta ? [envio] : [])]);
+    if ('erro' in resposta) setAviso(isIncerta ? SEM_RESPOSTA : (resposta.mensagem ?? 'Não foi possível enviar a mensagem.'));
+    else await recarregar();
     setEnviando(false);
     return 'dados' in resposta;
   }
+
+  const limparCampo = (enviado: string) => setTexto((atual) => (atual.trim() === enviado ? '' : atual));
 
   async function enviarNova(evento: FormEvent) {
     evento.preventDefault();
     if (enviando) return;
     const limpo = texto.trim();
     if (!limpo) return setAviso('Escreva uma mensagem.');
-    const envio = incerta?.texto === limpo ? incerta : { mensagemId: `msg-${crypto.randomUUID()}`, texto: limpo };
-    if (await enviar(envio)) setTexto('');
+    const incerta = incertas.find((envio) => envio.texto === limpo);
+    if (await enviar(incerta ?? { mensagemId: `msg-${crypto.randomUUID()}`, texto: limpo })) limparCampo(limpo);
+  }
+
+  async function reenviar(envio: Envio) {
+    if (enviando) return;
+    const isIncerta = incertas.some(({ mensagemId }) => mensagemId === envio.mensagemId);
+    if ((await enviar(envio)) && isIncerta) limparCampo(envio.texto);
   }
 
   return (
@@ -60,6 +65,7 @@ export function Conversa({ api, chamadoId, onSessaoEncerrada }: Props) {
           {dados ? 'Sem conexão agora. A conversa pode estar desatualizada.' : 'Não conseguimos buscar a conversa agora.'}
         </p>
       )}
+      {dados?.mensagens.length === 0 && <p>Nenhuma mensagem ainda.</p>}
       <div role="log" aria-label="Mensagens">
         <ol className="mensagens">
           {dados?.mensagens.map((mensagem) => (
@@ -67,7 +73,7 @@ export function Conversa({ api, chamadoId, onSessaoEncerrada }: Props) {
               key={mensagem.mensagemId}
               mensagem={mensagem}
               enviando={enviando}
-              onReenviar={() => !enviando && void enviar({ mensagemId: mensagem.mensagemId, texto: mensagem.texto })}
+              onReenviar={() => void reenviar({ mensagemId: mensagem.mensagemId, texto: mensagem.texto })}
             />
           ))}
         </ol>
@@ -105,7 +111,7 @@ type PropsItem = { mensagem: MensagemChat; enviando: boolean; onReenviar: () => 
 
 function ItemMensagem({ mensagem: { autorNome, texto, criadaEm, estado, resposta }, enviando, onReenviar }: PropsItem) {
   return (
-    <li>
+    <li tabIndex={-1}>
       <div className="mensagem">
         <p className="mensagem-autor">
           <strong>{autorNome}</strong> <time dateTime={criadaEm}>{formatInstante(criadaEm)}</time>
@@ -126,7 +132,10 @@ function ItemMensagem({ mensagem: { autorNome, texto, criadaEm, estado, resposta
               className="botao botao-leve"
               aria-label={`Reenviar: ${texto}`}
               aria-disabled={enviando}
-              onClick={onReenviar}
+              onClick={({ currentTarget }) => {
+                currentTarget.closest('li')?.focus();
+                onReenviar();
+              }}
             >
               Reenviar
             </button>
