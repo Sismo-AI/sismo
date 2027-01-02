@@ -1,9 +1,9 @@
 import { simulateLeituraFalha, simulateLeituraNormal } from './simulate-leituras.ts';
-import type { Dependencias, ResultadoLeitura } from './tipos.ts';
+import type { Dependencias, LeitorEstado, ResultadoLeitura } from './tipos.ts';
 import { validatePedidoLeitura } from './validate-pedido.ts';
 
 type DependenciasLeitura = Pick<Dependencias, 'getInstante' | 'writeRegistro'> & {
-  repositorio: Pick<Dependencias['repositorio'], 'getEstado'>;
+  repositorio: LeitorEstado;
 };
 
 export async function readMedida(pedido: unknown, dependencias: DependenciasLeitura): Promise<ResultadoLeitura> {

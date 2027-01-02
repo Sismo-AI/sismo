@@ -119,6 +119,82 @@ test('repetir normalizar não causa erro, nem com dois cliques ao mesmo tempo', 
   ]);
 });
 
+test('abrir e normalizar gravam uma etapa cada no histórico, no formato do contrato, e repetir não grava outra', async () => {
+  const { dependencias, etapas, advanceTempo } = createDependencias();
+  await processComando(simular, dependencias);
+  await processComando(simular, dependencias);
+  advanceTempo(1);
+  await processComando(normalizar, dependencias);
+  await processComando(normalizar, dependencias);
+  const comum = { chamadoId: 'cha-0001', ...maquina, origem: 'sensor' };
+  assert.deepEqual(etapas, [
+    {
+      ...comum,
+      eventoId: 'cha-0001:alerta:1',
+      etapa: 'alerta',
+      instante: '2026-12-31T12:00:00.000Z',
+      descricao: 'A vibração chegou a 7,8 mm/s. O limite normal é 4,5.',
+    },
+    {
+      ...comum,
+      eventoId: 'cha-0001:normalizacao:1',
+      etapa: 'normalizacao',
+      instante: '2026-12-31T12:00:00.001Z',
+      descricao: 'A vibração voltou a 2,1 mm/s.',
+    },
+  ]);
+  for (const etapa of etapas) assert.ok(isValido('evento-chamado', etapa));
+});
+
+test('dois cliques ao mesmo tempo gravam uma só etapa de cada', async () => {
+  const { dependencias, etapas } = createDependencias();
+  await Promise.all([processComando(simular, dependencias), processComando(simular, dependencias)]);
+  await Promise.all([processComando(normalizar, dependencias), processComando(normalizar, dependencias)]);
+  assert.deepEqual(
+    etapas.map(({ etapa }) => etapa),
+    ['alerta', 'normalizacao'],
+  );
+});
+
+test('a etapa de normalização diz quando o envio do alerta não foi confirmado', async () => {
+  const { dependencias, etapas } = createDependencias();
+  await processComando(simular, { ...dependencias, fila: { sendAlerta: async () => false } });
+  await processComando(normalizar, dependencias);
+  assert.equal(etapas[1]?.descricao, 'A vibração voltou a 2,1 mm/s. O envio do alerta ao agente não foi confirmado.');
+  assert.ok(isValido('evento-chamado', etapas[1]));
+});
+
+test('se o envio terminar enquanto a máquina é normalizada, a etapa conta que o alerta saiu', async () => {
+  const { dependencias, etapas, registros } = createDependencias();
+  const { repositorio } = dependencias;
+  await processComando(simular, { ...dependencias, fila: { sendAlerta: async () => false } });
+  const comEnvioNoMeio = {
+    ...dependencias,
+    repositorio: {
+      ...repositorio,
+      async closeFalha(...pedido: Parameters<typeof repositorio.closeFalha>) {
+        await processComando(simular, dependencias);
+        return repositorio.closeFalha(...pedido);
+      },
+    },
+  };
+  assert.deepEqual(await processComando(normalizar, comEnvioNoMeio), { resultado: 'normalizada' });
+  assert.equal(etapas[1]?.descricao, 'A vibração voltou a 2,1 mm/s.');
+  assert.ok(!registros.some((registro) => registro.evento === 'alerta_descartado'));
+});
+
+test('se a gravação do estado e da etapa falhar, nada é enviado e a falha sobe', async () => {
+  const { dependencias, enviados, etapas, getEstado } = createDependencias();
+  const falhar = () => Promise.reject(new Error('histórico fora do ar'));
+  const semHistorico = { ...dependencias, repositorio: { ...dependencias.repositorio, openFalha: falhar, closeFalha: falhar } };
+  await assert.rejects(processComando(simular, semHistorico), /histórico fora do ar/);
+  assert.equal(enviados.length, 0);
+  await processComando(simular, dependencias);
+  await assert.rejects(processComando(normalizar, semHistorico), /histórico fora do ar/);
+  assert.equal(getEstado().situacao, 'falha');
+  assert.equal(etapas.length, 1);
+});
+
 test('o fim atrasado de um envio antigo não confirma o alerta de uma falha mais nova', async () => {
   const { dependencias, registros, getEstado } = createDependencias();
   const comEnvioLento = {
@@ -162,7 +238,7 @@ test('normalizar avisa quando outra falha abriu no meio', async () => {
       async closeFalha() {
         await processComando(normalizar, dependencias);
         await processComando(simular, dependencias);
-        return null;
+        return false;
       },
     },
   };

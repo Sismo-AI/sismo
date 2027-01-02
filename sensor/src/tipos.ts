@@ -49,13 +49,23 @@ export type ResultadoComando =
 
 export type ReservaEnvio = { reservaId: string; instante: Date };
 
-export type RepositorioEstado = {
-  getEstado: (maquina: Maquina) => Promise<EstadoMaquina>;
-  openFalha: (alerta: Alerta, reserva: ReservaEnvio) => Promise<boolean>;
+export type EtapaChamado = Maquina & {
+  eventoId: string;
+  chamadoId: string;
+  instante: string;
+  origem: 'sensor';
+  etapa: 'alerta' | 'normalizacao';
+  descricao: string;
+};
+
+export type LeitorEstado = { getEstado: (maquina: Maquina) => Promise<EstadoMaquina> };
+
+export type RepositorioEstado = LeitorEstado & {
+  openFalha: (alerta: Alerta, reserva: ReservaEnvio, etapa: EtapaChamado) => Promise<boolean>;
   claimEnvio: (alerta: Alerta, reserva: ReservaEnvio) => Promise<boolean>;
   releaseEnvio: (alerta: Alerta, reserva: ReservaEnvio) => Promise<void>;
   confirmEnvio: (alerta: Alerta) => Promise<boolean>;
-  closeFalha: (alerta: Alerta) => Promise<EstadoFalha | null>;
+  closeFalha: (estado: EstadoFalha, etapa: EtapaChamado) => Promise<boolean>;
 };
 
 export type FilaAlertas = {

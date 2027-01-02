@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
+import {
+  ConditionalCheckFailedException,
+  DynamoDBClient,
+  TransactionCanceledException,
+  TransactionConflictException,
+} from '@aws-sdk/client-dynamodb';
 import type { SQSClient } from '@aws-sdk/client-sqs';
-import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { createFilaAlertas } from '../src/create-fila-alertas.ts';
-import { createRepositorioEstado } from '../src/create-repositorio-estado.ts';
+import { createLeitorEstado, createRepositorioEstado } from '../src/create-repositorio-estado.ts';
 import { PRAZO_ENVIO_MS } from '../src/configuracao.ts';
 import { createAlerta } from '../src/create-alerta.ts';
+import { createEtapaAlerta, createEtapaNormalizacao } from '../src/create-etapa.ts';
 import { simulateLeituraFalha } from '../src/simulate-leituras.ts';
-import type { Registro } from '../src/tipos.ts';
+import type { EstadoFalha, Registro } from '../src/tipos.ts';
 import { maquina } from './create-dependencias.ts';
 
 const instante = new Date('2026-12-31T12:00:00Z');
@@ -18,7 +24,13 @@ const alerta = createAlerta(simulateLeituraFalha(maquina, instante), {
   alertaId: 'ale-0001',
   chamadoId: 'cha-0001',
 });
-const falha = { situacao: 'falha', alerta, alertaEnviado: false };
+const falha: EstadoFalha = { situacao: 'falha', alerta, alertaEnviado: false };
+const tabelas = { estado: 'estado', historico: 'historico' };
+const aberta = createEtapaAlerta(alerta);
+const normalizada = createEtapaNormalizacao(falha, new Date(instante.getTime() + 1));
+const createEtapaGravada = (etapa: typeof aberta, ordem: string) => ({
+  Put: { TableName: 'historico', Item: { ...etapa, ordem }, ConditionExpression: 'attribute_not_exists(empresaId)' },
+});
 
 function createCliente(responder: () => unknown) {
   const pedidos: Record<string, unknown>[] = [];
@@ -35,37 +47,44 @@ function throwCondicional(): never {
 
 test('o estado é lido com consistência, e máquina sem registro está normal', async () => {
   const { cliente, pedidos } = createCliente(() => ({}));
-  assert.deepEqual(await createRepositorioEstado(cliente, 'estado').getEstado(maquina), { situacao: 'normal' });
+  assert.deepEqual(await createLeitorEstado(cliente, 'estado').getEstado(maquina), { situacao: 'normal' });
   assert.deepEqual(pedidos, [{ TableName: 'estado', Key: maquina, ConsistentRead: true }]);
 });
 
 test('a falha gravada volta como foi guardada', async () => {
   const { cliente } = createCliente(() => ({ Item: { ...maquina, ...falha } }));
-  assert.deepEqual(await createRepositorioEstado(cliente, 'estado').getEstado(maquina), falha);
+  assert.deepEqual(await createLeitorEstado(cliente, 'estado').getEstado(maquina), falha);
 });
 
 test('estado de falha sem alerta válido é erro, não máquina normal', async () => {
   for (const invalido of [undefined, {}, { ...alerta, chamadoId: '' }, { ...alerta, medida: undefined }]) {
     const { cliente } = createCliente(() => ({ Item: { ...maquina, ...falha, alerta: invalido } }));
-    await assert.rejects(createRepositorioEstado(cliente, 'estado').getEstado(maquina), /sem um alerta válido/);
+    await assert.rejects(createLeitorEstado(cliente, 'estado').getEstado(maquina), /sem um alerta válido/);
   }
 });
 
-test('cada gravação do estado leva os dados e a condição certos', async () => {
-  const { cliente, pedidos } = createCliente(() => ({ Attributes: falha }));
-  const repositorio = createRepositorioEstado(cliente, 'estado');
-  assert.equal(await repositorio.openFalha(alerta, reserva), true);
+test('cada gravação leva os dados e a condição certos, e a etapa entra junto com o estado', async () => {
+  const { cliente, pedidos } = createCliente(() => ({}));
+  const repositorio = createRepositorioEstado(cliente, tabelas);
+  assert.equal(await repositorio.openFalha(alerta, reserva, aberta), true);
   assert.equal(await repositorio.claimEnvio(alerta, reserva), true);
   await repositorio.releaseEnvio(alerta, reserva);
   assert.equal(await repositorio.confirmEnvio(alerta), true);
-  assert.deepEqual(await repositorio.closeFalha(alerta), falha);
+  assert.equal(await repositorio.closeFalha(falha, normalizada), true);
   const mesmoChamado = 'situacao = :falha AND alerta.chamadoId = :chamadoId';
   assert.deepEqual(pedidos, [
     {
-      TableName: 'estado',
-      Item: { ...maquina, ...falha, envioReservadoAte: prazo, envioReservadoPor: 'reserva-1' },
-      ConditionExpression: 'attribute_not_exists(empresaId) OR situacao = :normal',
-      ExpressionAttributeValues: { ':normal': 'normal' },
+      TransactItems: [
+        {
+          Put: {
+            TableName: 'estado',
+            Item: { ...maquina, ...falha, envioReservadoAte: prazo, envioReservadoPor: 'reserva-1' },
+            ConditionExpression: 'attribute_not_exists(empresaId) OR situacao = :normal',
+            ExpressionAttributeValues: { ':normal': 'normal' },
+          },
+        },
+        createEtapaGravada(aberta, 'cha-0001#2026-12-31T12:00:00.000Z#cha-0001:alerta:1'),
+      ],
     },
     {
       TableName: 'estado',
@@ -96,26 +115,126 @@ test('cada gravação do estado leva os dados e a condição certos', async () =
       ExpressionAttributeValues: { ':enviado': true, ':falha': 'falha', ':chamadoId': 'cha-0001' },
     },
     {
-      TableName: 'estado',
-      Item: { ...maquina, situacao: 'normal' },
-      ConditionExpression: mesmoChamado,
-      ExpressionAttributeValues: { ':falha': 'falha', ':chamadoId': 'cha-0001' },
-      ReturnValues: 'ALL_OLD',
+      TransactItems: [
+        {
+          Put: {
+            TableName: 'estado',
+            Item: { ...maquina, situacao: 'normal' },
+            ConditionExpression: `${mesmoChamado} AND alertaEnviado = :enviado`,
+            ExpressionAttributeValues: { ':falha': 'falha', ':chamadoId': 'cha-0001', ':enviado': false },
+          },
+        },
+        createEtapaGravada(normalizada, 'cha-0001#2026-12-31T12:00:00.001Z#cha-0001:normalizacao:1'),
+      ],
     },
   ]);
 });
 
-test('condição recusada é um retorno, e outro erro do banco sobe', async () => {
-  const recusado = createRepositorioEstado(createCliente(throwCondicional).cliente, 'estado');
-  assert.equal(await recusado.openFalha(alerta, reserva), false);
+const createTransacaoCancelada = (...codigos: string[]) =>
+  new TransactionCanceledException({ message: 'cancelada', $metadata: {}, CancellationReasons: codigos.map((Code) => ({ Code })) });
+
+test('condição recusada é um retorno, sem nova tentativa', async () => {
+  const recusado = createRepositorioEstado(createCliente(throwCondicional).cliente, tabelas);
   assert.equal(await recusado.claimEnvio(alerta, reserva), false);
   await recusado.releaseEnvio(alerta, reserva);
   assert.equal(await recusado.confirmEnvio(alerta), false);
-  assert.equal(await recusado.closeFalha(alerta), null);
-  const foraDoAr = createCliente(() => {
-    throw new Error('banco fora do ar');
+  const { cliente, pedidos } = createCliente(() => {
+    throw createTransacaoCancelada('ConditionalCheckFailed', 'None');
   });
-  await assert.rejects(createRepositorioEstado(foraDoAr.cliente, 'estado').openFalha(alerta, reserva), /banco fora do ar/);
+  const repositorio = createRepositorioEstado(cliente, tabelas);
+  assert.equal(await repositorio.openFalha(alerta, reserva, aberta), false);
+  assert.equal(await repositorio.closeFalha(falha, normalizada), false);
+  assert.equal(pedidos.length, 2);
+});
+
+const disputaSimples = new TransactionConflictException({ message: 'disputa', $metadata: {} });
+const disputaTransacao = createTransacaoCancelada('TransactionConflict', 'None');
+
+function createRepositorioComRespostas(...respostas: (Error | null)[]) {
+  const { cliente, pedidos } = createCliente(() => {
+    const resposta = respostas.length > 1 ? respostas.shift() : respostas[0];
+    if (resposta) throw resposta;
+    return {};
+  });
+  return { repositorio: createRepositorioEstado(cliente, tabelas), pedidos };
+}
+
+test('disputa entre comandos é repetida até o banco aceitar ou recusar', async () => {
+  const recusaSimples = new ConditionalCheckFailedException({ message: 'recusada', $metadata: {} });
+  const recusaTransacao = createTransacaoCancelada('ConditionalCheckFailed', 'None');
+  const gravacoes = [
+    { nome: 'claimEnvio', disputa: disputaSimples, recusa: recusaSimples },
+    { nome: 'confirmEnvio', disputa: disputaSimples, recusa: recusaSimples },
+    { nome: 'openFalha', disputa: disputaTransacao, recusa: recusaTransacao },
+    { nome: 'closeFalha', disputa: disputaTransacao, recusa: recusaTransacao },
+  ] as const;
+  const gravar = (repositorio: ReturnType<typeof createRepositorioEstado>, nome: (typeof gravacoes)[number]['nome']) =>
+    ({
+      claimEnvio: () => repositorio.claimEnvio(alerta, reserva),
+      confirmEnvio: () => repositorio.confirmEnvio(alerta),
+      openFalha: () => repositorio.openFalha(alerta, reserva, aberta),
+      closeFalha: () => repositorio.closeFalha(falha, normalizada),
+    })[nome]();
+  for (const { nome, disputa, recusa } of gravacoes) {
+    for (const fim of [null, recusa]) {
+      const { repositorio, pedidos } = createRepositorioComRespostas(disputa, fim);
+      assert.equal(await gravar(repositorio, nome), fim === null, nome);
+      assert.equal(pedidos.length, 2, nome);
+    }
+  }
+  const { repositorio, pedidos } = createRepositorioComRespostas(disputaSimples, null);
+  await repositorio.releaseEnvio(alerta, reserva);
+  assert.equal(pedidos.length, 2);
+});
+
+test('disputa que não acaba é recusa antes do envio e erro depois dele', async () => {
+  const simples = createRepositorioComRespostas(disputaSimples).repositorio;
+  const transacao = createRepositorioComRespostas(disputaTransacao).repositorio;
+  const resultados = await Promise.all([
+    simples.claimEnvio(alerta, reserva),
+    transacao.openFalha(alerta, reserva, aberta),
+    transacao.closeFalha(falha, normalizada),
+    assert.rejects(simples.confirmEnvio(alerta), disputaSimples),
+    assert.rejects(simples.releaseEnvio(alerta, reserva), disputaSimples),
+  ]);
+  assert.deepEqual(resultados.slice(0, 3), [false, false, false]);
+});
+
+test('outro erro do banco sobe, e não vira recusa', async () => {
+  const erros = [
+    new Error('banco fora do ar'),
+    createTransacaoCancelada(),
+    createTransacaoCancelada('ConditionalCheckFailed', 'ThrottlingError'),
+    createTransacaoCancelada('TransactionConflict', 'ThrottlingError'),
+  ];
+  for (const erro of erros) {
+    const { cliente } = createCliente(() => {
+      throw erro;
+    });
+    const repositorio = createRepositorioEstado(cliente, tabelas);
+    await assert.rejects(repositorio.openFalha(alerta, reserva, aberta), erro);
+    await assert.rejects(repositorio.closeFalha(falha, normalizada), erro);
+    await assert.rejects(repositorio.claimEnvio(alerta, reserva), erro);
+  }
+});
+
+test('a repetição automática do SDK usa o mesmo identificador de transação', async () => {
+  const identificadores: string[] = [];
+  const handle = async ({ body }: { body: Uint8Array | string }) => {
+    identificadores.push(JSON.parse(typeof body === 'string' ? body : new TextDecoder().decode(body)).ClientRequestToken);
+    throw Object.assign(new Error('rede'), { name: 'TimeoutError' });
+  };
+  const cliente = new DynamoDBClient({
+    region: 'us-east-1',
+    credentials: { accessKeyId: 'ficticia', secretAccessKey: 'ficticia' },
+    maxAttempts: 2,
+    requestHandler: { handle } as never,
+  });
+  const repositorio = createRepositorioEstado(DynamoDBDocumentClient.from(cliente), tabelas);
+  await assert.rejects(repositorio.closeFalha(falha, normalizada), /rede/);
+  assert.equal(identificadores.length, 2);
+  assert.ok(identificadores[0]);
+  assert.equal(identificadores[0], identificadores[1]);
 });
 
 test('a fila recebe o alerta como JSON no endereço configurado', async () => {
