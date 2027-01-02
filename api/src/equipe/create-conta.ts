@@ -5,7 +5,9 @@ import type { AcessoCriado, Conta, ContaDaEquipe, Dependencias } from '../tipos.
 import { findConta } from './read-equipe.ts';
 import { toPedidoConta } from './to-pedido.ts';
 
-export async function createConta(autor: Conta, corpo: unknown, dependencias: Dependencias): Promise<ContaDaEquipe> {
+type ContaCriada = { conta: ContaDaEquipe; senhaEnviada: boolean };
+
+export async function createConta(autor: Conta, corpo: unknown, dependencias: Dependencias): Promise<ContaCriada> {
   const { empresaId } = autor;
   const pedido = toPedidoConta(corpo);
   const acesso = await requireServico(
@@ -18,7 +20,10 @@ export async function createConta(autor: Conta, corpo: unknown, dependencias: De
     },
     dependencias,
   );
-  if (acesso === 'email_recusado') throw new Recusa('email_invalido');
+  if (acesso === 'email_recusado') {
+    dependencias.writeRegistro({ evento: 'cognito_recusou_cadastro', empresaId, autorId: autor.usuarioId });
+    throw new Recusa('email_invalido');
+  }
   if (!acesso.isNovo) await resumeAcesso(acesso, { empresaId, email: pedido.email }, dependencias);
 
   const conta: ContaDaEquipe = { ...pedido, empresaId, usuarioId: acesso.usuarioId };
@@ -39,7 +44,7 @@ export async function createConta(autor: Conta, corpo: unknown, dependencias: De
     papel: conta.papel,
     autorId: autor.usuarioId,
   });
-  return conta;
+  return { conta, senhaEnviada: acesso.isSenhaPendente };
 }
 
 async function resumeAcesso(

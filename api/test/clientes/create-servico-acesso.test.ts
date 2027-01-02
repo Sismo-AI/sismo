@@ -48,6 +48,16 @@ test('e-mail que já existe volta com a empresa dona e a situação da senha', a
   }
 });
 
+test('login sem empresa volta sem dona, para não entrar em nenhuma equipe', async () => {
+  const { acesso } = createAcesso(falhar('UsernameExistsException'), async () => ({ UserStatus: 'CONFIRMED', UserAttributes: [sub] }));
+  assert.deepEqual(await acesso.createAcesso(pedido), {
+    usuarioId: 'usu-lia',
+    empresaId: null,
+    isNovo: false,
+    isSenhaPendente: false,
+  });
+});
+
 test('separa e-mail recusado de falha do Cognito', async () => {
   assert.equal(await createAcesso(falhar('InvalidParameterException')).acesso.createAcesso(pedido), 'email_recusado');
   await assert.rejects(createAcesso(falhar('InternalErrorException')).acesso.createAcesso(pedido), { name: 'InternalErrorException' });

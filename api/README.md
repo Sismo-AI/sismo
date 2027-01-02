@@ -72,7 +72,9 @@ Só administradores usam estas rotas. Os outros recebem 403.
 - **Papéis aceitos:** `administrador` e `comum`. Desenvolvedor é recusado e só é gravado pela equipe do Sismo.
 - **Empresa:** vem do login de quem pediu, nunca do corpo.
 - **Sempre sobra um administrador:** um contador muda na mesma transação do papel e não desce de 1. Duas mudanças ao mesmo tempo não passam juntas.
-- **Falha no meio:** se o login for criado e a conta não for gravada, repetir o pedido conclui a conta e manda outra senha temporária.
+- **Falha no meio:** se o login for criado e a conta não for gravada, repetir o pedido conclui a conta. Outra senha temporária só é enviada se a pessoa ainda não criou a dela, e `senhaEnviada` diz qual foi o caso.
+- **Senha temporária vencida:** não há rota para reenviar. Alguém do Sismo reenvia o convite pelo Cognito.
+- **SES em modo de teste:** confirme o e-mail no SES antes de criar a conta. Um endereço não confirmado atrasa os avisos da empresa.
 
 ## Avisar por e-mail
 
@@ -98,14 +100,16 @@ A resposta traz `agenteAvisado`: `false` se o aviso não chegou ou se não deu p
 
 ## Prazos
 
-| Rota          | Pior caso                            | A tela espera |
-| ------------- | ------------------------------------ | ------------- |
-| Consultas     | `2 × prazoServicoMs`                 | 8 s           |
-| Decisão       | `4 × prazoServicoMs + prazoCompraMs` | 28 s          |
-| Pedir de novo | `4 × prazoServicoMs`                 | 28 s          |
-| Reabrir       | `5 × prazoServicoMs`                 | 28 s          |
-| Normalizar    | `4 × prazoServicoMs`                 | 28 s          |
-| Mensagem      | `6 × prazoServicoMs`                 | 28 s          |
+| Rota          | Pior caso                              | A tela espera |
+| ------------- | -------------------------------------- | ------------- |
+| Consultas     | `2 × prazoServicoMs`                   | 8 s           |
+| Decisão       | `4 × prazoServicoMs + prazoCompraMs`   | 28 s          |
+| Pedir de novo | `4 × prazoServicoMs`                   | 28 s          |
+| Reabrir       | `5 × prazoServicoMs`                   | 28 s          |
+| Normalizar    | `4 × prazoServicoMs`                   | 28 s          |
+| Mensagem      | `6 × prazoServicoMs`                   | 28 s          |
+| Criar conta   | `2 × prazoServicoMs` + 16 s do Cognito | 28 s          |
+| Mudar papel   | `2 × prazoServicoMs`                   | 28 s          |
 
 Some a leitura da conta e uma folga para a rede. Com `prazoServicoMs` de 2,5 segundos, `prazoCompraMs` pode ir até cerca de 15 segundos. O agente precisa confirmar o aviso dentro de `prazoServicoMs` e trabalhar em segundo plano.
 
@@ -170,13 +174,14 @@ Permissões mínimas, além de gravar os próprios registros:
 O grupo de usuários do Cognito precisa de:
 
 - Entrada por e-mail (`UsernameAttributes: ["email"]`) e sem cadastro aberto (`AllowAdminCreateUserOnly`).
-- Atributo `custom:empresaId` em texto, que não muda depois de criado. O cliente da tela pode ler, mas **não pode gravar** esse atributo: ele decide quais dados a pessoa vê.
+- `UsernameConfiguration: { CaseSensitive: false }`, para `Ana@` e `ana@` serem a mesma pessoa. **Não dá para mudar depois de criar o grupo.**
+- Atributo `custom:empresaId` em texto, que não muda depois de criado. O cliente da tela pode ler, mas **não pode gravar** esse atributo: ele decide quais dados a pessoa vê. Também não pode gravar `email`, para o login e a conta não ficarem diferentes.
 - Mensagem de convite por e-mail, com o usuário e a senha temporária.
 
 A primeira conta de cada empresa é criada pela equipe do Sismo. Na tabela de contas, grave dois itens:
 
 - A conta: `empresaId`, `usuarioId` (o `sub` do Cognito), `nome`, `email` em letras minúsculas e `papel`, como `administrador`.
-- O contador: `empresaId` igual a `<empresa>#administradores`, como `emp-alimentos-ficticia#administradores`, `usuarioId` igual a `total` e `quantidade` com o número de administradores gravados. Sem ele, a `api` não deixa tirar a administração de ninguém.
+- O contador: `empresaId` igual a `<empresa>#administradores`, como `emp-alimentos-ficticia#administradores`, `usuarioId` igual a `total` e `quantidade` com o número de administradores gravados. Sem ele, a conta começa do zero, e a `api` pode recusar tirar a administração de alguém mesmo havendo outro administrador.
 
 Use 29 segundos como prazo da função: a tela espera até 28 por uma decisão, e o API Gateway corta em 30.
 

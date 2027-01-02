@@ -1,13 +1,13 @@
 import type { Conta, RepositorioEquipe, ServicoAcesso } from '../../src/tipos.ts';
 
-type Usuario = { usuarioId: string; empresaId: string; isSenhaPendente: boolean };
+type Usuario = { usuarioId: string; empresaId: string | null; isSenhaPendente: boolean };
 
 export function createEquipeNaMemoria(contas: Conta[]): RepositorioEquipe {
   const countAdministradores = (empresaId: string) =>
     contas.filter((conta) => conta.empresaId === empresaId && conta.papel === 'administrador').length;
   return {
     async createConta(conta) {
-      if (contas.some((item) => item.usuarioId === conta.usuarioId)) return 'ja_existe';
+      if (contas.some((item) => item.empresaId === conta.empresaId && item.usuarioId === conta.usuarioId)) return 'ja_existe';
       contas.push(conta);
       return 'criada';
     },

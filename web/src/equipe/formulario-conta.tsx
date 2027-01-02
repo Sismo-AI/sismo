@@ -37,9 +37,10 @@ export function FormularioConta({ api, onEnviar, onCriar, onConferir, onSessaoEn
     setEnviando(true);
     const resposta = await api.createConta(pedido);
     if ('dados' in resposta) {
-      const { nome, email } = resposta.dados.conta;
+      const { conta, senhaEnviada } = resposta.dados;
       formulario.reset();
-      await onCriar(`Conta de ${nome} criada. Uma senha temporária foi enviada para ${email}.`);
+      const entrada = senhaEnviada ? `Uma senha temporária foi enviada para ${conta.email}.` : 'A pessoa entra com a senha que já criou.';
+      await onCriar(`Conta de ${conta.nome} criada. ${entrada}`);
     } else {
       if (resposta.erro === 'sessao_encerrada') return onSessaoEncerrada();
       if (resposta.erro === 'sem_acesso') return onPerderAcesso();

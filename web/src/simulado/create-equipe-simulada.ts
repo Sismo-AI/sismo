@@ -1,4 +1,4 @@
-import type { ClienteApi, Conta, ContaDaEquipe, Resposta } from '../tipos.ts';
+import type { ClienteApi, Conta, ContaCriada, ContaDaEquipe, Resposta } from '../tipos.ts';
 
 type Opcoes = { contas: Conta[]; getEmail: () => Promise<string | null>; isForaDoAr: () => boolean };
 type Equipe = Pick<ClienteApi, 'getConta' | 'listEquipe' | 'createConta' | 'changePapel'>;
@@ -37,14 +37,14 @@ export function createEquipeSimulada({ contas: iniciais, getEmail, isForaDoAr }:
         },
       })),
     createConta: (pedido) =>
-      respond<{ conta: ContaDaEquipe }>(() => {
+      respond<ContaCriada>(() => {
         const email = pedido.email.toLowerCase();
         if (contas.some((conta) => conta.email === email)) {
           return { erro: 'recusado', mensagem: 'Este e-mail já tem uma conta. Use outro.' };
         }
         const conta = { ...pedido, email };
         contas = [...contas, conta];
-        return { dados: { conta: toContaDaEquipe(conta) } };
+        return { dados: { conta: toContaDaEquipe(conta), senhaEnviada: true } };
       }),
     changePapel: (usuarioId, papel) =>
       respond<{ conta: ContaDaEquipe }>(() => {

@@ -12,8 +12,8 @@ export function addRotasEquipe(app: Hono<Ambiente>, dependencias: Dependencias):
   );
 
   app.post('/equipe', requireAdministrador, async (contexto) => {
-    const conta = await createConta(contexto.get('conta'), await readCorpo(contexto), dependencias);
-    return contexto.json({ conta: toResposta(conta) }, 201);
+    const { conta, senhaEnviada } = await createConta(contexto.get('conta'), await readCorpo(contexto), dependencias);
+    return contexto.json({ conta: toResposta(conta), senhaEnviada }, 201);
   });
 
   app.patch('/equipe/:id', requireAdministrador, async (contexto) => {

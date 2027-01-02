@@ -12,10 +12,13 @@ const SENHA_PENDENTE = 'FORCE_CHANGE_PASSWORD';
 
 const isErro = (erro: unknown, nome: string): boolean => erro instanceof Error && erro.name === nome;
 
-function getAtributo(atributos: AttributeType[] | undefined, nome: string): string {
-  const valor = atributos?.find(({ Name }) => Name === nome)?.Value;
-  if (!valor) throw new Error(`O Cognito não devolveu ${nome}.`);
-  return valor;
+const findAtributo = (atributos: AttributeType[] | undefined, nome: string): string | null =>
+  atributos?.find(({ Name }) => Name === nome)?.Value ?? null;
+
+function getUsuarioId(atributos: AttributeType[] | undefined): string {
+  const usuarioId = findAtributo(atributos, 'sub');
+  if (!usuarioId) throw new Error('O Cognito não devolveu sub.');
+  return usuarioId;
 }
 
 export function createServicoAcesso(
@@ -39,15 +42,15 @@ export function createServicoAcesso(
       });
       try {
         const { User } = await cliente.send(criar, opcoes);
-        return { usuarioId: getAtributo(User?.Attributes, 'sub'), empresaId, isNovo: true, isSenhaPendente: true };
+        return { usuarioId: getUsuarioId(User?.Attributes), empresaId, isNovo: true, isSenhaPendente: true };
       } catch (erro) {
         if (isErro(erro, 'InvalidParameterException')) return 'email_recusado';
         if (!isErro(erro, 'UsernameExistsException')) throw erro;
       }
       const usuario = await cliente.send(new AdminGetUserCommand({ UserPoolId, Username: email }), opcoes);
       return {
-        usuarioId: getAtributo(usuario.UserAttributes, 'sub'),
-        empresaId: getAtributo(usuario.UserAttributes, 'custom:empresaId'),
+        usuarioId: getUsuarioId(usuario.UserAttributes),
+        empresaId: findAtributo(usuario.UserAttributes, 'custom:empresaId'),
         isNovo: false,
         isSenhaPendente: usuario.UserStatus === SENHA_PENDENTE,
       };

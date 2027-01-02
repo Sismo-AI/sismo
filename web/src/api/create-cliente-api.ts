@@ -6,6 +6,7 @@ import {
   isChamado,
   isCenario,
   isConta,
+  isContaCriada,
   isContaMudada,
   isDemonstracao,
   isLimites,
@@ -67,7 +68,7 @@ export function createClienteApi({ apiUrl, getToken, fetch: buscar = fetch }: De
   return {
     getConta: () => get('/conta', isConta),
     listEquipe: () => get('/equipe', isEquipe),
-    createConta: (pedido) => post('/equipe', isContaMudada, pedido),
+    createConta: (pedido) => post('/equipe', isContaCriada, pedido),
     changePapel: (usuarioId, papel) =>
       send(`/equipe/${encodeURIComponent(usuarioId)}`, isContaMudada, { metodo: 'PATCH', corpo: { papel }, prazoMs: PRAZO_ACAO_MS }),
     getPainel: () => get('/painel', isPainel),

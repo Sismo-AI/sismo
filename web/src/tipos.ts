@@ -8,6 +8,8 @@ export type PedidoConta = { nome: string; email: string; papel: PapelDaEquipe };
 
 export type ContaDaEquipe = PedidoConta & { usuarioId: string };
 
+export type ContaCriada = { conta: ContaDaEquipe; senhaEnviada: boolean };
+
 export type Leitura = {
   empresaId: string;
   maquinaId: string;
@@ -172,7 +174,7 @@ export type Resposta<T> = { dados: T } | { erro: ErroApi; mensagem?: string };
 export type ClienteApi = {
   getConta: () => Promise<Resposta<Conta>>;
   listEquipe: () => Promise<Resposta<{ contas: ContaDaEquipe[] }>>;
-  createConta: (pedido: PedidoConta) => Promise<Resposta<{ conta: ContaDaEquipe }>>;
+  createConta: (pedido: PedidoConta) => Promise<Resposta<ContaCriada>>;
   changePapel: (usuarioId: string, papel: PapelDaEquipe) => Promise<Resposta<{ conta: ContaDaEquipe }>>;
   getPainel: () => Promise<Resposta<Painel>>;
   listChamados: () => Promise<Resposta<{ chamados: ChamadoDaLista[] }>>;

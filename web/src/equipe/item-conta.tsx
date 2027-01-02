@@ -14,6 +14,7 @@ type Props = {
   onPerderAcesso: () => void;
 };
 
+const NAO_ENCONTRADA = 'Esta conta não está mais na equipe.';
 const SEM_RESPOSTA = 'Não tivemos resposta. Confira o papel na lista antes de tentar de novo.';
 
 function getPergunta({ nome, papel }: ContaDaEquipe, isAtual: boolean): string {
@@ -42,7 +43,7 @@ export function ItemConta({ api, conta, isAtual, isUnicoAdministrador, ...acoes 
       if (resposta.erro === 'sessao_encerrada') return onSessaoEncerrada();
       if (resposta.erro === 'sem_acesso') return onPerderAcesso();
       await onConferir();
-      setErro(resposta.mensagem ?? SEM_RESPOSTA);
+      setErro(resposta.erro === 'nao_encontrado' ? NAO_ENCONTRADA : (resposta.mensagem ?? SEM_RESPOSTA));
     }
     setEnviando(false);
     setConfirmando(false);
@@ -50,6 +51,7 @@ export function ItemConta({ api, conta, isAtual, isUnicoAdministrador, ...acoes 
 
   function abrir() {
     onEnviar();
+    setVoltou(false);
     setErro('');
     setConfirmando(true);
   }
@@ -72,7 +74,7 @@ export function ItemConta({ api, conta, isAtual, isUnicoAdministrador, ...acoes 
         </p>
       </div>
       {erro && (
-        <p role="alert" className="erro-formulario">
+        <p role="alert" className="erro-formulario" tabIndex={-1} ref={focar}>
           {erro}
         </p>
       )}

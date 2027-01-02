@@ -92,7 +92,9 @@ test('mudar o papel pede confirmação, e voltar não muda nada', async () => {
   expect(document.activeElement).toBe(getConta('Bia').getByRole('button', { name: 'Tornar administrador' }));
   await userEvent.click(getConta('Bia').getByRole('button', { name: 'Tornar administrador' }));
   await clicar('Confirmar');
-  expect(await screen.findByText('Bia agora administra a empresa no Sismo.')).toBeTruthy();
+  const aviso = await screen.findByText('Bia agora administra a empresa no Sismo.');
+  await waitFor(() => expect(getConta('Bia').getByRole('button', { name: 'Tirar administração' })).toBeTruthy());
+  expect(document.activeElement).toBe(aviso);
   expect(changePapel.mock.calls).toEqual([['usu-bia', 'administrador']]);
   await waitFor(() => expect(getConta('Bia').getByRole('button', { name: 'Tirar administração' })).toBeTruthy());
 });
@@ -114,7 +116,9 @@ test('se a api recusar por ser o último, a tela mostra o motivo e busca a lista
   await screen.findByRole('article', { name: 'Ana' });
   await userEvent.click(getConta('Ana').getByRole('button', { name: 'Tirar administração' }));
   await clicar('Confirmar');
-  expect((await screen.findByRole('alert')).textContent).toBe(mensagem);
+  const alerta = await screen.findByRole('alert');
+  expect(alerta.textContent).toBe(mensagem);
+  await waitFor(() => expect(document.activeElement).toBe(alerta));
   expect(getConta('Bia').getByText('Conta comum')).toBeTruthy();
 });
 
@@ -138,6 +142,45 @@ test('quem perdeu a administração em outro lugar sai da tela', async () => {
   await abrir({ listEquipe });
   await waitFor(() => expect(location.pathname).toBe('/'));
   expect(listEquipe).toHaveBeenCalledTimes(1);
+});
+
+const semAcesso = async () => ({ erro: 'sem_acesso' as const });
+
+test('quem perdeu a administração e tenta criar uma conta sai da tela', async () => {
+  await abrir({ createConta: semAcesso });
+  await preencher('Lia', 'lia@fabrica.exemplo');
+  await clicar('Criar conta');
+  await waitFor(() => expect(location.pathname).toBe('/'));
+});
+
+test('quem perdeu a administração e tenta mudar um papel sai da tela', async () => {
+  await abrir({ changePapel: semAcesso });
+  await screen.findByRole('article', { name: 'Bia' });
+  await userEvent.click(getConta('Bia').getByRole('button', { name: 'Tornar administrador' }));
+  await clicar('Confirmar');
+  await waitFor(() => expect(location.pathname).toBe('/'));
+});
+
+test('enquanto envia, um segundo clique não cria outra conta', async () => {
+  const createConta = vi.fn<ClienteApi['createConta']>(() => new Promise(() => undefined));
+  await abrir({ createConta });
+  await preencher('Lia', 'lia@fabrica.exemplo{Enter}{Enter}');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Criando…' }).disabled).toBe(true);
+  expect(createConta).toHaveBeenCalledTimes(1);
+});
+
+test('conta que já tinha senha não recebe a promessa de outra, e conta removida é explicada', async () => {
+  const conta: ContaDaEquipe = { usuarioId: 'usu-rui', nome: 'Rui', email: 'rui@fabrica.exemplo', papel: 'comum' };
+  await abrir({
+    createConta: async () => ({ dados: { conta, senhaEnviada: false } }),
+    changePapel: async () => ({ erro: 'nao_encontrado' }),
+  });
+  await preencher('Rui', conta.email);
+  await clicar('Criar conta');
+  expect(await screen.findByText('Conta de Rui criada. A pessoa entra com a senha que já criou.')).toBeTruthy();
+  await userEvent.click(getConta('Bia').getByRole('button', { name: 'Tornar administrador' }));
+  await clicar('Confirmar');
+  expect((await screen.findByRole('alert')).textContent).toBe('Esta conta não está mais na equipe.');
 });
 
 test('sem a lista, a tela avisa e deixa tentar de novo', async () => {

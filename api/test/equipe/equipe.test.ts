@@ -40,7 +40,7 @@ test('cria a conta na empresa de quem pediu e manda a senha temporária por e-ma
   const { app, contas, senhas, registros } = createDependencias();
   const resposta = await app.request('/equipe', enviar('usu-ana', { ...LIA, empresaId: 'emp-outra' }));
   const conta = { usuarioId: 'usu-lia', nome: 'Lia Souza', email: 'lia@exemplo.com', papel: 'comum' };
-  assert.deepEqual([resposta.status, await resposta.json()], [201, { conta }]);
+  assert.deepEqual([resposta.status, await resposta.json()], [201, { conta, senhaEnviada: true }]);
   assert.deepEqual(contas.at(-1), { ...conta, empresaId: 'emp-alimentos-ficticia' });
   assert.deepEqual(senhas, ['lia@exemplo.com']);
   assert.deepEqual(registros, [
@@ -73,6 +73,19 @@ test('e-mail que já tem conta é recusado, nesta ou em outra empresa', async ()
   assert.deepEqual([contas.length, senhas], [5, []]);
 });
 
+test('login pendente de outra empresa ou de conta já gravada não entra na equipe nem recebe outra senha', async () => {
+  const { contas: base } = createDependencias();
+  const { acesso, usuarios, senhas } = createAcessoNaMemoria(base);
+  usuarios.set('leo@exemplo.com', { usuarioId: 'usu-leo', empresaId: 'emp-outra', isSenhaPendente: true });
+  usuarios.set('sem@exemplo.com', { usuarioId: 'usu-sem', empresaId: null, isSenhaPendente: true });
+  usuarios.set('bia@exemplo.com', { usuarioId: 'usu-bia', empresaId: 'emp-alimentos-ficticia', isSenhaPendente: true });
+  const { app, contas } = createDependencias({ acesso });
+  for (const email of ['leo@exemplo.com', 'sem@exemplo.com', 'bia@exemplo.com']) {
+    assert.deepEqual(await readErro(await app.request('/equipe', enviar('usu-ana', { ...LIA, email }))), [409, 'email_em_uso']);
+  }
+  assert.deepEqual([contas.length, senhas], [5, []]);
+});
+
 test('se a tabela falhar depois do login criado, tentar de novo conclui a conta e reenvia a senha', async () => {
   const { dependencias, contas } = createDependencias();
   const { acesso, usuarios, senhas } = createAcessoNaMemoria(contas);
@@ -85,7 +98,8 @@ test('se a tabela falhar depois do login criado, tentar de novo conclui a conta 
   assert.equal(contas.filter(({ email }) => email === 'lia@exemplo.com').length, 1);
 
   usuarios.set('rui@exemplo.com', { usuarioId: 'usu-rui', empresaId: 'emp-alimentos-ficticia', isSenhaPendente: false });
-  assert.equal((await app.request('/equipe', enviar('usu-ana', { ...LIA, email: 'rui@exemplo.com' }))).status, 201);
+  const semSenha = await app.request('/equipe', enviar('usu-ana', { ...LIA, email: 'rui@exemplo.com' }));
+  assert.deepEqual([semSenha.status, ((await semSenha.json()) as { senhaEnviada: boolean }).senhaEnviada], [201, false]);
   assert.equal(senhas.length, 2);
 });
 
@@ -98,6 +112,7 @@ test('sem o Cognito, nenhuma conta é gravada, e o e-mail não aparece nos regis
 
   const recusado = createDependencias({ acesso: { ...acesso, createAcesso: async () => 'email_recusado' } });
   assert.deepEqual(await readErro(await recusado.app.request('/equipe', enviar('usu-ana', LIA))), [400, 'email_invalido']);
+  assert.deepEqual(recusado.registros, [{ evento: 'cognito_recusou_cadastro', empresaId: 'emp-alimentos-ficticia', autorId: 'usu-ana' }]);
 });
 
 test('sem o reenvio da senha, a conta não é gravada', async () => {

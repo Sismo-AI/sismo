@@ -179,7 +179,7 @@ export type PapelDaEquipe = Exclude<Papel, 'desenvolvedor'>;
 
 export type ContaDaEquipe = Conta & { papel: PapelDaEquipe };
 
-export type AcessoCriado = { usuarioId: string; empresaId: string; isNovo: boolean; isSenhaPendente: boolean };
+export type AcessoCriado = { usuarioId: string; empresaId: string | null; isNovo: boolean; isSenhaPendente: boolean };
 
 export type ServicoAcesso = {
   createAcesso: (pedido: { empresaId: string; email: string }) => Promise<AcessoCriado | 'email_recusado'>;

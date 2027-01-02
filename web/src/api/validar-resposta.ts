@@ -11,6 +11,7 @@ import type {
   Demonstracao,
   ResultadoComando,
   Conta,
+  ContaCriada,
   ContaDaEquipe,
   EstadoAprovacao,
   EtapaChamado,
@@ -133,6 +134,9 @@ const isContaDaEquipe = (dado: unknown): dado is ContaDaEquipe =>
 export const isEquipe = (dado: unknown): dado is { contas: ContaDaEquipe[] } => isCampos(dado) && isListaDe(isContaDaEquipe)(dado.contas);
 
 export const isContaMudada = (dado: unknown): dado is { conta: ContaDaEquipe } => isCampos(dado) && isContaDaEquipe(dado.conta);
+
+export const isContaCriada = (dado: unknown): dado is ContaCriada =>
+  isContaMudada(dado) && 'senhaEnviada' in dado && typeof dado.senhaEnviada === 'boolean';
 
 export const isListaFornecedores = (dado: unknown): dado is { fornecedores: Fornecedor[] } =>
   isCampos(dado) && isListaDe(isFornecedor)(dado.fornecedores);
