@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/lista-fornecedores.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fornecedores"],
+  "properties": {
+    "fornecedores": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fornecedorId", "nome"],
+        "properties": {
+          "fornecedorId": {
+            "$ref": "comum.schema.json#/$defs/fornecedorId"
+          },
+          "nome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      }
+    }
+  }
+}

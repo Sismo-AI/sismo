@@ -1,0 +1,12 @@
+{
+  "tipo": "chat",
+  "dados": {
+    "mensagemId": "msg-0001",
+    "empresaId": "emp-alimentos-ficticia",
+    "usuarioId": "usuario-demo",
+    "maquinaId": "maq-m204",
+    "chamadoId": "cha-0001",
+    "texto": "Por que você escolheu o frete comum?",
+    "anteriores": []
+  }
+}

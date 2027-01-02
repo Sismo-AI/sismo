@@ -1,0 +1,44 @@
+name: publicar
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  aws:
+    name: aws
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: producao
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Receber o acesso temporário da AWS
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_PAPEL_PUBLICACAO }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - name: Mostrar o que vai mudar
+        run: npx --no -- cdk diff
+      - name: Publicar
+        run: npx --no -- cdk deploy --all --require-approval never --progress events

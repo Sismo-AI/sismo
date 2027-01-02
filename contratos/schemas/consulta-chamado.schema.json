@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/consulta-chamado.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresaId", "chamadoId"],
+  "properties": {
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "chamadoId": {
+      "$ref": "comum.schema.json#/$defs/chamadoId"
+    }
+  }
+}

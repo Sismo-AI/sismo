@@ -1,0 +1,48 @@
+{
+  "leituras": [
+    {
+      "empresaId": "emp-alimentos-ficticia",
+      "maquinaId": "maq-m204",
+      "medidoEm": "2026-12-29T11:30:00Z",
+      "medida": {
+        "grandeza": "vibracao_rms_mm_s",
+        "valor": 2.1,
+        "limiteNormal": 4.5
+      },
+      "normal": true
+    },
+    {
+      "empresaId": "emp-alimentos-ficticia",
+      "maquinaId": "maq-m204",
+      "medidoEm": "2026-12-29T11:45:00Z",
+      "medida": {
+        "grandeza": "vibracao_rms_mm_s",
+        "valor": 2.3,
+        "limiteNormal": 4.5
+      },
+      "normal": true
+    },
+    {
+      "empresaId": "emp-alimentos-ficticia",
+      "maquinaId": "maq-m204",
+      "medidoEm": "2026-12-29T11:59:45Z",
+      "medida": {
+        "grandeza": "vibracao_rms_mm_s",
+        "valor": 7.1,
+        "limiteNormal": 4.5
+      },
+      "normal": false
+    },
+    {
+      "empresaId": "emp-alimentos-ficticia",
+      "maquinaId": "maq-m204",
+      "medidoEm": "2026-12-29T11:59:50Z",
+      "medida": {
+        "grandeza": "vibracao_rms_mm_s",
+        "valor": 7.2,
+        "limiteNormal": 4.5
+      },
+      "normal": false
+    }
+  ]
+}

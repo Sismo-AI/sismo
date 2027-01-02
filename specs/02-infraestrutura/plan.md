@@ -1,0 +1,67 @@
+# Plano técnico — Infraestrutura e publicação
+
+Ordem de construção. Cada passo é uma tarefa e um PR. Os passos que mudam `infra/lib/create-aplicacao.ts` andam em fila.
+
+| Passo | Entrega | Arquivos | Depende de |
+|---|---|---|---|
+| 1 | Base do CDK, regras de segurança e fila de alertas | `infra/` | — |
+| 2 | Publicação: confiança no GitHub e workflow com aprovação | `infra/`, `.github/workflows/publicar.yml` | 1, ADR 0015 e conta da AWS |
+| 3 | Prova do Amplify (#31) | `web/prova-amplify/`, `docs/evidencias/amplify.md` | Conta da AWS |
+| 4 | Acesso: Cognito com a empresa no token | `infra/`, `.github/dependabot.yml` | 1 e tipo de login com a frente 6 |
+| 5 | Pagamento: chaves, tabelas e funções de `mandatos` e `pagamentos` | `infra/`, `.github/workflows/pr.yml` | 1, #30 e pacotes da frente 1 |
+| 6 | Vendedor: função, endereço público e tabela de entregas | `infra/`, `.github/workflows/pr.yml` | 1 e #22 |
+| 7 | Sensor: função, estado e envio à fila | `infra/`, `.github/workflows/pr.yml` | 1 e frente 3 |
+| 8 | Tela e `api`: rotas, tabelas, avisos, chat e Amplify | `infra/`, `.github/workflows/pr.yml`, `.github/workflows/publicar.yml` | 2, 3, 4 e frente 6 |
+| 9 | Agente: AgentCore, leitor da fila e manual | `infra/`, `.github/workflows/pr.yml` | 5, 6, 7 e #26 |
+| 10 | Observabilidade do agente (#44) | `docs/evidencias/observabilidade.md`, ADR 0002 | 9 |
+| 11 | `README.md`, `docs/metodo.md` e índice de ADRs com as decisões aceitas | Os três arquivos | Aprovação dos ADRs e merge da #43 |
+| 12 | Roteiro completo e jornada na AWS | `infra/README.md`, `docs/evidencias/publicacao.md` | 2 e 5 a 9 |
+
+Cada passo entra assim que o pacote dele existir. A ordem de 5 a 8 pode mudar.
+
+## Reaproveitar
+
+Do repositório `FilipeAndrade404/agentic-payments-x402`, sem os comentários e com o domínio em português:
+
+| Passo | De onde |
+|---|---|
+| 1 | `infra/bin/app.ts` e `infra/test/nag.test.ts` |
+| 4 e 8 | `infra/lib/buyer-stack.ts` |
+| 5 | `infra/lib/wallet-stack.ts` |
+| 6 | `infra/lib/seller-stack.ts` |
+| 9 | `infra/lib/agent-stack.ts` e `agent/build.py` |
+
+## Quem acessa o quê
+
+| Papel | Pode | Não pode |
+|---|---|---|
+| GitHub, na publicação | Usar os papéis do CDK; enviar a tela ao Amplify | Ser usado por um PR ou por outra branch |
+| `api`, rotas | Chamar as funções dela em `mandatos` e `pagamentos`, o sensor e o `vendedor`; iniciar o chat; ler e acrescentar ao histórico; usar as próprias tabelas | Usar chaves |
+| `api`, chat | Chamar o agente; gravar a resposta na conversa | Chamar `mandatos` e `pagamentos`; usar chaves |
+| `api`, avisos | Ler as mudanças do histórico e as contas; enviar e-mail | Chamar outros serviços; usar chaves |
+| Leitor da fila | Ler a fila e chamar o agente | Acessar tabelas e chaves |
+| `agente` | Usar o Haiku 4.5 e o manual; pedir compra em `pagamentos`; ler o sensor; acrescentar ao histórico | Usar chaves; chamar `mandatos`; retomar compra; ler autorizações e compras |
+| `pagamentos` | Assinar com a carteira; gravar compras; conferir a autorização; pedir a verificação em `mandatos`; acrescentar ao histórico | Criar autorização ou aprovar |
+| `mandatos` | Assinar com as duas chaves dos mandatos; gravar autorizações e aprovações; acrescentar ao histórico | Usar a carteira |
+| `sensor` | Gravar leituras; enviar à fila; acrescentar ao histórico | Comprar |
+| `vendedor` | Gravar entregas | Acessar dados da fábrica |
+
+A carteira usa `ECC_SECG_P256K1`, e os mandatos usam `ECC_NIST_P256` (ADR 0004). A política de cada chave nega a assinatura a qualquer outro papel.
+
+## Cuidados
+
+- **Confiança no GitHub:** a AWS confere o repositório e o ambiente `producao`. Repositórios criados depois de 15/07/2026, como este, têm os números da organização e do repositório nessa identificação. Conferir o valor real no primeiro uso, porque a [documentação do GitHub](https://docs.github.com/en/actions/reference/security/oidc) só mostra o exemplo com branch.
+- **Só o job que publica** recebe `id-token: write`. Ele roda no merge da `main`, nunca em `pull_request`, e uma publicação espera a outra terminar.
+- **Conta já usada:** a AWS aceita uma única configuração do GitHub por conta. Conferir se ela já existe antes de criar.
+- **Montagem no PR:** o job `infra` roda só `npm run synth`. A partir do passo 5, ele e o `publicar.yml` precisam montar antes os pacotes que o CDK envia. Os testes de `infra/` usam pacotes de exemplo.
+- **Pacotes em Python:** as bibliotecas precisam ser baixadas para Linux ARM, mesmo com a montagem no Windows. O `agent/build.py` do desafio 2 já faz isso.
+- **Fila:** o leitor dura até 5 minutos, e a mensagem fica escondida por 6. A sessão do agente usa o `chamadoId` e tem duração menor que a do leitor, para reduzir o risco de o mesmo alerta rodar em paralelo.
+- **Amplify:** o CDK cria o aplicativo sem ligar ao GitHub. No `publicar.yml`, um script em Node envia o zip da tela com `CreateDeployment` e `StartDeployment`.
+- **Tela e `api` em endereços diferentes:** a `api` libera CORS só para o endereço do Amplify.
+- **Empresa no token:** um atributo do Cognito não pode ser removido depois de criado. Combinar o nome com a frente 6 antes do passo 4.
+
+## Se o prazo apertar
+
+1. O manual fica na consulta local, sem o Knowledge Bases.
+2. Uma Lambda serve a tela, se o Amplify der problema.
+3. Os avisos por e-mail entram por último, porque nenhum dos três cenários do enunciado depende deles.

@@ -1,0 +1,10 @@
+{
+  "eventoId": "cha-0001:precisa_de_uma_pessoa:1",
+  "chamadoId": "cha-0001",
+  "empresaId": "emp-alimentos-ficticia",
+  "maquinaId": "maq-m204",
+  "instante": "2026-12-29T12:10:00.000Z",
+  "origem": "agente",
+  "etapa": "precisa_de_uma_pessoa",
+  "descricao": "O diagnóstico não deu certeza da causa. Nada mais foi comprado."
+}

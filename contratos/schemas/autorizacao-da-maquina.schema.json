@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/autorizacao-da-maquina.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["autorizacao"],
+  "properties": {
+    "autorizacao": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "autorizacao.schema.json"
+            }
+          ],
+          "type": "object",
+          "properties": {
+            "estado": {
+              "enum": ["ativa", "expirada"]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

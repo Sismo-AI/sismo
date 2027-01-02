@@ -1,0 +1,15 @@
+{
+  "eventoId": "cha-0001:decisao:1",
+  "chamadoId": "cha-0001",
+  "empresaId": "emp-alimentos-ficticia",
+  "maquinaId": "maq-m204",
+  "instante": "2026-12-29T12:02:00.000Z",
+  "origem": "agente",
+  "etapa": "decisao",
+  "descricao": "Frete comum e técnico no domingo. Parar sem aviso custaria mais que o reparo.",
+  "contaDecisao": {
+    "custoParadaCentavos": 6400000,
+    "custoReparoCentavos": 385000,
+    "prazoHoras": 119
+  }
+}

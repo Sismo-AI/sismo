@@ -1,0 +1,9 @@
+{
+  "ofertaId": "ofe-tec-01",
+  "fornecedorId": "forn-manutencao",
+  "tipo": "tecnico",
+  "descricao": "Técnico para troca no domingo",
+  "precoCentavos": 105000,
+  "prazoHoras": 96,
+  "validaAte": "2027-01-31T23:59:59Z"
+}

@@ -131,4 +131,24 @@ discordar de algum, diga por quê ao lado. Não junte as listas. Sem spec
 associada: pule a seção "Spec" com uma nota explicando o motivo.
 
 Achado **bloqueante** de qualquer frente impede abrir o PR até ser
-corrigido ou até a pessoa decidir aceitá-lo de forma explícita.
+corrigido.
+
+## 7. Revisar de novo
+
+Toda correção passa por nova revisão dos dois agentes, mesmo que seja
+pequena ou que só um deles tenha apontado o problema. Atualizar a branch
+com a `develop` também, mesmo sem conflito. Isso vale com o PR já aberto.
+
+1. Rode os testes e faça o commit. A ponta a revisar é o `HEAD` local, mesmo
+   com o PR já aberto.
+2. Envie aos dois o commit anterior, o novo e o que mudou, inclusive o que
+   você decidiu não corrigir e por quê.
+3. Se a mudança tocar em achado de "Convenções" ou "Spec", confira essas
+   duas frentes outra vez.
+4. Se algo mudar de novo, comece outra rodada.
+
+Numa atualização com a `develop`, os revisores olham o que entrou, se algo
+conflita com a tarefa e se o diff dela continua o mesmo.
+
+Termina quando os dois liberarem o mesmo commit, que é o que vai para o
+merge. Quem corrigiu nunca declara a própria correção como certa.

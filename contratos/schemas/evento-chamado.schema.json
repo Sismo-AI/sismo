@@ -3,22 +3,40 @@
   "$id": "https://sismo.example/contratos/evento-chamado.schema.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["chamadoId", "empresaId", "instante", "origem", "etapa", "descricao"],
+  "required": ["eventoId", "chamadoId", "empresaId", "maquinaId", "instante", "origem", "etapa", "descricao"],
   "properties": {
+    "eventoId": {
+      "$ref": "comum.schema.json#/$defs/eventoId"
+    },
     "chamadoId": {
       "$ref": "comum.schema.json#/$defs/chamadoId"
     },
     "empresaId": {
       "$ref": "comum.schema.json#/$defs/empresaId"
     },
+    "maquinaId": {
+      "$ref": "comum.schema.json#/$defs/maquinaId"
+    },
     "instante": {
-      "$ref": "comum.schema.json#/$defs/instante"
+      "$ref": "comum.schema.json#/$defs/instanteComMilissegundos"
     },
     "origem": {
-      "enum": ["sensor", "agente", "mandatos", "pagamentos", "vendedor", "api"]
+      "enum": ["sensor", "agente", "mandatos", "pagamentos", "api"]
     },
     "etapa": {
-      "enum": ["alerta", "manual", "decisao", "verificacao", "aprovacao", "reserva", "pagamento", "confirmacao", "entrega", "normalizacao"]
+      "enum": [
+        "alerta",
+        "manual",
+        "decisao",
+        "verificacao",
+        "aprovacao",
+        "reserva",
+        "pagamento",
+        "confirmacao",
+        "entrega",
+        "normalizacao",
+        "precisa_de_uma_pessoa"
+      ]
     },
     "descricao": {
       "type": "string",
@@ -31,8 +49,14 @@
     "autorizacaoId": {
       "$ref": "comum.schema.json#/$defs/autorizacaoId"
     },
+    "aprovacaoId": {
+      "$ref": "comum.schema.json#/$defs/aprovacaoId"
+    },
     "chaveCompra": {
       "$ref": "comum.schema.json#/$defs/chaveCompra"
+    },
+    "fornecedorId": {
+      "$ref": "comum.schema.json#/$defs/fornecedorId"
     },
     "valorCentavos": {
       "$ref": "comum.schema.json#/$defs/centavos"
@@ -45,10 +69,13 @@
     "txHash": {
       "$ref": "comum.schema.json#/$defs/txHash"
     },
+    "comprovanteId": {
+      "$ref": "comum.schema.json#/$defs/comprovanteId"
+    },
     "trechoManual": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["documento", "pagina"],
+      "required": ["documento", "pagina", "texto"],
       "properties": {
         "documento": {
           "type": "string",
@@ -58,8 +85,155 @@
         "pagina": {
           "type": "integer",
           "minimum": 1
+        },
+        "texto": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    },
+    "contaDecisao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["custoParadaCentavos", "custoReparoCentavos", "prazoHoras"],
+      "properties": {
+        "custoParadaCentavos": {
+          "$ref": "comum.schema.json#/$defs/centavosOuZero"
+        },
+        "custoReparoCentavos": {
+          "$ref": "comum.schema.json#/$defs/centavos"
+        },
+        "prazoHoras": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "etapa": {
+            "const": "manual"
+          }
+        },
+        "required": ["etapa"]
+      },
+      "then": {
+        "required": ["trechoManual"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "etapa": {
+            "const": "verificacao"
+          }
+        },
+        "required": ["etapa"]
+      },
+      "then": {
+        "required": ["motivo", "estado"],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "motivo": {
+                  "enum": ["oferta_inexistente", "vendedor_indisponivel"]
+                }
+              },
+              "required": ["motivo"]
+            },
+            "else": {
+              "required": ["chaveCompra", "valorCentavos"]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "motivo": {
+                  "enum": ["dentro_do_limite", "aprovada_pelo_usuario", "acima_do_limite_por_compra", "orcamento_excedido"]
+                }
+              },
+              "required": ["motivo"]
+            },
+            "then": {
+              "required": ["autorizacaoId"]
+            }
+          },
+          {
+            "if": {
+              "not": {
+                "required": ["chaveCompra"]
+              }
+            },
+            "then": {
+              "properties": {
+                "estado": {
+                  "const": "recusada"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "etapa": {
+            "enum": ["reserva", "pagamento", "confirmacao"]
+          }
+        },
+        "required": ["etapa"]
+      },
+      "then": {
+        "required": ["motivo", "estado", "autorizacaoId", "chaveCompra", "valorCentavos"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "etapa": {
+            "const": "aprovacao"
+          }
+        },
+        "required": ["etapa"]
+      },
+      "then": {
+        "required": ["motivo", "estado", "autorizacaoId", "aprovacaoId", "chaveCompra", "valorCentavos"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "etapa": {
+            "const": "entrega"
+          }
+        },
+        "required": ["etapa"]
+      },
+      "then": {
+        "required": ["estado", "autorizacaoId", "chaveCompra", "fornecedorId", "valorCentavos", "comprovanteId"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "etapa": {
+            "const": "confirmacao"
+          },
+          "estado": {
+            "const": "confirmada"
+          }
+        },
+        "required": ["etapa", "estado"]
+      },
+      "then": {
+        "required": ["txHash"]
+      }
+    }
+  ]
 }

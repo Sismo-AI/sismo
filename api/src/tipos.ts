@@ -1,0 +1,164 @@
+export type Papel = 'administrador' | 'comum' | 'desenvolvedor';
+
+export type Identidade = {
+  empresaId: string;
+  usuarioId: string;
+};
+
+export type Conta = Identidade & {
+  nome: string;
+  email: string;
+  papel: Papel;
+};
+
+export type Maquina = {
+  empresaId: string;
+  maquinaId: string;
+};
+
+export type MaquinaCadastrada = Maquina & { nome: string };
+
+export type Leitura = Maquina & {
+  medidoEm: string;
+  medida: { grandeza: 'vibracao_rms_mm_s'; valor: number; limiteNormal: number };
+  normal: boolean;
+};
+
+export type Parte<T> = { estado: 'disponivel'; dados: T } | { estado: 'indisponivel' };
+
+export type ResultadoLogin = { identidade: Identidade } | { erro: 'token_invalido' };
+
+export type VerificadorToken = (token: string) => Promise<ResultadoLogin>;
+
+export type RepositorioContas = {
+  getConta: (identidade: Identidade) => Promise<Conta | null>;
+};
+
+export type AcaoSensor = 'simular_falha' | 'normalizar';
+
+export type CenarioDemonstracao = 'reparo_concluido' | 'compra_bloqueada' | 'confirmacao_perdida';
+
+export type ServicoSensor = {
+  readLeitura: (maquina: Maquina) => Promise<unknown>;
+  listLeituras: (maquina: Maquina) => Promise<unknown>;
+  runComando: (comando: Maquina & { acao: AcaoSensor }) => Promise<unknown>;
+};
+
+export type ServicoVendedor = {
+  changeCenario: (pedido: { cenario: CenarioDemonstracao }) => Promise<unknown>;
+};
+
+export type Fornecedor = { fornecedorId: string; nome: string };
+
+export type Autorizacao = Maquina & {
+  autorizacaoId: string;
+  limitePorCompraCentavos: number;
+  orcamentoTotalCentavos: number;
+  fornecedores: Fornecedor[];
+  validaAte: string;
+  estado: 'ativa' | 'revogada' | 'expirada';
+};
+
+export type PedidoAutorizacao = Maquina &
+  Pick<Autorizacao, 'limitePorCompraCentavos' | 'orcamentoTotalCentavos' | 'fornecedores' | 'validaAte'> & { usuarioId: string };
+
+export type Saldo = { empresaId: string; autorizacaoId: string; gastoCentavos: number; reservadoCentavos: number };
+
+export type Aprovacao = Maquina & {
+  aprovacaoId: string;
+  chaveCompra: string;
+  fornecedorId: string;
+  descricao: string;
+  valorCentavos: number;
+  motivo: 'acima_do_limite_por_compra' | 'orcamento_excedido';
+  criadaEm: string;
+  expiraEm: string;
+  estado: 'pendente' | 'aprovada' | 'recusada' | 'expirada' | 'usada';
+  motivoRecusa?: string;
+  reabertaEm?: string;
+};
+
+export type PedidoDecisao = Identidade & { aprovacaoId: string; decisao: 'aprovar' | 'recusar'; motivoRecusa?: string };
+
+export type EstadoCompra = 'confirmada' | 'pendente' | 'recusada' | 'aguardando_aprovacao';
+
+export type CompraDoChamado = { chaveCompra: string | null; estado: EstadoCompra; atualizadoEm: string };
+
+export type MotivoRetomada = 'compra_retomada' | 'aprovacao_recusada' | 'aprovacao_vencida' | 'compra_reaberta';
+
+export type AvisoRetomada = Maquina & { eventoId: string; chamadoId: string } & (
+    { motivo: MotivoRetomada; chaveCompra: string } | { motivo: 'maquina_normalizada' }
+  );
+
+export type EtapaChamado =
+  | 'alerta'
+  | 'manual'
+  | 'decisao'
+  | 'verificacao'
+  | 'aprovacao'
+  | 'reserva'
+  | 'pagamento'
+  | 'confirmacao'
+  | 'entrega'
+  | 'normalizacao'
+  | 'precisa_de_uma_pessoa';
+
+export type EventoChamado = Maquina & {
+  eventoId: string;
+  chamadoId: string;
+  instante: string;
+  etapa: EtapaChamado;
+  descricao: string;
+  estado?: string;
+  fornecedorId?: string;
+  valorCentavos?: number;
+  trechoManual?: { documento: string; pagina: number; texto: string };
+  contaDecisao?: { custoParadaCentavos: number; custoReparoCentavos: number; prazoHoras: number };
+};
+
+export type RepositorioHistorico = {
+  listEventos: (consulta: { empresaId: string; chamadoId?: string }) => Promise<unknown>;
+};
+
+export type ServicoMandatos = {
+  readAutorizacao: (maquina: Maquina) => Promise<unknown>;
+  createAutorizacao: (pedido: PedidoAutorizacao) => Promise<unknown>;
+  listAprovacoes: (consulta: { empresaId: string }) => Promise<unknown>;
+  decideAprovacao: (pedido: PedidoDecisao) => Promise<unknown>;
+  reopenAprovacao: (pedido: Identidade & { aprovacaoId: string }) => Promise<unknown>;
+};
+
+export type ServicoPagamentos = {
+  readSaldo: (consulta: { empresaId: string; autorizacaoId: string }) => Promise<unknown>;
+  listFornecedores: (consulta: { empresaId: string }) => Promise<unknown>;
+  listCompras: (consulta: { empresaId: string; chamadoId: string }) => Promise<unknown>;
+  resumeCompra: (pedido: { empresaId: string; aprovacaoId: string }) => Promise<unknown>;
+};
+
+export type ServicoAgente = {
+  continueChamado: (chamada: { tipo: 'retomada'; dados: AvisoRetomada }) => Promise<unknown>;
+};
+
+export type Registro = { evento: string } & Record<string, unknown>;
+
+export type Dependencias = {
+  verifyToken: VerificadorToken;
+  contas: RepositorioContas;
+  sensor: ServicoSensor;
+  historico: RepositorioHistorico;
+  mandatos: ServicoMandatos;
+  pagamentos: ServicoPagamentos;
+  agente: ServicoAgente;
+  vendedor: ServicoVendedor;
+  demonstracao: { maquinaId: string } | null;
+  maquinas: MaquinaCadastrada[];
+  origemDaTela: string;
+  prazoServicoMs: number;
+  prazoCompraMs: number;
+  getAgora: () => Date;
+  writeRegistro: (registro: Registro) => void;
+};
+
+export type Ambiente = {
+  Variables: { conta: Conta };
+};

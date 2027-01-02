@@ -3,7 +3,7 @@
   "$id": "https://sismo.example/contratos/pedido-verificacao.schema.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["empresaId", "maquinaId", "chaveCompra", "fornecedorId", "ofertaId", "valorCentavos", "gastoCentavos"],
+  "required": ["empresaId", "maquinaId", "chaveCompra", "fornecedorId", "ofertaId", "descricao", "valorCentavos", "gastoCentavos"],
   "properties": {
     "empresaId": {
       "$ref": "comum.schema.json#/$defs/empresaId"
@@ -20,6 +20,9 @@
     "ofertaId": {
       "$ref": "comum.schema.json#/$defs/ofertaId"
     },
+    "descricao": {
+      "$ref": "comum.schema.json#/$defs/descricaoItem"
+    },
     "valorCentavos": {
       "$ref": "comum.schema.json#/$defs/centavos"
     },
@@ -28,6 +31,12 @@
     },
     "aprovacaoId": {
       "$ref": "comum.schema.json#/$defs/aprovacaoId"
+    },
+    "aprovacaoGasta": {
+      "$ref": "comum.schema.json#/$defs/aprovacaoId"
     }
+  },
+  "not": {
+    "required": ["aprovacaoId", "aprovacaoGasta"]
   }
 }

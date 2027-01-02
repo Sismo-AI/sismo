@@ -1,0 +1,8 @@
+{
+  "eventoId": "cha-0001:pendente:peca:1",
+  "empresaId": "emp-alimentos-ficticia",
+  "maquinaId": "maq-m204",
+  "chamadoId": "cha-0001",
+  "motivo": "pagamento_pendente",
+  "chaveCompra": "cha-0001:peca"
+}
