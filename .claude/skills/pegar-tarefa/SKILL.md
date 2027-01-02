@@ -1,6 +1,6 @@
 ---
 name: pegar-tarefa
-description: Escolhe uma tarefa livre, reserva os arquivos dela e conduz o trabalho até o pedido de publicação. Use sempre antes de alterar qualquer arquivo, quando pedirem para pegar, começar ou continuar uma tarefa, ou quando uma edição for bloqueada por falta de reserva.
+description: Escolhe uma tarefa livre, reserva os arquivos dela e conduz o trabalho até o merge na develop. Use sempre antes de alterar qualquer arquivo, quando pedirem para pegar, começar ou continuar uma tarefa, ou quando uma edição for bloqueada por falta de reserva.
 ---
 
 Uma pasta de trabalho cuida de **uma tarefa por vez**. Para trabalhar em
@@ -34,18 +34,29 @@ confirmar. Uma recusa é definitiva para aquela tentativa: volte ao passo 1.
 Nunca altere arquivo não reservado pelo terminal. A verificação do PR
 compara todos os arquivos com a reserva e recusa a diferença.
 
-## 4. Pedir a publicação
+## 4. Revisar, abrir o PR e fazer o merge
 
 1. Rode os testes e a skill `pr-review`.
-2. Mostre à pessoa: o que mudou, os arquivos, o resultado dos testes e os
-   riscos.
-3. Pergunte se pode publicar e **espere um sim claro**. Aprovação do plano
-   não é aprovação para publicar, e um sim vale só para o que foi mostrado.
-4. Depois do sim, envie a branch e abra o PR para a `develop`, com
-   `Closes #<número>`. Nunca abra PR de tarefa para a `main`.
+2. Se houver o que corrigir, corrija, rode os testes de novo, faça o commit
+   e devolva a correção aos dois revisores. Repita até os dois liberarem o
+   mesmo commit.
+3. Envie a branch e abra o PR para a `develop`, com `Closes #<número>`. Se o
+   PR já existe, só envie a branch. Nunca abra PR de tarefa para a `main`.
+4. Se o PR mudar `mandatos` ou `pagamentos`, espere a aprovação de um
+   colega pela página do GitHub.
+5. Com todas as verificações passando e nenhum pedido de mudança aberto,
+   faça o merge na `develop`, no commit que os dois liberaram.
+   - Se algum arquivo precisar mudar, corrija e volte ao passo 1.
+   - Se a branch estiver atrás da `develop`, atualize com
+     `git merge origin/develop` e volte ao passo 1, mesmo sem conflito.
+     Para não repetir à toa, atualize antes de pedir a revisão e faça o
+     merge assim que puder.
+   - Título do PR errado ou falha passageira do GitHub não muda arquivo:
+     corrija ou rode de novo, sem outra revisão.
+6. Conte à pessoa o que mudou, o resultado dos testes e os riscos.
 
-Você nunca aprova PR. O merge exige a aprovação de outra pessoa da equipe,
-pela página do GitHub.
+Só faça merge de PR da sua tarefa. Você nunca aprova PR pelo GitHub, nem
+faz merge na `main` ou publica na AWS sem o sim de uma pessoa.
 
 ## 5. Encerrar
 

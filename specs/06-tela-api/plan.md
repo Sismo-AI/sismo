@@ -21,11 +21,12 @@ Os passos 2 e 3 mexem no mesmo `dependabot.yml`. Quem começar primeiro reserva 
 
 | Rota | Papel | Origem do dado |
 |---|---|---|
-| `GET /painel` | Todos | `sensor` e histórico |
+| `GET /conta` | Todos | Tabela `contas`, para a tela montar o menu |
+| `GET /painel` | Todos | `sensor` e histórico, para todas as máquinas da empresa |
 | `GET /chamados`, `GET /chamados/{id}` | Todos | Histórico, `pagamentos` e `mandatos` |
-| `GET /autorizacao` | Todos | `mandatos` e `pagamentos` |
+| `GET /autorizacao?maquinaId={id}` | Todos | `mandatos` e `pagamentos`, para uma máquina da empresa |
 | `GET /fornecedores` | Todos | `pagamentos` |
-| `POST /autorizacao` | Administrador | `mandatos` |
+| `POST /autorizacao`, com `maquinaId` | Administrador | `mandatos` |
 | `GET /aprovacoes` | Todos | `mandatos` |
 | `POST /aprovacoes/{id}/decisao` | Administrador | `mandatos`, retomada em `pagamentos` e aviso ao agente |
 | `POST /aprovacoes/{id}/pedir-de-novo` | Todos | Agente |
@@ -47,8 +48,8 @@ Os passos 2 e 3 mexem no mesmo `dependabot.yml`. Quem começar primeiro reserva 
 
 1. `mandatos` muda a aprovação só se ela estiver `pendente`. A `api` age pelo estado devolvido, não pelo botão clicado.
 2. Com `aprovada` ou `usada`, a `api` chama a retomada, que pode ser repetida sem cobrar de novo. A aprovação vira `usada` quando `mandatos` libera a compra, antes de o pagamento terminar. Se ela vencer antes da assinatura, é preciso pedir de novo.
-3. A `api` avisa o agente com o resultado. O agente segue para a próxima compra ou repete a `pendente`.
-4. Se o passo 2 ou 3 falhar, a próxima leitura da aprovação mostra o que falta, e aprovar de novo continua dali.
+3. A `api` avisa o agente que a compra foi retomada, sem levar o resultado. O agente repete o pedido e segue conforme a resposta de `pagamentos`.
+4. Se o passo 2 falhar, a próxima leitura da aprovação mostra a compra não concluída, e aprovar de novo continua dali. A `api` não guarda se o aviso do passo 3 chegou: a tela deixa o administrador avisar o agente de novo, repetindo a mesma decisão.
 
 ## Contas
 

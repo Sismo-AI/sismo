@@ -1,0 +1,11 @@
+{
+  "empresaId": "emp-alimentos-ficticia",
+  "maquinaId": "maq-m204",
+  "chaveCompra": "cha-0001:peca",
+  "fornecedorId": "forn-rolamentos",
+  "ofertaId": "ofe-peca-01",
+  "descricao": "Rolamento do motor M-204",
+  "valorCentavos": 280000,
+  "gastoCentavos": 15000,
+  "aprovacaoGasta": "apr-0001"
+}

@@ -8,6 +8,7 @@
     "causaProvavel": "Desgaste do rolamento",
     "confianca": 0.87,
     "diasAteFalha": 5,
+    "precisaPeca": true,
     "codigoPeca": "ROL-6205"
   }
 }

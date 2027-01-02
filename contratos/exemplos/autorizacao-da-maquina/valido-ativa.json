@@ -1,0 +1,23 @@
+{
+  "autorizacao": {
+    "autorizacaoId": "aut-0001",
+    "empresaId": "emp-alimentos-ficticia",
+    "usuarioId": "usuario-demo",
+    "maquinaId": "maq-m204",
+    "limitePorCompraCentavos": 500000,
+    "orcamentoTotalCentavos": 800000,
+    "fornecedores": [
+      {
+        "fornecedorId": "forn-rolamentos",
+        "nome": "Rolamentos Fictícia"
+      },
+      {
+        "fornecedorId": "forn-manutencao",
+        "nome": "Manutenção Fictícia"
+      }
+    ],
+    "validaAte": "2027-01-31T23:59:59Z",
+    "estado": "ativa",
+    "criadaEm": "2026-12-29T12:00:00Z"
+  }
+}

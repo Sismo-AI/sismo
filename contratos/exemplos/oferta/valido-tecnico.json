@@ -2,8 +2,9 @@
   "ofertaId": "ofe-tec-01",
   "fornecedorId": "forn-manutencao",
   "tipo": "tecnico",
-  "descricao": "Técnico para troca no domingo",
+  "descricao": "Técnico para trocar o rolamento",
   "precoCentavos": 105000,
-  "prazoHoras": 96,
-  "validaAte": "2027-01-31T23:59:59Z"
+  "prazoHoras": 119,
+  "validaAte": "2027-01-31T23:59:59Z",
+  "atendimentoEm": "2027-01-03T11:00:00Z"
 }
