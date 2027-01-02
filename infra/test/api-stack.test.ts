@@ -27,10 +27,10 @@ function listPermissoes(nome: 'sismo-api' | 'sismo-api-chat'): { acoes: string[]
   );
 }
 
-function listVariaveis(nome: 'sismo-api' | 'sismo-api-chat', lista: string): string[] {
+function listVariaveis(nome: 'sismo-api' | 'sismo-api-chat', lista: RegExp): string[] {
   const [arquivo] = getFuncao(nome).Code.S3Key.split('.');
   const pacote = readFileSync(join(montagem.directory, `asset.${arquivo}`, 'index.js'), 'utf8');
-  const [, itens] = new RegExp(`${lista}(?: = |\\()\\[([^\\]]+)\\]`).exec(pacote) ?? [];
+  const [, itens] = lista.exec(pacote) ?? [];
   return [...(itens ?? '').matchAll(/"([A-Z_]+)"/g)].map(([, variavel]) => variavel ?? '');
 }
 
@@ -38,12 +38,13 @@ test('toda rota exige o login do Cognito, conferido para o cliente da tela', () 
   template.resourceCountIs('AWS::ApiGatewayV2::Route', 3);
   template.allResourcesProperties('AWS::ApiGatewayV2::Route', { AuthorizationType: 'JWT', AuthorizerId: Match.anyValue() });
   const [autorizador] = Object.values(template.findResources('AWS::ApiGatewayV2::Authorizer'));
-  assert.deepEqual(autorizador?.Properties.IdentitySource, ['$request.header.Authorization']);
-  assert.match(JSON.stringify(autorizador?.Properties.JwtConfiguration.Audience), /sismo-acesso:.*Tela/);
-  assert.match(
-    JSON.stringify(autorizador?.Properties.JwtConfiguration.Issuer),
-    /cognito-idp\.us-east-1\.amazonaws\.com.*sismo-acesso:.*Usuarios/,
-  );
+  assert.ok(autorizador);
+  assert.deepEqual(autorizador.Properties.IdentitySource, ['$request.header.Authorization']);
+  assert.match(JSON.stringify(autorizador.Properties.JwtConfiguration.Audience), /sismo-acesso:.*Tela/);
+  const [endereco, usuarios, ...outras] = autorizador.Properties.JwtConfiguration.Issuer['Fn::Join'][1];
+  assert.equal(endereco, 'https://cognito-idp.us-east-1.amazonaws.com/');
+  assert.match(usuarios['Fn::ImportValue'], /^sismo-acesso:ExportsOutputRefUsuarios[0-9A-F]{8}/);
+  assert.deepEqual(outras, []);
 });
 
 test('só a tela pode chamar a api pelo navegador', () => {
@@ -104,8 +105,8 @@ test('um pedido de chat não é repetido pela AWS nem atendido com mais de um mi
 
 test('as funções recebem todas as variáveis obrigatórias', () => {
   const casos = [
-    ['sismo-api', 'VARIAVEIS'],
-    ['sismo-api-chat', 'requireVariaveis'],
+    ['sismo-api', /\bVARIAVEIS = \[([^\]]+)\]/],
+    ['sismo-api-chat', /\brequireVariaveis\(\[([^\]]+)\]/],
   ] as const;
   for (const [nome, lista] of casos) {
     const obrigatorias = listVariaveis(nome, lista);
