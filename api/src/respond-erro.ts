@@ -17,6 +17,7 @@ const ERROS = {
   acao_indisponivel: { status: 409, mensagem: 'Esta compra mudou. Veja como ela está agora.' },
   envio_falhou: { status: 409, mensagem: 'A máquina está em falha, mas o agente não foi avisado. Simule de novo para avisar.' },
   estado_mudou: { status: 409, mensagem: 'Outro comando chegou junto. Veja o painel e tente de novo.' },
+  comando_recusado: { status: 409, mensagem: 'O sensor não aceitou o comando. Confira a configuração da demonstração.' },
   servico_indisponivel: { status: 503, mensagem: 'Um serviço não respondeu. Tente de novo em instantes.' },
   erro_interno: { status: 500, mensagem: 'Algo deu errado. Tente de novo em instantes.' },
 } as const;

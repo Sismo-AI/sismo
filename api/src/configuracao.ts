@@ -77,8 +77,8 @@ function readDemonstracao(read: Leitor, maquinas: MaquinaCadastrada[]): Configur
   if (VARIAVEIS_DEMONSTRACAO.every((nome) => !read(nome))) return null;
   requireVariaveis(VARIAVEIS_DEMONSTRACAO, read);
   const maquinaId = read('DEMONSTRACAO_MAQUINA_ID');
-  if (!maquinas.some((maquina) => maquina.maquinaId === maquinaId)) {
-    throw new Error('DEMONSTRACAO_MAQUINA_ID precisa ser uma das máquinas de MAQUINAS.');
+  if (maquinas.filter((maquina) => maquina.maquinaId === maquinaId).length !== 1) {
+    throw new Error('DEMONSTRACAO_MAQUINA_ID precisa ser uma máquina de MAQUINAS, de uma empresa só.');
   }
   return { maquinaId, funcaoComando: read('SENSOR_COMANDO_FUNCAO_NOME'), funcaoCenario: read('VENDEDOR_CENARIO_FUNCAO_NOME') };
 }

@@ -229,4 +229,7 @@ export const isDemonstracao = (dado: unknown): dado is Demonstracao => isCampos(
 
 export const isCenario = (dado: unknown): dado is { cenario: CenarioDemonstracao } => isCampos(dado) && isUmDe(CENARIOS, dado.cenario);
 
-export const isResultadoComando = (dado: unknown): dado is ResultadoComando => isCampos(dado) && isUmDe(RESULTADOS, dado.resultado);
+export const isResultadoComando = (dado: unknown): dado is ResultadoComando =>
+  isCampos(dado) &&
+  isUmDe(RESULTADOS, dado.resultado) &&
+  isOpcional(dado.agenteAvisado, (valor) => valor === null || typeof valor === 'boolean');

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Dependencias } from '../../src/tipos.ts';
+import { evento, normalizacao } from '../chamados/create-eventos.ts';
 import { createDependencias, enviar, loginComo, maquina } from '../create-dependencias.ts';
 import { createValidador, readContrato } from '../load-contratos.ts';
 
@@ -61,10 +62,49 @@ test('simular a falha chama só o sensor, com a empresa do token e a máquina da
   assert.ok(isValido('comando-sensor', chamadas[0]?.pedido));
 });
 
-test('normalizar devolve o resultado do sensor', async () => {
-  const { app } = createComResposta(readContrato('exemplos/resultado-comando/valido-normalizada.json'));
-  const resposta = await app.request(COMANDO, enviar('usu-dev', { acao: 'normalizar' }));
-  assert.deepEqual(await resposta.json(), { resultado: 'normalizada' });
+const normalizar = async (resultado: string, eventos: unknown, mudancas: Partial<Dependencias> = {}) => {
+  const servicos = createComResposta({ resultado }, { historico: { listEventos: async () => eventos }, ...mudancas });
+  const resposta = await servicos.app.request(COMANDO, enviar('usu-dev', { acao: 'normalizar' }));
+  const avisos = servicos.chamadas.filter(({ operacao }) => operacao === 'continueChamado').map(({ pedido }) => pedido);
+  return { corpo: await resposta.json(), avisos };
+};
+const readChamadosAvisados = (avisos: unknown[]) => avisos.map((aviso) => (aviso as { dados: { chamadoId: string } }).dados.chamadoId);
+
+test('depois de normalizar, o agente recebe o aviso de cada chamado aberto da máquina, no formato do contrato', async () => {
+  const outro = evento('alerta', '2026-12-29T13:00:00.000Z', { chamadoId: 'cha-0002' });
+  const deOutraMaquina = evento('alerta', '2026-12-29T13:00:00.000Z', { chamadoId: 'cha-0003', maquinaId: 'maq-b110' });
+  const { corpo, avisos } = await normalizar('normalizada', [evento('alerta'), outro, deOutraMaquina]);
+  assert.deepEqual(corpo, { resultado: 'normalizada', agenteAvisado: true });
+  assert.deepEqual(readChamadosAvisados(avisos), ['cha-0002', 'cha-0001']);
+  assert.ok(avisos.every((aviso) => isValido('chamada-agente', aviso)));
+});
+
+test('os chamados são lidos antes do comando, porque depois dele o sensor pode já ter registrado a volta ao normal', async () => {
+  const ordem: string[] = [];
+  const base = createDependencias().dependencias;
+  await normalizar('normalizada', [], {
+    historico: { listEventos: async () => (ordem.push('historico'), []) },
+    sensor: { ...base.sensor, runComando: async () => (ordem.push('sensor'), { resultado: 'normalizada' }) },
+  });
+  assert.deepEqual(ordem, ['historico', 'sensor']);
+});
+
+test('repetir com a máquina já normal avisa de novo, mesmo com o chamado já encerrado no histórico', async () => {
+  const eventos = [evento('alerta'), normalizacao];
+  assert.deepEqual(readChamadosAvisados((await normalizar('ja_normal', eventos)).avisos), ['cha-0001']);
+  assert.deepEqual((await normalizar('normalizada', eventos)).avisos, []);
+});
+
+test('sem chamado na máquina, não há aviso a mandar', async () => {
+  assert.deepEqual(await normalizar('ja_normal', []), { corpo: { resultado: 'ja_normal', agenteAvisado: null }, avisos: [] });
+});
+
+test('agente ou histórico fora do ar não escondem que a máquina normalizou, e a tela sabe que faltou avisar', async () => {
+  const foraDoAr = () => Promise.reject(new Error('fora do ar'));
+  for (const mudancas of [{ agente: { continueChamado: foraDoAr } }, { historico: { listEventos: foraDoAr } }]) {
+    const { corpo } = await normalizar('normalizada', [evento('alerta')], mudancas);
+    assert.deepEqual(corpo, { resultado: 'normalizada', agenteAvisado: false });
+  }
 });
 
 test('a tela não escolhe máquina, limite nem ação fora da lista', async () => {
@@ -89,8 +129,15 @@ test('falha no aviso ao agente e comando ao mesmo tempo não aparecem como suces
   }
 });
 
+test('recusa do sensor aponta para a configuração, sem prometer que repetir resolve', async () => {
+  for (const erro of ['maquina_desconhecida', 'pedido_invalido']) {
+    const { app } = createComResposta({ erro });
+    assert.deepEqual(await readErro(await app.request(COMANDO, enviar('usu-dev', { acao: 'normalizar' }))), [409, 'comando_recusado']);
+  }
+});
+
 test('resposta que não combina com o pedido vira serviço indisponível', async () => {
-  for (const resposta of [null, { resultado: 'normalizada' }, { resultado: 'alerta_enviado' }, { erro: 'maquina_desconhecida' }]) {
+  for (const resposta of [null, { resultado: 'normalizada' }, { resultado: 'alerta_enviado' }, { erro: 'outro' }]) {
     const { app } = createComResposta(resposta);
     const recusa = await app.request(COMANDO, enviar('usu-dev', { acao: 'simular_falha' }));
     assert.deepEqual(await readErro(recusa), [503, 'servico_indisponivel']);

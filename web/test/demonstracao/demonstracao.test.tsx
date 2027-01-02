@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { App } from '../../src/app.tsx';
@@ -49,7 +49,8 @@ test('o desenvolvedor vê os três cenários e os dois comandos, sem ganhar a te
 test('com a demonstração desligada na api, a barra não aparece', async () => {
   const getDemonstracao = vi.fn<ClienteApi['getDemonstracao']>(async () => ({ erro: 'nao_encontrado' }));
   await abrirBarra({ getDemonstracao });
-  await vi.waitFor(() => expect(getDemonstracao).toHaveBeenCalled());
+  expect(getDemonstracao).toHaveBeenCalled();
+  await act(async () => undefined);
   expect(screen.queryByRole('region')).toBeNull();
 });
 
@@ -90,4 +91,35 @@ test('sessão encerrada volta para o login', async () => {
   const { onSessaoEncerrada } = await abrirBarra({ runComando: async () => ({ erro: 'sessao_encerrada' }) });
   await userEvent.click((await findBarra()).getByRole('button', { name: 'Normalizar máquina' }));
   await vi.waitFor(() => expect(onSessaoEncerrada).toHaveBeenCalled());
+});
+
+test('troca sem resposta não deixa o cenário antigo marcado', async () => {
+  const changeCenario = vi
+    .fn<ClienteApi['changeCenario']>()
+    .mockResolvedValueOnce({ dados: { cenario: 'reparo_concluido' } })
+    .mockResolvedValueOnce({ erro: 'indisponivel' });
+  await abrirBarra({ changeCenario });
+  const barra = await findBarra();
+  await userEvent.click(barra.getByRole('button', { name: 'Reparo concluído' }));
+  await vi.waitFor(() => expect(barra.queryAllByRole('button', { pressed: true })).toHaveLength(1));
+  await userEvent.click(barra.getByRole('button', { name: 'Compra bloqueada' }));
+  expect(await barra.findByText('Não sabemos se o cenário mudou. Escolha de novo.')).toBeTruthy();
+  expect(barra.queryAllByRole('button', { pressed: true })).toEqual([]);
+  expect(barra.getByText(/um administrador precisa criar limites novos/)).toBeTruthy();
+});
+
+test('máquina normalizada sem avisar o agente pede para repetir', async () => {
+  await abrirBarra({ runComando: async () => ({ dados: { resultado: 'normalizada', agenteAvisado: false } }) });
+  await userEvent.click((await findBarra()).getByRole('button', { name: 'Normalizar máquina' }));
+  expect(await screen.findByText(/o agente não foi avisado/)).toBeTruthy();
+});
+
+test('sem conseguir conferir a demonstração, a pessoa pode tentar de novo', async () => {
+  const getDemonstracao = vi
+    .fn<ClienteApi['getDemonstracao']>()
+    .mockResolvedValueOnce({ erro: 'indisponivel' })
+    .mockResolvedValue({ dados: { maquinaNome: 'Motor M-204' } });
+  await abrirBarra({ getDemonstracao });
+  await userEvent.click(await screen.findByRole('button', { name: 'Conferir de novo' }));
+  expect(await screen.findByRole('button', { name: 'Simular falha' })).toBeTruthy();
 });

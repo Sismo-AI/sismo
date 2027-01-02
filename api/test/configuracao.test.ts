@@ -79,4 +79,9 @@ test('a demonstração só liga com a configuração dela completa e uma máquin
     () => readConfiguracao({ ...ambiente, ...demonstracao, DEMONSTRACAO_MAQUINA_ID: 'maq-nada' }),
     /^Error: DEMONSTRACAO_MAQUINA_ID precisa ser/,
   );
+  const emDuasEmpresas = JSON.stringify([...MAQUINAS, { empresaId: 'emp-outra', maquinaId: 'maq-m204', nome: 'Motor' }]);
+  assert.throws(
+    () => readConfiguracao({ ...ambiente, ...demonstracao, MAQUINAS: emDuasEmpresas }),
+    /^Error: DEMONSTRACAO_MAQUINA_ID precisa ser/,
+  );
 });

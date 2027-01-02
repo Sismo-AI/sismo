@@ -1,5 +1,5 @@
 import { callServico } from '../call-servico.ts';
-import type { Aprovacao, Dependencias, MotivoRetomada } from '../tipos.ts';
+import type { Aprovacao, AvisoRetomada, Dependencias, MotivoRetomada } from '../tipos.ts';
 import { getChamadoId } from './read-aprovacoes.ts';
 
 const NOMES: Record<MotivoRetomada, string> = {
@@ -9,22 +9,7 @@ const NOMES: Record<MotivoRetomada, string> = {
   compra_reaberta: 'reaberta',
 };
 
-export async function notifyAgente(
-  motivo: MotivoRetomada,
-  tentativa: string,
-  aprovacao: Aprovacao,
-  dependencias: Dependencias,
-): Promise<boolean> {
-  const { aprovacaoId, empresaId, maquinaId, chaveCompra } = aprovacao;
-  const chamadoId = getChamadoId(aprovacao);
-  const aviso = {
-    eventoId: `${chamadoId}:${NOMES[motivo]}:${aprovacaoId}:${tentativa}`,
-    empresaId,
-    maquinaId,
-    chamadoId,
-    motivo,
-    chaveCompra,
-  };
+export async function sendAviso(aviso: AvisoRetomada, dependencias: Dependencias): Promise<boolean> {
   const avisar = () =>
     callServico(
       {
@@ -37,4 +22,16 @@ export async function notifyAgente(
     );
   if ((await avisar()).estado === 'disponivel') return true;
   return (await avisar()).estado === 'disponivel';
+}
+
+export function notifyAgente(
+  motivo: MotivoRetomada,
+  tentativa: string,
+  aprovacao: Aprovacao,
+  dependencias: Dependencias,
+): Promise<boolean> {
+  const { aprovacaoId, empresaId, maquinaId, chaveCompra } = aprovacao;
+  const chamadoId = getChamadoId(aprovacao);
+  const eventoId = `${chamadoId}:${NOMES[motivo]}:${aprovacaoId}:${tentativa}`;
+  return sendAviso({ eventoId, empresaId, maquinaId, chamadoId, motivo, chaveCompra }, dependencias);
 }

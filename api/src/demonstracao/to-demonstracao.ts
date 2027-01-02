@@ -9,7 +9,7 @@ const NORMALIZACOES = ['normalizada', 'ja_normal'] as const;
 export type ResultadoComando =
   | { resultado: (typeof ALERTAS)[number]; chamadoId: string }
   | { resultado: (typeof NORMALIZACOES)[number] }
-  | { erro: 'envio_falhou' | 'estado_mudou' };
+  | { erro: 'envio_falhou' | 'estado_mudou' | 'comando_recusado' };
 
 export function toCenario(valor: unknown): CenarioDemonstracao | null {
   if (!isObjeto(valor) || Object.keys(valor).length !== 1) return null;
@@ -24,6 +24,7 @@ export function toAcao(valor: unknown): AcaoSensor | null {
 export function toResultadoComando(resposta: unknown, acao: AcaoSensor): ResultadoComando | null {
   if (!isObjeto(resposta)) return null;
   if (resposta.erro === 'estado_mudou') return { erro: 'estado_mudou' };
+  if (resposta.erro === 'maquina_desconhecida' || resposta.erro === 'pedido_invalido') return { erro: 'comando_recusado' };
   if (acao === 'normalizar') {
     const resultado = NORMALIZACOES.find((item) => item === resposta.resultado);
     return resultado ? { resultado } : null;

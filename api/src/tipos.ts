@@ -86,7 +86,9 @@ export type CompraDoChamado = { chaveCompra: string | null; estado: EstadoCompra
 
 export type MotivoRetomada = 'compra_retomada' | 'aprovacao_recusada' | 'aprovacao_vencida' | 'compra_reaberta';
 
-export type AvisoRetomada = Maquina & { eventoId: string; chamadoId: string; motivo: MotivoRetomada; chaveCompra: string };
+export type AvisoRetomada = Maquina & { eventoId: string; chamadoId: string } & (
+    { motivo: MotivoRetomada; chaveCompra: string } | { motivo: 'maquina_normalizada' }
+  );
 
 export type EtapaChamado =
   | 'alerta'

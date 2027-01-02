@@ -22,7 +22,10 @@ const RESULTADOS: Record<ResultadoComando['resultado'], string> = {
   ja_normal: 'A máquina já estava normal.',
 };
 
-export const getTextoResultado = ({ resultado }: ResultadoComando): string => RESULTADOS[resultado];
+const SEM_AVISO = 'A máquina está normal, mas o agente não foi avisado, e o chamado pode continuar aberto. Normalize de novo para avisar.';
+
+export const getTextoResultado = ({ resultado, agenteAvisado }: ResultadoComando): string =>
+  agenteAvisado === false ? SEM_AVISO : RESULTADOS[resultado];
 
 export const getTextoCenario = (escolhido: CenarioDemonstracao): string => {
   const item = CENARIOS.find(({ cenario }) => cenario === escolhido);

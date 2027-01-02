@@ -145,7 +145,10 @@ export type Chamado = ChamadoDaLista & {
 export type CenarioDemonstracao = 'reparo_concluido' | 'compra_bloqueada' | 'confirmacao_perdida';
 export type AcaoSensor = 'simular_falha' | 'normalizar';
 export type Demonstracao = { maquinaNome: string };
-export type ResultadoComando = { resultado: 'alerta_enviado' | 'alerta_ja_enviado' | 'normalizada' | 'ja_normal' };
+export type ResultadoComando = {
+  resultado: 'alerta_enviado' | 'alerta_ja_enviado' | 'normalizada' | 'ja_normal';
+  agenteAvisado?: boolean | null;
+};
 
 export type ErroApi = 'sessao_encerrada' | 'sem_acesso' | 'nao_encontrado' | 'recusado' | 'indisponivel';
 
