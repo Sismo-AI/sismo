@@ -65,7 +65,7 @@ test('a entrada tem limite de uso e registra os acessos', () => {
   });
 });
 
-test('as rotas usam só as próprias tabelas, o Cognito, a leitura do sensor e o chat', () => {
+test('as rotas usam só as próprias tabelas, o Cognito, o sensor, a troca de cenário e o chat', () => {
   const [registros, tabelas, acesso, funcoes, ...outras] = listPermissoes('sismo-api');
   assert.deepEqual(registros?.acoes, ['logs:CreateLogStream', 'logs:PutLogEvents']);
   assert.deepEqual(tabelas?.acoes, ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
@@ -73,9 +73,10 @@ test('as rotas usam só as próprias tabelas, o Cognito, a leitura do sensor e o
   assert.deepEqual(acesso?.acoes, ['cognito-idp:AdminCreateUser', 'cognito-idp:AdminGetUser']);
   assert.match(acesso?.recursos ?? '', /sismo-acesso:.*Usuarios/);
   assert.deepEqual(funcoes?.acoes, ['lambda:InvokeFunction']);
-  assert.match(funcoes?.recursos ?? '', /sismo-sensor:[^"]*Leitura/);
-  assert.match(funcoes?.recursos ?? '', /"Chat/);
-  assert.doesNotMatch(funcoes?.recursos ?? '', /Comando/);
+  const chamadas = JSON.parse(funcoes?.recursos ?? '[]') as Record<string, unknown>[];
+  assert.equal(chamadas.length, 4);
+  for (const funcao of [/"Chat/, /sismo-sensor:[^"]*Leitura/, /sismo-sensor:[^"]*Comando/, /sismo-vendedor:[^"]*Cenario/])
+    assert.equal(chamadas.filter((chamada) => funcao.test(JSON.stringify(chamada))).length, 1, String(funcao));
   assert.deepEqual(outras, []);
 });
 
@@ -131,9 +132,18 @@ test('cada variável aponta para o recurso certo', () => {
     }),
   );
   const [entrada] = Object.values(template.findResources('AWS::ApiGatewayV2::Api'));
-  const { MAQUINAS, COGNITO_USER_POOL_ID, COGNITO_CLIENT_ID, SENSOR_LEITURA_FUNCAO_NOME, TELA_ORIGEM, ...internas } =
-    getFuncao('sismo-api').Environment.Variables;
+  const {
+    MAQUINAS,
+    COGNITO_USER_POOL_ID,
+    COGNITO_CLIENT_ID,
+    SENSOR_LEITURA_FUNCAO_NOME,
+    SENSOR_COMANDO_FUNCAO_NOME,
+    VENDEDOR_CENARIO_FUNCAO_NOME,
+    TELA_ORIGEM,
+    ...internas
+  } = getFuncao('sismo-api').Environment.Variables;
   assert.deepEqual(internas, {
+    DEMONSTRACAO_MAQUINA_ID: 'maq-m204',
     CONTAS_TABELA_NOME: { Ref: idContas },
     CONVERSAS_TABELA_NOME: { Ref: idConversas },
     CHAT_RESPOSTA_FUNCAO_NOME: { Ref: getFuncao('sismo-api-chat').id },
@@ -141,6 +151,8 @@ test('cada variável aponta para o recurso certo', () => {
   assert.match(COGNITO_USER_POOL_ID['Fn::ImportValue'], /^sismo-acesso:ExportsOutputRefUsuarios[0-9A-F]{8}/);
   assert.match(COGNITO_CLIENT_ID['Fn::ImportValue'], /^sismo-acesso:ExportsOutputRefUsuariosTela/);
   assert.match(SENSOR_LEITURA_FUNCAO_NOME['Fn::ImportValue'], /^sismo-sensor:ExportsOutputRefLeitura/);
+  assert.match(SENSOR_COMANDO_FUNCAO_NOME['Fn::ImportValue'], /^sismo-sensor:ExportsOutputRefComando/);
+  assert.match(VENDEDOR_CENARIO_FUNCAO_NOME['Fn::ImportValue'], /^sismo-vendedor:ExportsOutputRefCenario/);
   assert.deepEqual([TELA_ORIGEM], entrada?.Properties.CorsConfiguration.AllowOrigins);
   assert.match(TELA_ORIGEM['Fn::Join'][1].at(-1)['Fn::ImportValue'], /^sismo-tela:.*DefaultDomain[0-9A-F]{8}$/);
   assert.deepEqual(JSON.parse(MAQUINAS), [{ empresaId: 'emp-alimentos-ficticia', maquinaId: 'maq-m204', nome: 'Motor M-204' }]);

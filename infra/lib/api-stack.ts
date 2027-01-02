@@ -1,37 +1,33 @@
-import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
-import { AccessLogFormat } from 'aws-cdk-lib/aws-apigateway';
-import { CorsHttpMethod, HttpApi, HttpMethod, HttpStage, LogGroupLogDestination } from 'aws-cdk-lib/aws-apigatewayv2';
+import { CfnOutput, Duration, Stack, type StackProps } from 'aws-cdk-lib';
+import { CorsHttpMethod, HttpApi, HttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import type { IUserPool, IUserPoolClient } from 'aws-cdk-lib/aws-cognito';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import type { IFunction } from 'aws-cdk-lib/aws-lambda';
-import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import type { Construct } from 'constructs';
+import { createEstagio } from './create-estagio.ts';
 import { createFuncao } from './create-funcao.ts';
 import { createTabela } from './create-tabela.ts';
 
 const MOTIVO_SEM_COPIA = 'Os dados sao ficticios. A spec 02 aceita ficar sem copia de seguranca.';
-const MAQUINAS = [{ empresaId: 'emp-alimentos-ficticia', maquinaId: 'maq-m204', nome: 'Motor M-204' }];
-const REGISTRO_DE_ACESSO = {
-  pedido: '$context.requestId',
-  instante: '$context.requestTime',
-  metodo: '$context.httpMethod',
-  caminho: '$context.path',
-  status: '$context.status',
-  recusaDoLogin: '$context.authorizer.error',
-  erroDaFuncao: '$context.integrationErrorMessage',
-};
+const MAQUINA = { empresaId: 'emp-alimentos-ficticia', maquinaId: 'maq-m204', nome: 'Motor M-204' };
 
 export interface ApiStackProps extends StackProps {
   usuarios: IUserPool;
   cliente: IUserPoolClient;
   origemDaTela: string;
   leituraDoSensor: IFunction;
+  comandoDoSensor: IFunction;
+  cenarioDoVendedor: IFunction;
 }
 
 export class ApiStack extends Stack {
-  constructor(scope: Construct, id: string, { usuarios, cliente, origemDaTela, leituraDoSensor, ...props }: ApiStackProps) {
+  constructor(
+    scope: Construct,
+    id: string,
+    { usuarios, cliente, origemDaTela, leituraDoSensor, comandoDoSensor, cenarioDoVendedor, ...props }: ApiStackProps,
+  ) {
     super(scope, id, { ...props, description: 'Sismo: entrada da tela, contas e conversas' });
 
     const contas = createTabela(this, 'Contas', { ordenacao: 'usuarioId', motivoSemCopia: MOTIVO_SEM_COPIA });
@@ -62,7 +58,10 @@ export class ApiStack extends Stack {
         SENSOR_LEITURA_FUNCAO_NOME: leituraDoSensor.functionName,
         CHAT_RESPOSTA_FUNCAO_NOME: chat.functionName,
         TELA_ORIGEM: origemDaTela,
-        MAQUINAS: JSON.stringify(MAQUINAS),
+        MAQUINAS: JSON.stringify([MAQUINA]),
+        DEMONSTRACAO_MAQUINA_ID: MAQUINA.maquinaId,
+        SENSOR_COMANDO_FUNCAO_NOME: comandoDoSensor.functionName,
+        VENDEDOR_CENARIO_FUNCAO_NOME: cenarioDoVendedor.functionName,
       },
       permissoes: [
         new PolicyStatement({
@@ -70,7 +69,10 @@ export class ApiStack extends Stack {
           resources: [contas.tableArn, conversas.tableArn],
         }),
         new PolicyStatement({ actions: ['cognito-idp:AdminCreateUser', 'cognito-idp:AdminGetUser'], resources: [usuarios.userPoolArn] }),
-        new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [leituraDoSensor.functionArn, chat.functionArn] }),
+        new PolicyStatement({
+          actions: ['lambda:InvokeFunction'],
+          resources: [leituraDoSensor, comandoDoSensor, cenarioDoVendedor, chat].map(({ functionArn }) => functionArn),
+        }),
       ],
     });
 
@@ -91,18 +93,7 @@ export class ApiStack extends Stack {
         jwtAudience: [cliente.userPoolClientId],
       }),
     });
-    new HttpStage(this, 'Publico', {
-      httpApi: entrada,
-      stageName: '$default',
-      autoDeploy: true,
-      throttle: { rateLimit: 20, burstLimit: 40 },
-      accessLogSettings: {
-        destination: new LogGroupLogDestination(
-          new LogGroup(this, 'Acessos', { retention: RetentionDays.TWO_WEEKS, removalPolicy: RemovalPolicy.DESTROY }),
-        ),
-        format: AccessLogFormat.custom(JSON.stringify(REGISTRO_DE_ACESSO)),
-      },
-    });
+    createEstagio(this, { entrada, porSegundo: 20, pico: 40 });
 
     new CfnOutput(this, 'ApiUrl', { value: entrada.apiEndpoint });
     new CfnOutput(this, 'ContasTabela', { value: contas.tableName });

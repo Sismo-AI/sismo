@@ -12,6 +12,7 @@ Infraestrutura do Sismo na AWS, em CDK (TypeScript). Tudo fica em `us-east-1`, e
 | `sismo-tela`      | Endereço da tela no Amplify. A página é enviada à parte                                                                                                                         |
 | `sismo-acesso`    | Login no Cognito, sem cadastro aberto. A empresa vai no token e não pode ser mudada pela tela                                                                                   |
 | `sismo-api`       | Entrada da tela, que exige login em toda rota, a função que pede a resposta do chat e as tabelas de contas e de conversas                                                       |
+| `sismo-vendedor`  | Loja fictícia que cobra por x402 na rede de teste: o endereço público das ofertas, a função que troca o cenário da demonstração e a tabela de entregas                          |
 
 A stack `sismo-publicacao` fica separada, porque cria o acesso que o GitHub usa. Ela não é publicada pelo workflow: veja [Preparar a conta](#preparar-a-conta).
 
@@ -124,6 +125,21 @@ curl -si "$API/conta" -H "Origin: $TELA"
 
 A resposta deve ser `401`, com o cabeçalho `access-control-allow-origin` igual ao endereço da tela. Sem ele, a tela não percebe que o login venceu.
 
+## Conferir o vendedor
+
+O vendedor é público, como uma loja de fora. Depois da publicação:
+
+```bash
+VENDEDOR=$(aws cloudformation describe-stacks --stack-name sismo-vendedor --query "Stacks[0].Outputs[?OutputKey=='VendedorUrl'].OutputValue" --output text)
+curl -s "$VENDEDOR/ofertas" | jq '.ofertas[].ofertaId'
+OFERTA=$(curl -s "$VENDEDOR/ofertas" | jq -r '.ofertas[0].ofertaId')
+curl -si -X POST "$VENDEDOR/ofertas/$OFERTA/comprar"
+```
+
+O último comando deve responder `402`, com o cabeçalho `payment-required`. A compra paga é provada pelo `pagamentos`.
+
+Os endereços que recebem o USDC de teste estão em `lib/vendedor-stack.ts`. São os fictícios do `vendedor/.env.example`: o valor enviado a eles não pode ser recuperado. Para usar carteiras da equipe, troque os dois ali e, quando o `pagamentos` existir, também no que ele confere. Endereço de carteira é público, mas a chave dela nunca entra no repositório.
+
 ## Provar o sensor na AWS
 
 Depois da publicação, rode no CloudShell, em `us-east-1`, com a autorização da PO:
@@ -166,7 +182,7 @@ Se a fila não começar em `0`, há alertas de um teste anterior: apague-os com 
 
 Este roteiro vale só até o agente ser publicado. Depois disso, o alerta abre um chamado de verdade, que pode gerar compra, e a prova passa a ser a jornada completa.
 
-Enquanto o agente não estiver publicado, ninguém retira o alerta da fila. Apague-o no fim do teste, para o agente não investigar uma falha antiga: `aws sqs purge-queue --queue-url "$FILA"`.
+Enquanto o agente não estiver publicado, ninguém retira os alertas da fila, nem os do botão "Simular falha" da tela. Esvazie a fila no fim do teste e, sempre, antes de publicar o agente, para ele não investigar uma falha antiga: `aws sqs purge-queue --queue-url "$FILA"`.
 
 ## Remover
 
