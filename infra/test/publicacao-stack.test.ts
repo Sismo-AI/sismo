@@ -63,9 +63,7 @@ test('só o GitHub entrega a identidade, e o acesso dura até uma hora', () => {
 });
 
 test('o papel do GitHub só usa os papéis do CDK desta conta', () => {
-  const papelDoCdk = (nome: string) => ({
-    'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, `:iam::${CONTA_FICTICIA}:role/cdk-hnb659fds-${nome}-${CONTA_FICTICIA}-us-east-1`]],
-  });
+  const papelDoCdk = (nome: string) => `arn:aws:iam::${CONTA_FICTICIA}:role/cdk-hnb659fds-${nome}-${CONTA_FICTICIA}-us-east-1`;
   template.resourceCountIs('AWS::IAM::Role', 1);
   template.resourceCountIs('AWS::IAM::Policy', 1);
   template.hasResourceProperties('AWS::IAM::Role', { ManagedPolicyArns: Match.absent(), Policies: Match.absent() });
@@ -95,8 +93,10 @@ test('o workflow não publica o próprio acesso', () => {
 });
 
 test('o workflow roda só na main, pede aprovação e esconde o número da conta', () => {
-  const workflow = readFileSync(new URL('../../.github/workflows/publicar.yml', import.meta.url), 'utf8');
+  const workflow = readFileSync(new URL('../../.github/workflows/publicar.yml', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   assert.match(workflow, /^on:\n {2}push:\n {4}branches: \[main\]\n\n/m);
+  assert.match(workflow, /^permissions: \{\}$/m);
+  assert.match(workflow, /^ {10}persist-credentials: false$/m);
   assert.match(workflow, /^ {4}environment: producao$/m);
   assert.match(workflow, /^ {10}mask-aws-account-id: true$/m);
 });

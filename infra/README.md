@@ -7,6 +7,7 @@ Infraestrutura do Sismo na AWS, em CDK (TypeScript). Tudo fica em `us-east-1`, e
 | Stack             | O que cria                                                                                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sismo-mensagens` | Fila de alertas, do sensor para o agente, e a fila que guarda, por até 14 dias desde o envio, o alerta que falhou 3 vezes. As duas são criptografadas e recusam conexão sem TLS |
+| `sismo-sensor`    | Tabela com o estado da máquina e as funções `sismo-sensor-comando` e `sismo-sensor-leitura`, cada uma com o próprio papel. Nenhuma tem endereço público                         |
 
 A stack `sismo-publicacao` fica separada, porque cria o acesso que o GitHub usa. Ela não é publicada pelo workflow: veja [Preparar a conta](#preparar-a-conta).
 
@@ -58,9 +59,53 @@ O primeiro comando mostra em qual conta você está. Se o segundo mostrar `token
 
 **3. No GitHub.** No ambiente `producao`, crie o segredo `AWS_PAPEL_PUBLICACAO` com o valor de `PapelArn`.
 
-O workflow não muda o próprio acesso. Quando `lib/publicacao-stack.ts` mudar, repita o último comando antes do merge na `main`.
+O workflow não muda o próprio acesso. Quando `lib/publicacao-stack.ts` mudar, repita o último comando antes do merge na `main`. Isso vai acontecer quando o agente for publicado como imagem, que precisa do `image-publishing-role`, e quando a tela for publicada no Amplify.
 
 Se a AWS recusar o acesso (`Not authorized to perform sts:AssumeRoleWithWebIdentity`), veja no CloudTrail a identidade que o GitHub enviou e compare com `IDENTIDADE_AUTORIZADA`, em `lib/publicacao-stack.ts`. Ela tem os números da organização e do repositório, que mudam se ele for recriado.
+
+## Provar o sensor na AWS
+
+Depois da publicação, rode no CloudShell, em `us-east-1`, com a autorização da PO:
+
+```bash
+FILA=$(aws cloudformation describe-stacks --stack-name sismo-mensagens \
+  --query "Stacks[0].Outputs[?OutputKey=='FilaAlertasUrl'].OutputValue" --output text)
+MAQUINA='"empresaId":"emp-alimentos-ficticia","maquinaId":"maq-m204"'
+invoke_sensor() {
+  rm -f /tmp/resposta.json
+  aws lambda invoke --function-name "sismo-sensor-$1" --cli-binary-format raw-in-base64-out --payload "$2" /tmp/resposta.json > /dev/null && cat /tmp/resposta.json && echo
+}
+count_alertas() {
+  aws sqs get-queue-attributes --queue-url "$FILA" --attribute-names ApproximateNumberOfMessages --query Attributes.ApproximateNumberOfMessages --output text
+}
+
+invoke_sensor comando "{$MAQUINA,\"acao\":\"normalizar\"}"
+count_alertas
+invoke_sensor comando "{$MAQUINA,\"acao\":\"simular_falha\"}"
+invoke_sensor leitura "{$MAQUINA}"
+invoke_sensor comando "{$MAQUINA,\"acao\":\"simular_falha\"}"
+sleep 60
+count_alertas
+invoke_sensor comando "{$MAQUINA,\"acao\":\"normalizar\"}"
+invoke_sensor leitura "{$MAQUINA}"
+```
+
+| Passo                                     | Esperado                                           |
+| ----------------------------------------- | -------------------------------------------------- |
+| Normalizar, para começar do estado normal | `ja_normal` ou `normalizada`                       |
+| Fila no início                            | `0`                                                |
+| Simular falha                             | `alerta_enviado`, com um `chamadoId`               |
+| Ler                                       | `7.8` e `"normal":false`                           |
+| Simular de novo                           | `alerta_ja_enviado`, com o mesmo `chamadoId`       |
+| Fila                                      | `1`. O número é aproximado e pode demorar um pouco |
+| Normalizar                                | `normalizada`                                      |
+| Ler                                       | `2.1` e `"normal":true`                            |
+
+Se a fila não começar em `0`, há alertas de um teste anterior: apague-os e recomece.
+
+Este roteiro vale só até o agente ser publicado. Depois disso, o alerta abre um chamado de verdade, que pode gerar compra, e a prova passa a ser a jornada completa.
+
+Enquanto o agente não estiver publicado, ninguém retira o alerta da fila. Apague-o no fim do teste, para o agente não investigar uma falha antiga: `aws sqs purge-queue --queue-url "$FILA"`.
 
 ## Remover
 
@@ -72,4 +117,4 @@ npx cdk destroy --all
 npx cdk destroy --app "node bin/preparo.ts"
 ```
 
-As filas saem com os alertas que estiverem nelas. O último comando tira o acesso do GitHub. A stack `CDKToolkit` e o bucket criados pelo `bootstrap` continuam na conta e são apagados pelo console.
+As filas saem com os alertas que estiverem nelas, e a tabela, com o estado da máquina. O último comando tira o acesso do GitHub. A stack `CDKToolkit` e o bucket criados pelo `bootstrap` continuam na conta e são apagados pelo console.
