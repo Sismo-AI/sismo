@@ -156,7 +156,7 @@ export function createApp(opcoes: OpcoesAppVendedor = {}): Hono {
       const cenario = await repositorioCenario.getCenario();
       const simulouPerdaConfirmacao = cenario === 'confirmacao_perdida' && oferta.tipo === 'peca';
 
-      await repositorioEntregas.saveEntrega({
+      const persistido = await repositorioEntregas.saveEntrega({
         identificadorPagamento: decodificado.identificadorPagamento,
         ofertaId: oferta.ofertaId,
         hashEnvelope: decodificado.hashEnvelope,
@@ -164,6 +164,24 @@ export function createApp(opcoes: OpcoesAppVendedor = {}): Hono {
         cabecalhoRespostaPagamento,
         simulouPerdaConfirmacao,
       });
+
+      if (persistido.ofertaId !== oferta.ofertaId || persistido.hashEnvelope !== decodificado.hashEnvelope) {
+        return {
+          status: 409,
+          corpo: {
+            erro: 'identificador_pagamento_conflitante',
+            mensagem: 'Identificador de pagamento já utilizado com conteúdo ou oferta diferente.',
+          },
+        };
+      }
+
+      if (persistido.entrega.comprovanteId !== entrega.comprovanteId) {
+        return {
+          status: 200,
+          corpo: persistido.entrega,
+          cabecalhoRespostaPagamento: persistido.cabecalhoRespostaPagamento,
+        };
+      }
 
       if (simulouPerdaConfirmacao) {
         return {
@@ -175,7 +193,7 @@ export function createApp(opcoes: OpcoesAppVendedor = {}): Hono {
         };
       }
 
-      return { status: 200, corpo: entrega, cabecalhoRespostaPagamento };
+      return { status: 200, corpo: persistido.entrega, cabecalhoRespostaPagamento: persistido.cabecalhoRespostaPagamento };
     });
 
     if (resultado.status === 200) {

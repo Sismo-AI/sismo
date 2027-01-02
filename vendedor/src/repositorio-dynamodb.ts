@@ -24,27 +24,64 @@ export function buildChaveComprovante(comprovanteId: string): string {
   return `COMP#${comprovanteId}`;
 }
 
-function isErroConflitoCondicional(erro: unknown): boolean {
+interface RazaoCancelamentoTransacao {
+  readonly Code?: unknown;
+}
+
+function isConflitoDuplicadoPagamento(erro: unknown): boolean {
   if (typeof erro !== 'object' || erro === null) {
     return false;
   }
-  const nome = (erro as { name?: unknown }).name;
-  return nome === 'TransactionCanceledException' || nome === 'ConditionalCheckFailedException';
+  const registroErro = erro as { name?: unknown; CancellationReasons?: unknown };
+  if (registroErro.name !== 'TransactionCanceledException') {
+    return false;
+  }
+  if (!Array.isArray(registroErro.CancellationReasons)) {
+    return false;
+  }
+  const razoes = registroErro.CancellationReasons as readonly RazaoCancelamentoTransacao[];
+  if (razoes[0]?.Code !== 'ConditionalCheckFailed') {
+    return false;
+  }
+  return razoes.slice(1).every((razao) => razao?.Code === undefined || razao.Code === 'None');
 }
 
 export function createRepositorioDynamo(
   nomeTabela: string,
-  cliente: ClienteDocumentoDynamo = DynamoDBDocumentClient.from(new DynamoDBClient({})),
+  cliente?: ClienteDocumentoDynamo,
   obterAgora: () => Date = () => new Date(),
 ): RepositorioDynamoVendedor {
   const tabela = nomeTabela.trim();
   if (tabela.length === 0) {
     throw new Error('Nome da tabela DynamoDB do vendedor não pode ser vazio.');
   }
+  const clienteDocumento = cliente ?? DynamoDBDocumentClient.from(new DynamoDBClient({}));
+
+  async function findPorIdentificador(identificadorPagamento: string): Promise<RegistroEntrega | null> {
+    const resposta = await clienteDocumento.send(
+      new GetCommand({
+        TableName: tabela,
+        Key: { pk: buildChavePagamento(identificadorPagamento) },
+        ConsistentRead: true,
+      }),
+    );
+    const item = resposta.Item;
+    if (!item) {
+      return null;
+    }
+    return {
+      identificadorPagamento: item.identificadorPagamento as string,
+      ofertaId: item.ofertaId as string,
+      hashEnvelope: item.hashEnvelope as string,
+      entrega: item.entrega as RegistroEntrega['entrega'],
+      cabecalhoRespostaPagamento: item.cabecalhoRespostaPagamento as string,
+      simulouPerdaConfirmacao: Boolean(item.simulouPerdaConfirmacao),
+    };
+  }
 
   return {
     async getCenario(): Promise<CenarioDemonstracao> {
-      const resposta = await cliente.send(
+      const resposta = await clienteDocumento.send(
         new GetCommand({
           TableName: tabela,
           Key: { pk: CHAVE_CENARIO_DEMONSTRACAO },
@@ -56,7 +93,7 @@ export function createRepositorioDynamo(
     },
 
     async setCenario(cenario: CenarioDemonstracao): Promise<void> {
-      await cliente.send(
+      await clienteDocumento.send(
         new PutCommand({
           TableName: tabela,
           Item: {
@@ -68,32 +105,12 @@ export function createRepositorioDynamo(
       );
     },
 
-    async findPorIdentificador(identificadorPagamento: string): Promise<RegistroEntrega | null> {
-      const resposta = await cliente.send(
-        new GetCommand({
-          TableName: tabela,
-          Key: { pk: buildChavePagamento(identificadorPagamento) },
-          ConsistentRead: true,
-        }),
-      );
-      const item = resposta.Item;
-      if (!item) {
-        return null;
-      }
-      return {
-        identificadorPagamento: item.identificadorPagamento as string,
-        ofertaId: item.ofertaId as string,
-        hashEnvelope: item.hashEnvelope as string,
-        entrega: item.entrega as RegistroEntrega['entrega'],
-        cabecalhoRespostaPagamento: item.cabecalhoRespostaPagamento as string,
-        simulouPerdaConfirmacao: Boolean(item.simulouPerdaConfirmacao),
-      };
-    },
+    findPorIdentificador,
 
-    async saveEntrega(registro: RegistroEntrega): Promise<void> {
+    async saveEntrega(registro: RegistroEntrega): Promise<RegistroEntrega> {
       const agoraIso = obterAgora().toISOString();
       try {
-        await cliente.send(
+        await clienteDocumento.send(
           new TransactWriteCommand({
             TransactItems: [
               {
@@ -128,9 +145,13 @@ export function createRepositorioDynamo(
             ],
           }),
         );
+        return { ...registro };
       } catch (erro) {
-        if (isErroConflitoCondicional(erro)) {
-          return;
+        if (isConflitoDuplicadoPagamento(erro)) {
+          const existente = await findPorIdentificador(registro.identificadorPagamento);
+          if (existente) {
+            return existente;
+          }
         }
         throw erro;
       }

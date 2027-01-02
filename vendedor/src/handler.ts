@@ -33,6 +33,9 @@ function isEventoHttpLambda(evento: unknown): evento is LambdaEvent {
 
 export function createHandlerVendedor(opcoes: OpcoesHandlerVendedor) {
   const { config } = opcoes;
+  if (config.facilitadorModo === 'http' && !config.tabelaDados && (!opcoes.repositorioCenario || !opcoes.repositorioEntregas)) {
+    throw new Error('Variável VENDEDOR_TABELA_DADOS é obrigatória quando X402_FACILITADOR_MODO=http.');
+  }
   const repositorioDynamo = config.tabelaDados ? createRepositorioDynamo(config.tabelaDados, undefined, opcoes.obterAgora) : undefined;
   const repositorioCenario = opcoes.repositorioCenario ?? repositorioDynamo ?? createRepositorioCenarioEmMemoria();
   const repositorioEntregas = opcoes.repositorioEntregas ?? repositorioDynamo ?? createRepositorioEntregasEmMemoria();

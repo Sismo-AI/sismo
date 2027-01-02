@@ -4,6 +4,8 @@ Serviço HTTP do vendedor compatível com **x402 v2** (rede `eip155:84532`, Base
 
 ## Rotas públicas (API Gateway HTTP API v2 / Function URL)
 
+O gatilho HTTP público na AWS deve ser exclusivamente API Gateway HTTP API v2 ou Lambda Function URL (eventos com `requestContext.http`).
+
 | Método | Rota                         | Descrição                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`  | `/saude`                     | Verificação de saúde do serviço (`{ "estado": "ok" }`).                                                                                                                                                                                                                                                                                                                       |

@@ -116,6 +116,7 @@ test('handler Lambda valida saúde e jornada completa nos três cenários com co
   };
   assert.equal(ofertasBloqueadas.statusCode, 200);
   const listaBloqueada = JSON.parse(ofertasBloqueadas.body) as { ofertas: Array<{ ofertaId: string }> };
+  assert.equal(validarContrato('lista-ofertas', listaBloqueada), true);
   assert.equal(listaBloqueada.ofertas.length, 1);
   assert.equal(listaBloqueada.ofertas[0]?.ofertaId, 'ofe-peca-99');
   assert.equal(validarContrato('oferta', listaBloqueada.ofertas[0]), true);

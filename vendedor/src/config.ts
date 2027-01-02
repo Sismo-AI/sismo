@@ -1,4 +1,4 @@
-import type { FacilitadorX402, ModoFacilitadorX402 } from './x402/tipos-x402.ts';
+import type { ModoFacilitadorX402 } from './x402/tipos-x402.ts';
 import type { PerfilLaudoDiagnostico } from './tipos.ts';
 
 const PERFIS_LAUDO_VALIDOS: readonly PerfilLaudoDiagnostico[] = [
@@ -21,11 +21,6 @@ export interface ConfigVendedor {
   readonly facilitadorUrlSecundario?: string;
   readonly facilitadorTimeoutMs?: number;
   readonly enderecosRecebedores: Readonly<Record<string, string>>;
-}
-
-export interface DependenciasVendedor {
-  readonly config: ConfigVendedor;
-  readonly facilitador?: FacilitadorX402;
 }
 
 function readStringOpcional(env: NodeJS.ProcessEnv, chave: string): string | undefined {

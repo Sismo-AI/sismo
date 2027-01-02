@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { loadConfig } from '../src/config.ts';
+import { createHandlerVendedor } from '../src/handler.ts';
 import {
   buildChaveComprovante,
   buildChavePagamento,
@@ -29,15 +30,20 @@ function createClienteDynamoSimulado(): {
       }
       if (comando instanceof TransactWriteCommand) {
         const operacoes = comando.input.TransactItems ?? [];
-        for (const op of operacoes) {
+        const razoes = operacoes.map((op) => {
           const put = op.Put;
-          if (!put?.Item) continue;
+          if (!put?.Item) return { Code: 'None' };
           const pk = String(put.Item.pk);
           if (put.ConditionExpression === 'attribute_not_exists(pk)' && itens.has(pk)) {
-            const erro = new Error('Conditional check failed');
-            erro.name = 'TransactionCanceledException';
-            throw erro;
+            return { Code: 'ConditionalCheckFailed' };
           }
+          return { Code: 'None' };
+        });
+        if (razoes.some((razao) => razao.Code !== 'None')) {
+          const erro = new Error('Transaction canceled') as Error & { CancellationReasons: Array<{ Code: string }> };
+          erro.name = 'TransactionCanceledException';
+          erro.CancellationReasons = razoes;
+          throw erro;
         }
         for (const op of operacoes) {
           const put = op.Put;
@@ -79,11 +85,12 @@ test('repositório DynamoDB usa reparo_concluido como padrão e persiste troca d
   assert.equal(itens.get('CONFIG#CENARIO_DEMONSTRACAO')?.cenario, 'confirmacao_perdida');
 });
 
-test('repositório DynamoDB grava pagamento e comprovante de forma atômica sem sobrescrever', async () => {
+test('repositório DynamoDB grava pagamento e comprovante de forma atômica e retorna vencedor em conflito', async () => {
   const { cliente, itens } = createClienteDynamoSimulado();
   const repo = createRepositorioDynamo('tabela-vendedor-teste', cliente, () => new Date('2026-12-30T12:00:00Z'));
 
-  await repo.saveEntrega(REGISTRO_EXEMPLO);
+  const salvo = await repo.saveEntrega(REGISTRO_EXEMPLO);
+  assert.deepEqual(salvo, REGISTRO_EXEMPLO);
 
   const lido = await repo.findPorIdentificador(REGISTRO_EXEMPLO.identificadorPagamento);
   assert.deepEqual(lido, REGISTRO_EXEMPLO);
@@ -94,12 +101,44 @@ test('repositório DynamoDB grava pagamento e comprovante de forma atômica sem 
     ...REGISTRO_EXEMPLO,
     hashEnvelope: 'hash-diferente',
     cabecalhoRespostaPagamento: 'outro',
+    entrega: {
+      ...REGISTRO_EXEMPLO.entrega,
+      comprovanteId: 'comp-002',
+    },
   };
-  await repo.saveEntrega(tentativaSobrescrita);
+  const vencedor = await repo.saveEntrega(tentativaSobrescrita);
+  assert.equal(vencedor.hashEnvelope, 'hash-envelope-1');
+  assert.equal(vencedor.entrega.comprovanteId, 'comp-001');
+  assert.equal(vencedor.cabecalhoRespostaPagamento, 'eyJzdWNjZXNzIjp0cnVlfQ==');
+});
 
-  const preservado = await repo.findPorIdentificador(REGISTRO_EXEMPLO.identificadorPagamento);
-  assert.equal(preservado?.hashEnvelope, 'hash-envelope-1');
-  assert.equal(preservado?.cabecalhoRespostaPagamento, 'eyJzdWNjZXNzIjp0cnVlfQ==');
+test('repositório DynamoDB repropaga cancelamento transitório ou colisão exclusiva em comprovante', async () => {
+  const criarClienteCancelado = (razoes: Array<{ Code: string }>): ClienteDocumentoDynamo => ({
+    async send() {
+      const erro = new Error('Transaction canceled') as Error & { CancellationReasons: Array<{ Code: string }> };
+      erro.name = 'TransactionCanceledException';
+      erro.CancellationReasons = razoes;
+      throw erro;
+    },
+  });
+
+  const repoConflitoTransitorio = createRepositorioDynamo(
+    'tabela-vendedor-teste',
+    criarClienteCancelado([{ Code: 'TransactionConflict' }, { Code: 'None' }]),
+  );
+  await assert.rejects(() => repoConflitoTransitorio.saveEntrega(REGISTRO_EXEMPLO), { name: 'TransactionCanceledException' });
+
+  const repoColisaoComprovante = createRepositorioDynamo(
+    'tabela-vendedor-teste',
+    criarClienteCancelado([{ Code: 'None' }, { Code: 'ConditionalCheckFailed' }]),
+  );
+  await assert.rejects(() => repoColisaoComprovante.saveEntrega(REGISTRO_EXEMPLO), { name: 'TransactionCanceledException' });
+
+  const repoThrottling = createRepositorioDynamo(
+    'tabela-vendedor-teste',
+    criarClienteCancelado([{ Code: 'ThrottlingError' }, { Code: 'None' }]),
+  );
+  await assert.rejects(() => repoThrottling.saveEntrega(REGISTRO_EXEMPLO), { name: 'TransactionCanceledException' });
 });
 
 test('repositório DynamoDB preserva primeiro registro sob gravação concorrente', async () => {
@@ -115,10 +154,10 @@ test('repositório DynamoDB preserva primeiro registro sob gravação concorrent
     },
   };
 
-  await Promise.all([repo.saveEntrega(REGISTRO_EXEMPLO), repo.saveEntrega(segundo)]);
+  const [a, b] = await Promise.all([repo.saveEntrega(REGISTRO_EXEMPLO), repo.saveEntrega(segundo)]);
+  assert.equal(a.entrega.comprovanteId, b.entrega.comprovanteId);
   const final = await repo.findPorIdentificador(REGISTRO_EXEMPLO.identificadorPagamento);
-  assert.ok(final);
-  assert.equal(final.identificadorPagamento, REGISTRO_EXEMPLO.identificadorPagamento);
+  assert.deepEqual(final, a);
 });
 
 test('repositório DynamoDB propaga erros inesperados e rejeita nome de tabela vazio', async () => {
@@ -135,32 +174,55 @@ test('repositório DynamoDB propaga erros inesperados e rejeita nome de tabela v
   await assert.rejects(() => repo.saveEntrega(REGISTRO_EXEMPLO), { name: 'InternalServerError' });
 });
 
-test('loadConfig falha explicitamente quando configuração obrigatória está ausente ou inválida', () => {
+test('loadConfig e handler exigem configuração válida e fail-closed', () => {
+  const baseRecebedores = {
+    VENDEDOR_RECEBEDOR_FORN_MANUTENCAO: '0x1111111111111111111111111111111111111111',
+    VENDEDOR_RECEBEDOR_FORN_ROLAMENTOS: '0x2222222222222222222222222222222222222222',
+  };
+
   assert.throws(() => loadConfig({}));
+  assert.throws(() => loadConfig({ X402_FACILITADOR_MODO: 'http', ...baseRecebedores }));
+  assert.throws(() => loadConfig({ X402_FACILITADOR_MODO: 'http', X402_FACILITADOR_URL: 'ftp://invalido', ...baseRecebedores }));
   assert.throws(() =>
     loadConfig({
       X402_FACILITADOR_MODO: 'http',
-      VENDEDOR_RECEBEDOR_FORN_MANUTENCAO: '0x1111111111111111111111111111111111111111',
-      VENDEDOR_RECEBEDOR_FORN_ROLAMENTOS: '0x2222222222222222222222222222222222222222',
+      X402_FACILITADOR_URL: 'https://primario.exemplo/facilitator',
+      X402_FACILITADOR_URL_SECUNDARIO: 'invalido',
+      ...baseRecebedores,
     }),
   );
+  assert.throws(() => loadConfig({ X402_FACILITADOR_MODO: 'memoria', VENDEDOR_PORTA: '0', ...baseRecebedores }));
+  assert.throws(() => loadConfig({ X402_FACILITADOR_MODO: 'memoria', VENDEDOR_PORTA: '65536', ...baseRecebedores }));
+  assert.throws(() => loadConfig({ X402_FACILITADOR_MODO: 'memoria', VENDEDOR_PORTA: 'abc', ...baseRecebedores }));
+  assert.throws(() => loadConfig({ X402_FACILITADOR_MODO: 'memoria', VENDEDOR_PERFIL_LAUDO: 'desconhecido', ...baseRecebedores }));
+  assert.throws(() => loadConfig({ X402_FACILITADOR_MODO: 'memoria', X402_FACILITADOR_TIMEOUT_MS: '0', ...baseRecebedores }));
+  assert.throws(() => loadConfig({ X402_FACILITADOR_MODO: 'memoria', X402_FACILITADOR_TIMEOUT_MS: '-1', ...baseRecebedores }));
+  assert.throws(() => loadConfig({ X402_FACILITADOR_MODO: 'memoria', X402_FACILITADOR_TIMEOUT_MS: '1.5', ...baseRecebedores }));
   assert.throws(() =>
     loadConfig({
       X402_FACILITADOR_MODO: 'memoria',
       VENDEDOR_RECEBEDOR_FORN_MANUTENCAO: 'invalido',
-      VENDEDOR_RECEBEDOR_FORN_ROLAMENTOS: '0x2222222222222222222222222222222222222222',
+      VENDEDOR_RECEBEDOR_FORN_ROLAMENTOS: baseRecebedores.VENDEDOR_RECEBEDOR_FORN_ROLAMENTOS,
     }),
   );
 
+  const configHttpSemTabela = loadConfig({
+    X402_FACILITADOR_MODO: 'http',
+    X402_FACILITADOR_URL: 'https://x402.org/facilitator',
+    ...baseRecebedores,
+  });
+  assert.throws(() => createHandlerVendedor({ config: configHttpSemTabela }));
+
   const valida = loadConfig({
+    VENDEDOR_TABELA_DADOS: 'sismo-vendedor',
     VENDEDOR_DEMONSTRACAO_ATIVA: 'true',
     VENDEDOR_PORTA: '3005',
     X402_FACILITADOR_MODO: 'http',
     X402_FACILITADOR_URL: 'https://x402.org/facilitator',
     X402_FACILITADOR_TIMEOUT_MS: '4000',
-    VENDEDOR_RECEBEDOR_FORN_MANUTENCAO: '0x1111111111111111111111111111111111111111',
-    VENDEDOR_RECEBEDOR_FORN_ROLAMENTOS: '0x2222222222222222222222222222222222222222',
+    ...baseRecebedores,
   });
+  assert.equal(valida.tabelaDados, 'sismo-vendedor');
   assert.equal(valida.demonstracaoAtiva, true);
   assert.equal(valida.porta, 3005);
   assert.equal(valida.facilitadorModo, 'http');
