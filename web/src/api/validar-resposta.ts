@@ -19,6 +19,7 @@ import type {
   Limites,
   ListaAprovacoes,
   MaquinaPainel,
+  MensagemChat,
   Painel,
   Papel,
   Parte,
@@ -233,3 +234,16 @@ export const isResultadoComando = (dado: unknown): dado is ResultadoComando =>
   isCampos(dado) &&
   isUmDe(RESULTADOS, dado.resultado) &&
   isOpcional(dado.agenteAvisado, (valor) => valor === null || typeof valor === 'boolean');
+
+const isMensagem = (dado: unknown): dado is MensagemChat =>
+  isCampos(dado) &&
+  isTexto(dado.mensagemId) &&
+  isTexto(dado.autorNome) &&
+  isTexto(dado.texto) &&
+  isInstante(dado.criadaEm) &&
+  (dado.estado === 'respondida' ? isTexto(dado.resposta) : dado.estado === 'processando' || dado.estado === 'falhou');
+
+export const isListaMensagens = (dado: unknown): dado is { mensagens: MensagemChat[] } =>
+  isCampos(dado) && isListaDe(isMensagem)(dado.mensagens);
+
+export const isMensagemEnviada = (dado: unknown): dado is { mensagem: MensagemChat } => isCampos(dado) && isMensagem(dado.mensagem);

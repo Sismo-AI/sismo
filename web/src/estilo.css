@@ -81,6 +81,55 @@ h2,
   font-weight: 600;
 }
 
+.mensagens {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mensagens > li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mensagem {
+  align-self: flex-end;
+  max-width: min(760px, 92%);
+  padding: 14px 20px;
+  border-radius: 20px;
+  background: #e2ebe9;
+}
+
+.mensagem-agente {
+  align-self: flex-start;
+  background: var(--tinta);
+  color: #fff;
+}
+
+.mensagem .botao {
+  margin-top: 10px;
+}
+
+.mensagem-autor time {
+  margin-left: 8px;
+  font-size: 17px;
+}
+
+.mensagem-texto {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mensagem-tamanho {
+  color: var(--tinta-suave);
+  font-size: 17px;
+  font-weight: 400;
+}
+
 .demonstracao {
   display: flex;
   flex-wrap: wrap;

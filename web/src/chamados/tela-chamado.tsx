@@ -2,6 +2,7 @@ import { useCallback, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { Cabecalho } from '../cabecalho.tsx';
 import { INTERVALO_COM_CHAMADO_MS, INTERVALO_SEM_CHAMADO_MS } from '../configuracao.ts';
+import { Conversa } from '../chat/conversa.tsx';
 import { formatHora, formatInstante } from '../formatar.ts';
 import type { Chamado, ClienteApi, SituacaoChamado } from '../tipos.ts';
 import { useBusca } from '../use-busca.ts';
@@ -75,6 +76,7 @@ export function TelaChamado({ api, menu, onSessaoEncerrada }: Props) {
       <div className="cartoes">
         <ComprasChamado compras={chamado.compras} />
         <DecisaoChamado etapas={chamado.etapas} compras={chamado.compras} />
+        <Conversa api={api} chamadoId={chamadoId} onSessaoEncerrada={onSessaoEncerrada} />
         <LinhaDoTempo etapas={chamado.etapas} />
       </div>
     </main>

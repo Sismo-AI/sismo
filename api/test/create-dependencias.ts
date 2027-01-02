@@ -1,5 +1,6 @@
 import { createApp } from '../src/create-app.ts';
 import type { Conta, Dependencias, Leitura, Maquina, MaquinaCadastrada, Registro } from '../src/tipos.ts';
+import { createConversaNaMemoria } from './chat/create-conversa-na-memoria.ts';
 import { createToken, verifyToken } from './create-tokens.ts';
 import { readContrato } from './load-contratos.ts';
 
@@ -42,6 +43,7 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
     contas: {
       getConta: async ({ empresaId, usuarioId }) =>
         contas.find((conta) => conta.empresaId === empresaId && conta.usuarioId === usuarioId) ?? null,
+      listContas: async (empresaId) => contas.filter((conta) => conta.empresaId === empresaId),
     },
     sensor: {
       readLeitura: async (pedido) => {
@@ -67,6 +69,8 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
     },
     agente: { continueChamado: registrar('continueChamado', undefined) },
     vendedor: { changeCenario: registrar('changeCenario', readContrato('exemplos/cenario-demonstracao/valido-compra-bloqueada.json')) },
+    conversa: createConversaNaMemoria(),
+    chat: { startResposta: registrar('startResposta', undefined) },
     demonstracao: { maquinaId: maquina.maquinaId },
     maquinas: MAQUINAS,
     origemDaTela: ORIGEM,
