@@ -1,9 +1,12 @@
 import { App, Tags } from 'aws-cdk-lib';
 import configuracao from '../cdk.json' with { type: 'json' };
+import { AcessoStack } from './acesso-stack.ts';
+import { ApiStack } from './api-stack.ts';
 import { HistoricoStack } from './historico-stack.ts';
 import { MensagensStack } from './mensagens-stack.ts';
 import { registerRegrasDeSeguranca } from './register-regras-de-seguranca.ts';
 import { SensorStack } from './sensor-stack.ts';
+import { TelaStack } from './tela-stack.ts';
 
 export const REGIAO = 'us-east-1';
 
@@ -12,6 +15,9 @@ export interface Aplicacao {
   mensagens: MensagensStack;
   historico: HistoricoStack;
   sensor: SensorStack;
+  tela: TelaStack;
+  acesso: AcessoStack;
+  api: ApiStack;
 }
 
 export function createAplicacao(conta: string | undefined): Aplicacao {
@@ -20,7 +26,16 @@ export function createAplicacao(conta: string | undefined): Aplicacao {
   const mensagens = new MensagensStack(app, 'sismo-mensagens', { env });
   const historico = new HistoricoStack(app, 'sismo-historico', { env });
   const sensor = new SensorStack(app, 'sismo-sensor', { env, historico: historico.tabela, filaAlertas: mensagens.filaAlertas });
+  const tela = new TelaStack(app, 'sismo-tela', { env });
+  const acesso = new AcessoStack(app, 'sismo-acesso', { env, origemDaTela: tela.origem });
+  const api = new ApiStack(app, 'sismo-api', {
+    env,
+    usuarios: acesso.usuarios,
+    cliente: acesso.cliente,
+    origemDaTela: tela.origem,
+    leituraDoSensor: sensor.leitura,
+  });
   Tags.of(app).add('projeto', 'sismo');
   registerRegrasDeSeguranca(app);
-  return { app, mensagens, historico, sensor };
+  return { app, mensagens, historico, sensor, tela, acesso, api };
 }

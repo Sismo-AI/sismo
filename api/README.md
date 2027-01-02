@@ -188,13 +188,9 @@ Use 29 segundos como prazo da função: a tela espera até 28 por uma decisão, 
 No API Gateway:
 
 - Use o estágio `$default`. Com outro nome, o endereço chega como `/prod/conta`, e a `api` responde 404.
-- Deixe `OPTIONS` fora do autorizador do Cognito. O navegador faz esse pedido sem token antes dos outros, e a tela não funciona se ele for recusado.
+- O CORS é do API Gateway, que responde ao `OPTIONS` sem pedir login. O da `api` só vale no uso local. Método ou cabeçalho novo precisa entrar em `src/create-app.ts` e em `infra/lib/api-stack.ts`.
 
-O pacote é escrito em TypeScript e precisa ser montado em um arquivo só antes de subir. Com o `esbuild`, em formato ESM:
-
-```bash
-esbuild src/handler.ts --bundle --platform=node --format=esm --main-fields=module,main --outfile=pacote/index.mjs
-```
+O pacote é escrito em TypeScript e é montado em um arquivo só pelo CDK, na publicação. Veja [`infra/`](../infra/README.md).
 
 A função que responde o chat é montada do mesmo jeito, a partir de `src/handler-chat.ts`:
 
@@ -213,7 +209,7 @@ A função dos avisos sai de `src/handler-avisos.ts`:
 - **Prazo:** 15 minutos. Os e-mails saem um por vez. O modo de teste do SES aceita um por segundo, e o que passar disso é tentado de novo.
 - **SES em modo de teste:** só entrega para endereços confirmados. Confirme o remetente e o e-mail de cada conta antes da demonstração.
 
-Sem `--main-fields`, a função não sobe. Não use `--minify`: ele troca os nomes dos erros que aparecem nos registros.
+A montagem não usa `--minify`, porque ele troca os nomes dos erros que aparecem nos registros.
 
 ## Acrescentar uma rota
 
