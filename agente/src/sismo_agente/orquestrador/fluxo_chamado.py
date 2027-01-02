@@ -662,6 +662,9 @@ class OrquestradorChamados:
             elif motivo in ("compra_retomada", "pagamento_pendente"):
                 resultado_fluxo = self._processar_compra_retomada(estado, str(chave_compra))
             elif motivo in ("aprovacao_vencida", "compra_reaberta"):
+                if motivo == "compra_reaberta":
+                    estado.ativo = True
+                    self._repositorio_estado.save_estado_chamado(estado)
                 resultado_fluxo = self._processar_nova_oferta_ou_reabertura(estado, str(chave_compra))
             else:
                 leitura = self._cliente_sensor.read_leitura(empresa_id, maquina_id)

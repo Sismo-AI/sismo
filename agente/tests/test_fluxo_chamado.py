@@ -700,7 +700,16 @@ def test_recusa_compra_encerra_e_escala_para_pessoa() -> None:
                     estado="recusada",
                     motivo="fornecedor_nao_autorizado",
                 ),
-            )
+            ),
+            ResultadoOperacao(
+                ok=True,
+                dados=_make_resultado_compra(
+                    chamado_id="cha-0001",
+                    tipo="diagnostico",
+                    estado="aguardando_aprovacao",
+                    motivo="acima_do_limite_por_compra",
+                ),
+            ),
         ]
     )
     orq, hist, repo_estado, _ = _build_orquestrador(pagamentos=pagamentos)
@@ -713,3 +722,16 @@ def test_recusa_compra_encerra_e_escala_para_pessoa() -> None:
     res_encerrado = orq.process_alerta(_make_alerta("cha-0001"))
     assert res_encerrado.status == "duplicado"
     assert len(pagamentos.pedidos) == 1
+
+    res_reaberto = orq.process_retomada(
+        {
+            "eventoId": "cha-0001:retomada:reab:diag:1",
+            "empresaId": "emp-fabrica-01",
+            "maquinaId": "maq-m204",
+            "chamadoId": "cha-0001",
+            "motivo": "compra_reaberta",
+            "chaveCompra": "cha-0001:diagnostico",
+        }
+    )
+    assert res_reaberto.status == "aguardando_retomada"
+    assert repo_estado.find_chamado_ativo_maquina("emp-fabrica-01", "maq-m204") == "cha-0001"
