@@ -2,13 +2,13 @@
 
 Porta de entrada da tela. Confere quem é a pessoa, de qual empresa ela é e o que pode fazer, antes de falar com os outros serviços.
 
-Estado: base pronta no código, com os outros serviços simulados nos testes. A entrada da Lambda e os clientes reais entram na ligação com a AWS, e as tabelas e o Cognito ficam com a frente 2 ([plano](../specs/06-tela-api/plan.md)).
+Estado: pronta para subir na AWS com login, contas e leitura do sensor. A última hora do sensor e os outros serviços aparecem como indisponíveis até a ligação final ([plano](../specs/06-tela-api/plan.md), passo 10).
 
 ## Como uma requisição passa
 
 1. `requireLogin` confere o ID token do Cognito. A empresa e a pessoa vêm só dele, nunca do que a tela enviar.
 2. A conta é lida da tabela `contas` a cada requisição. Se o papel mudar, a mudança vale na ação seguinte.
-3. `requireAdministrador` protege as rotas que mexem com dinheiro, limites ou contas.
+3. `requireAdministrador` protege as rotas que mexem com dinheiro, limites ou contas. `requireDesenvolvedor` protege as da demonstração.
 4. `findDaEmpresa` trata o dado de outra empresa como inexistente.
 
 O token precisa trazer a empresa em `custom:empresaId`. Papéis: `administrador`, `comum` e `desenvolvedor` ([ADR 0012](../docs/adr/0012-separar-papeis-de-acesso.md)).
@@ -28,6 +28,9 @@ O token precisa trazer a empresa em `custom:empresaId`. Papéis: `administrador`
 | `POST /aprovacoes/{id}/decisao`       | Administrador | Aprova ou recusa. Aprovar também retoma a compra                                                     |
 | `POST /aprovacoes/{id}/pedir-de-novo` | Todos         | Avisa o agente para conferir o preço e pedir de novo uma aprovação vencida                           |
 | `POST /aprovacoes/{id}/reabrir`       | Administrador | Reabre uma compra recusada e avisa o agente                                                          |
+| `GET /demonstracao`                   | Desenvolvedor | `{ maquinaNome }`. Responde 404 com a demonstração desligada                                         |
+| `POST /demonstracao/cenario`          | Desenvolvedor | Troca o cenário no `vendedor`                                                                        |
+| `POST /demonstracao/maquina`          | Desenvolvedor | Simula a falha ou normaliza a máquina da demonstração                                                |
 
 Cada parte do painel vem como `{ estado: "disponivel", dados }` ou `{ estado: "indisponivel" }`. Assim, um serviço fora do ar ou lento não derruba a tela nem as outras máquinas: depois de `prazoServicoMs`, a parte dele fica indisponível.
 
@@ -43,6 +46,12 @@ A `api` não guarda se o aviso chegou. Por isso, `GET /aprovacoes` informa em `d
 
 Se a compra falhar depois da aprovação, aprovar de novo só refaz os passos 2 e 3. Uma retomada que não respondeu volta como `compra: "indisponivel"`, nunca como falha, porque o pagamento pode ter acontecido.
 
+## Normalizar a máquina
+
+Depois do comando, a `api` avisa o agente de cada chamado aberto da máquina, para ele ler o sensor e encerrar. Os chamados são lidos antes do comando, porque o sensor pode registrar a volta ao normal logo depois.
+
+A resposta traz `agenteAvisado`: `false` se o aviso não chegou ou se não deu para ler os chamados, e `null` se não há chamado. Normalizar de novo repete o aviso, mesmo com a máquina já normal.
+
 ## Prazos
 
 | Rota          | Pior caso                            | A tela espera |
@@ -51,6 +60,7 @@ Se a compra falhar depois da aprovação, aprovar de novo só refaz os passos 2 
 | Decisão       | `4 × prazoServicoMs + prazoCompraMs` | 28 s          |
 | Pedir de novo | `4 × prazoServicoMs`                 | 28 s          |
 | Reabrir       | `5 × prazoServicoMs`                 | 28 s          |
+| Normalizar    | `4 × prazoServicoMs`                 | 28 s          |
 
 Some a leitura da conta e uma folga para a rede. Com `prazoServicoMs` de 2,5 segundos, `prazoCompraMs` pode ir até cerca de 15 segundos. O agente precisa confirmar o aviso dentro de `prazoServicoMs` e trabalhar em segundo plano.
 
@@ -63,13 +73,60 @@ Toda resposta de erro tem o formato `{ erro, mensagem }`. A mensagem pode ser mo
 | `token_invalido`                                                   | 401    | Sem token, vencido, de outro aplicativo ou sem empresa                                 |
 | `conta_sem_acesso`                                                 | 403    | O login é válido, mas não há conta na tabela                                           |
 | `sem_permissao`                                                    | 403    | A ação exige administrador                                                             |
+| `so_desenvolvedor`                                                 | 403    | A rota é da demonstração                                                               |
 | `pedido_invalido`                                                  | 400    | Corpo que não é JSON, campo faltando, valor fora do formato ou fornecedor sem cadastro |
 | `limite_maior_que_orcamento`, `sem_fornecedor`, `validade_passada` | 400    | Limites recusados                                                                      |
 | `nao_encontrado`                                                   | 404    | Não existe ou é de outra empresa                                                       |
 | `ja_aprovada`, `ja_recusada`                                       | 409    | Outra pessoa decidiu o contrário antes                                                 |
 | `aprovacao_vencida`, `aprovacao_substituida`, `acao_indisponivel`  | 409    | A compra mudou desde que a tela foi aberta                                             |
+| `envio_falhou`                                                     | 409    | A máquina está em falha, mas o alerta não chegou ao agente. Repetir envia o mesmo      |
+| `estado_mudou`                                                     | 409    | Dois comandos chegaram juntos ao sensor                                                |
+| `comando_recusado`                                                 | 409    | O sensor não conhece a máquina ou o pedido. A configuração está errada                 |
 | `servico_indisponivel`                                             | 503    | Um serviço sem o qual a ação não pode continuar não respondeu                          |
 | `erro_interno`                                                     | 500    | Falha inesperada. O detalhe fica só no registro do serviço                             |
+
+## Publicar na AWS
+
+A entrada é `handler`, em `src/handler.ts`. Ela recebe o evento HTTP do API Gateway. A frente 2 cria a função, e estas são as configurações dela:
+
+| Variável                     | O que é                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| `COGNITO_USER_POOL_ID`       | Grupo de usuários do Cognito                                                                       |
+| `COGNITO_CLIENT_ID`          | Cliente da tela no Cognito, sem segredo                                                            |
+| `CONTAS_TABELA_NOME`         | Tabela de contas, com partição `empresaId` e ordenação `usuarioId`                                 |
+| `SENSOR_LEITURA_FUNCAO_NOME` | Função de leitura do sensor                                                                        |
+| `TELA_ORIGEM`                | Endereço da tela, sem barra no fim, como `https://tela.exemplo`                                    |
+| `MAQUINAS`                   | Lista JSON: `[{"empresaId":"emp-alimentos-ficticia","maquinaId":"maq-m204","nome":"Motor M-204"}]` |
+
+Se faltar alguma, a função não sobe, e o registro diz quais são, sem mostrar valores.
+
+Estas três são opcionais. Sem nenhuma, a demonstração fica desligada. Com só uma parte delas, a função não sobe:
+
+| Variável                       | O que é                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------ |
+| `DEMONSTRACAO_MAQUINA_ID`      | Máquina em que a barra de demonstração age. Precisa estar em `MAQUINAS`, em uma empresa só |
+| `SENSOR_COMANDO_FUNCAO_NOME`   | Função de comando do sensor                                                                |
+| `VENDEDOR_CENARIO_FUNCAO_NOME` | Função do `vendedor` que troca o cenário                                                   |
+
+Permissões mínimas, além de gravar os próprios registros:
+
+- `dynamodb:GetItem` só na tabela de contas
+- `lambda:InvokeFunction` só na função de leitura do sensor e, com a demonstração ligada, nas de comando e de cenário
+
+Use 29 segundos como prazo da função: a tela espera até 28 por uma decisão, e o API Gateway corta em 30.
+
+No API Gateway:
+
+- Use o estágio `$default`. Com outro nome, o endereço chega como `/prod/conta`, e a `api` responde 404.
+- Deixe `OPTIONS` fora do autorizador do Cognito. O navegador faz esse pedido sem token antes dos outros, e a tela não funciona se ele for recusado.
+
+O pacote é escrito em TypeScript e precisa ser montado em um arquivo só antes de subir. Com o `esbuild`, em formato ESM:
+
+```bash
+esbuild src/handler.ts --bundle --platform=node --format=esm --main-fields=module,main --outfile=pacote/index.mjs
+```
+
+Sem `--main-fields`, a função não sobe. Não use `--minify`: ele troca os nomes dos erros que aparecem nos registros.
 
 ## Acrescentar uma rota
 

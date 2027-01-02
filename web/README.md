@@ -16,6 +16,7 @@ Sem configuração, a tela abre com respostas simuladas. Qualquer senha funciona
 | `ana@fabrica.exemplo`  | Administrador, com a tela Equipe no menu     |
 | `bia@fabrica.exemplo`  | Conta comum                                  |
 | `nova@fabrica.exemplo` | Primeiro acesso, que pede a criação da senha |
+| `davi@sismo.exemplo`   | Desenvolvedor, com a barra de demonstração   |
 
 Para ver outra situação, acrescente ao endereço: `?cenario=normal`, `alerta`, `sensor-fora`, `vazio`, `api-fora`, `uma-maquina` ou `sem-maquina`.
 
@@ -63,20 +64,29 @@ O pacote publicado sem as três variáveis mostra só um aviso de que falta conf
 - Compra paga ou recusada mostra "Avisar o agente de novo". Ele repete a mesma decisão, sem cobrar outra vez, para o chamado não ficar parado se o aviso se perdeu.
 - Sem resposta, a tela pede para conferir antes de repetir. Ela não diz que falhou, porque a compra pode ter acontecido.
 
+## Como a barra de demonstração se comporta
+
+- Só aparece para contas de desenvolvedor e com a demonstração ligada na `api`, que confere as duas regras de novo em cada ação.
+- Troca o cenário, simula a falha e normaliza a máquina. Não muda limite, aprovação nem pagamento.
+- O cenário só aparece escolhido depois que a `api` confirma. Ao recarregar a página, nenhum aparece escolhido, porque o `vendedor` não informa o atual.
+- Se a troca ficar sem resposta, nenhum cenário fica marcado, porque não dá para saber qual vale.
+
 A sessão vale só na aba aberta e termina ao fechar a aba ([ADR 0017](../docs/adr/0017-entrar-pela-tela-com-amplify-auth.md)).
 
 ## Pastas
 
-| Pasta            | Conteúdo                                          |
-| ---------------- | ------------------------------------------------- |
-| `src/acesso`     | Login e primeira senha                            |
-| `src/api`        | Chamadas para a `api`                             |
-| `src/painel`     | Painel, gráfico e atualização                     |
-| `src/limites`    | Limites de cada máquina                           |
-| `src/aprovacoes` | Compras que esperam decisão e as já decididas     |
-| `src/cena`       | Fundo animado, que muda com a situação da máquina |
-| `src/simulado`   | Respostas simuladas                               |
-| `prova-amplify`  | Página usada no teste do Amplify Hosting          |
+| Pasta              | Conteúdo                                          |
+| ------------------ | ------------------------------------------------- |
+| `src/acesso`       | Login e primeira senha                            |
+| `src/api`          | Chamadas para a `api`                             |
+| `src/painel`       | Painel, gráfico e atualização                     |
+| `src/limites`      | Limites de cada máquina                           |
+| `src/aprovacoes`   | Compras que esperam decisão e as já decididas     |
+| `src/chamados`     | Lista de chamados e o que o agente fez em cada um |
+| `src/demonstracao` | Barra para apresentar os três cenários            |
+| `src/cena`         | Fundo animado, que muda com a situação da máquina |
+| `src/simulado`     | Respostas simuladas                               |
+| `prova-amplify`    | Página usada no teste do Amplify Hosting          |
 
 ## Conferir
 

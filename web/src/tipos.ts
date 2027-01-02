@@ -142,6 +142,14 @@ export type Chamado = ChamadoDaLista & {
   compras: Parte<CompraChamado[]>;
 };
 
+export type CenarioDemonstracao = 'reparo_concluido' | 'compra_bloqueada' | 'confirmacao_perdida';
+export type AcaoSensor = 'simular_falha' | 'normalizar';
+export type Demonstracao = { maquinaNome: string };
+export type ResultadoComando = {
+  resultado: 'alerta_enviado' | 'alerta_ja_enviado' | 'normalizada' | 'ja_normal';
+  agenteAvisado?: boolean | null;
+};
+
 export type ErroApi = 'sessao_encerrada' | 'sem_acesso' | 'nao_encontrado' | 'recusado' | 'indisponivel';
 
 export type Resposta<T> = { dados: T } | { erro: ErroApi; mensagem?: string };
@@ -151,6 +159,9 @@ export type ClienteApi = {
   getPainel: () => Promise<Resposta<Painel>>;
   listChamados: () => Promise<Resposta<{ chamados: ChamadoDaLista[] }>>;
   getChamado: (chamadoId: string) => Promise<Resposta<Chamado>>;
+  getDemonstracao: () => Promise<Resposta<Demonstracao>>;
+  changeCenario: (cenario: CenarioDemonstracao) => Promise<Resposta<{ cenario: CenarioDemonstracao }>>;
+  runComando: (acao: AcaoSensor) => Promise<Resposta<ResultadoComando>>;
   getLimites: (maquinaId: string) => Promise<Resposta<Limites>>;
   listFornecedores: () => Promise<Resposta<{ fornecedores: Fornecedor[] }>>;
   saveLimites: (pedido: PedidoLimites) => Promise<Resposta<{ autorizacao: Autorizacao }>>;

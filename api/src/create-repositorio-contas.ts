@@ -3,10 +3,13 @@ import type { Conta, Papel, RepositorioContas } from './tipos.ts';
 
 const PAPEIS: Papel[] = ['administrador', 'comum', 'desenvolvedor'];
 
-export function createRepositorioContas(cliente: Pick<DynamoDBDocumentClient, 'send'>, tabela: string): RepositorioContas {
+type Opcoes = { tabela: string; prazoMs: number };
+
+export function createRepositorioContas(cliente: Pick<DynamoDBDocumentClient, 'send'>, { tabela, prazoMs }: Opcoes): RepositorioContas {
   return {
     async getConta({ empresaId, usuarioId }) {
-      const { Item } = await cliente.send(new GetCommand({ TableName: tabela, Key: { empresaId, usuarioId }, ConsistentRead: true }));
+      const comando = new GetCommand({ TableName: tabela, Key: { empresaId, usuarioId }, ConsistentRead: true });
+      const { Item } = await cliente.send(comando, { abortSignal: AbortSignal.timeout(prazoMs) });
       return Item ? toConta(Item) : null;
     },
   };
