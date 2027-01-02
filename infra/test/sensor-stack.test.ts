@@ -33,11 +33,13 @@ function readPacote(nome: (typeof FUNCOES)[number]): string {
   return readFileSync(join(montagem.directory, `asset.${arquivo}`, 'index.js'), 'utf8');
 }
 
-test('o comando grava o estado, envia o alerta e nada mais', () => {
-  const [registros, estado, fila, ...outras] = listPermissoes('sismo-sensor-comando');
+test('o comando grava o estado e a etapa, envia o alerta e nada mais', () => {
+  const [registros, estado, historico, fila, ...outras] = listPermissoes('sismo-sensor-comando');
   assert.deepEqual(registros?.acoes, ['logs:CreateLogStream', 'logs:PutLogEvents']);
   assert.deepEqual(estado?.acoes, ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']);
   assert.match(estado?.recurso ?? '', /"Estado/);
+  assert.deepEqual(historico?.acoes, ['dynamodb:PutItem']);
+  assert.match(historico?.recurso ?? '', /sismo-historico:.*Historico/);
   assert.deepEqual(fila?.acoes, ['sqs:SendMessage']);
   assert.match(fila?.recurso ?? '', /Alertas/);
   assert.doesNotMatch(fila?.recurso ?? '', /AlertasComFalha/);
@@ -80,13 +82,14 @@ test('a tabela guarda uma linha por máquina de cada empresa', () => {
   });
 });
 
-test('as funções recebem a tabela do estado e o endereço da fila de alertas', () => {
+test('as funções recebem as tabelas e o endereço da fila de alertas', () => {
   const [tabela] = Object.keys(template.findResources('AWS::DynamoDB::Table'));
   for (const nome of FUNCOES) {
     assert.deepEqual(getFuncao(nome).Environment.Variables.ESTADO_TABELA_NOME, { Ref: tabela });
   }
-  const { ALERTAS_FILA_URL } = getFuncao('sismo-sensor-comando').Environment.Variables;
+  const { ALERTAS_FILA_URL, HISTORICO_TABELA_NOME } = getFuncao('sismo-sensor-comando').Environment.Variables;
   assert.match(ALERTAS_FILA_URL['Fn::ImportValue'], /^sismo-mensagens:ExportsOutputRefAlertas[0-9A-F]{8}/);
+  assert.match(HISTORICO_TABELA_NOME['Fn::ImportValue'], /^sismo-historico:ExportsOutputRefHistorico/);
 });
 
 for (const nome of FUNCOES) {
@@ -117,11 +120,8 @@ test('tabela e registros saem junto com o projeto, e os registros duram 14 dias'
   template.allResources('AWS::Logs::LogGroup', { DeletionPolicy: 'Delete', Properties: { RetentionInDays: 14 } });
 });
 
-test('a fila é publicada antes do sensor', () => {
-  assert.deepEqual(
-    sensor.dependencies.map((stack) => stack.stackName),
-    ['sismo-mensagens'],
-  );
+test('a fila e o histórico são publicados antes do sensor', () => {
+  assert.deepEqual(sensor.dependencies.map((stack) => stack.stackName).sort(), ['sismo-historico', 'sismo-mensagens']);
 });
 
 test('o comando termina antes de vencer a reserva de envio do sensor', () => {

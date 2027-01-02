@@ -7,6 +7,7 @@ Infraestrutura do Sismo na AWS, em CDK (TypeScript). Tudo fica em `us-east-1`, e
 | Stack             | O que cria                                                                                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sismo-mensagens` | Fila de alertas, do sensor para o agente, e a fila que guarda, por até 14 dias desde o envio, o alerta que falhou 3 vezes. As duas são criptografadas e recusam conexão sem TLS |
+| `sismo-historico` | Tabela com as etapas de cada chamado. Os serviços só gravam nela, e só a `api` vai poder ler                                                                                    |
 | `sismo-sensor`    | Tabela com o estado da máquina e as funções `sismo-sensor-comando` e `sismo-sensor-leitura`, cada uma com o próprio papel. Nenhuma tem endereço público                         |
 
 A stack `sismo-publicacao` fica separada, porque cria o acesso que o GitHub usa. Ela não é publicada pelo workflow: veja [Preparar a conta](#preparar-a-conta).
@@ -117,4 +118,4 @@ npx cdk destroy --all
 npx cdk destroy --app "node bin/preparo.ts"
 ```
 
-As filas saem com os alertas que estiverem nelas, e a tabela, com o estado da máquina. O último comando tira o acesso do GitHub. A stack `CDKToolkit` e o bucket criados pelo `bootstrap` continuam na conta e são apagados pelo console.
+As filas saem com os alertas que estiverem nelas, e as tabelas, com o estado da máquina e o histórico. O último comando tira o acesso do GitHub. A stack `CDKToolkit` e o bucket criados pelo `bootstrap` continuam na conta e são apagados pelo console.
