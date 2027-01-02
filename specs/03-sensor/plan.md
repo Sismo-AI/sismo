@@ -1,6 +1,6 @@
 # Plano técnico — Sensor
 
-Cada tarefa vira um PR para a `develop`. O sensor não muda `contratos/` nem `infra/`.
+Cada tarefa vira um PR para a `develop`. Só a tarefa 5 muda `contratos/`, e nenhuma muda `infra/`.
 
 | # | Tarefa | Arquivos | Depende de |
 |---|---|---|---|

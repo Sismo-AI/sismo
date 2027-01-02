@@ -55,9 +55,10 @@ Nenhuma leitura é gravada uma a uma. O estado da máquina guarda quando cada fa
 
 - uma leitura a cada 30 segundos, alta durante uma falha e normal fora dela;
 - as quatro leituras que abriram cada falha, com 5 segundos entre elas;
-- uma leitura normal no instante em que a máquina foi normalizada.
+- uma leitura normal no instante em que a máquina foi normalizada;
+- a leitura de agora, igual à da função de leitura, sempre no fim da lista.
 
-Se uma falha começar menos de 15 segundos depois de outra terminar, as leituras dela anteriores a esse fim não aparecem. Assim, um período não invade o outro. Acima de 120 itens, saem primeiro as leituras normais mais antigas.
+Se uma falha começar menos de 15 segundos depois de outra terminar, as leituras dela anteriores a esse fim não aparecem. Assim, um período não invade o outro. Acima de 120 itens, saem primeiro as leituras normais mais antigas, e a de agora sempre fica.
 
 ## De onde vem cada valor
 

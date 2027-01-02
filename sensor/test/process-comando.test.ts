@@ -417,6 +417,8 @@ test('a última hora segue o contrato e mostra a falha simulada e a volta ao nor
   advanceTempo(1_000);
   await processComando(simular, dependencias);
   assert.deepEqual((await readValores()).slice(-4), [7.8, 7.8, 2.1, 7.8]);
+  advanceTempo(1_000);
+  assert.deepEqual((await readValores()).slice(-3), [2.1, 7.8, 7.8]);
 });
 
 test('simular falha com um estado velho não apaga uma falha encerrada no meio', async () => {

@@ -6,7 +6,7 @@ import {
   MAXIMO_LEITURAS,
   ULTIMA_HORA_MS,
 } from './configuracao.ts';
-import { simulateLeituraFalha, simulateLeituraNormal } from './simulate-leituras.ts';
+import { simulateLeituraFalha, simulateLeituraNormal, simulateMedida } from './simulate-leituras.ts';
 import type { EstadoMaquina, Leitura, Maquina } from './tipos.ts';
 
 type Periodo = { detectado: number; fim: number; anterior: number };
@@ -29,29 +29,31 @@ function listInstantes(periodos: Periodo[], agora: number): number[] {
   const aberturas = periodos.flatMap((periodo) => listAberturas(periodo).filter((instante) => isDentro(instante, periodo)));
   const voltas = periodos.map(({ fim }) => fim);
   return [...new Set([...regulares, ...aberturas, ...voltas])]
-    .filter((instante) => instante > agora - ULTIMA_HORA_MS && instante <= agora)
+    .filter((instante) => instante > agora - ULTIMA_HORA_MS && instante < agora)
     .toSorted((a, b) => a - b);
 }
 
 export function selectLeituras(leituras: Leitura[]): Leitura[] {
   const sobra = leituras.length - MAXIMO_LEITURAS;
   if (sobra <= 0) return leituras;
-  const normais = leituras.filter(({ normal }) => normal);
+  const anteriores = leituras.slice(0, -1);
+  const ultima = leituras.slice(-1);
+  const normais = anteriores.filter(({ normal }) => normal);
   if (normais.length >= sobra) {
     const retiradas = new Set(normais.slice(0, sobra));
     return leituras.filter((leitura) => !retiradas.has(leitura));
   }
-  const altas = leituras.filter(({ normal }) => !normal);
-  const maiores = altas.slice(1, -1).toSorted((a, b) => b.medida.valor - a.medida.valor);
-  const mantidas = new Set([altas[0], altas.at(-1), ...maiores.slice(0, MAXIMO_LEITURAS - 2)]);
-  return altas.filter((leitura) => mantidas.has(leitura));
+  const [primeira, ...demais] = anteriores.filter(({ normal }) => !normal);
+  const maiores = demais.toSorted((a, b) => b.medida.valor - a.medida.valor).slice(0, MAXIMO_LEITURAS - 2);
+  const mantidas = new Set([primeira, ...maiores, ...ultima]);
+  return leituras.filter((leitura) => mantidas.has(leitura));
 }
 
 export function listLeituras(maquina: Maquina, estado: EstadoMaquina, agora: Date): Leitura[] {
   const periodos = listPeriodos(estado);
-  const leituras = listInstantes(periodos, agora.getTime()).map((instante) => {
-    const simulateLeitura = periodos.some((periodo) => isDentro(instante, periodo)) ? simulateLeituraFalha : simulateLeituraNormal;
-    return simulateLeitura(maquina, new Date(instante));
-  });
-  return selectLeituras(leituras);
+  const isFalha = (instante: number): boolean => periodos.some((periodo) => isDentro(instante, periodo));
+  const anteriores = listInstantes(periodos, agora.getTime()).map((instante) =>
+    (isFalha(instante) ? simulateLeituraFalha : simulateLeituraNormal)(maquina, new Date(instante)),
+  );
+  return selectLeituras([...anteriores, simulateMedida(maquina, estado, agora)]);
 }

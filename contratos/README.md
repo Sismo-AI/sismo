@@ -117,7 +117,7 @@ Vale entre `pagamentos` e `vendedor`, pela extensão `payment-identifier` do x40
 - **Saldo:** `gastoCentavos` soma as compras `confirmada` e as que a rede mostra como pagas. `reservadoCentavos` soma as assinadas ou em andamento que ainda não têm resultado. Nenhum valor aparece nos dois. Autorização sem compras devolve zero nos dois. O disponível é o orçamento menos os dois, nunca abaixo de zero.
 - **Compras do chamado:** uma por tipo, sempre com o estado mais recente. Uma tentativa recusada antes de `pagamentos` conhecer a oferta aparece só no histórico.
 - **Fornecedores:** só os cadastrados em `pagamentos`, sem o endereço que recebe o pagamento.
-- **Última hora:** da leitura mais antiga para a mais nova, com até 120 itens. Se houver mais, o `sensor` tira primeiro leituras normais, para as altas continuarem no gráfico. Se só houver altas, ficam a primeira, a última e as de maior valor.
+- **Última hora:** da leitura mais antiga para a mais nova, com até 120 itens. Se houver mais, o `sensor` tira primeiro leituras normais, para as altas continuarem no gráfico. Se só houver altas, ficam a primeira, a última e as de maior valor. A mais recente sempre fica, mesmo normal, para o gráfico terminar na situação atual.
 - **Chamado aberto:** a `api` calcula pelo histórico. `abertoEm` é o `instante` da etapa `alerta` ou, se ela não foi gravada, do primeiro evento do chamado. Com mais de um aberto na mesma máquina, mostra o mais recente.
 
 Empresa, máquina ou chamado que não existe recebe a mesma resposta de um que é de outra empresa. Nas consultas ao `sensor`, essa resposta é `recusa-consulta`, com `maquina_desconhecida`. Quem chama trata a recusa como falta de leitura, nunca como máquina normal.

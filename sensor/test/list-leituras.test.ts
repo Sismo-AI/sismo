@@ -29,10 +29,10 @@ function readHora(estado: EstadoMaquina, instante = agora): Leitura[] {
   return leituras;
 }
 
-test('uma hora sem falha tem 120 leituras normais, uma a cada 30 segundos', () => {
+test('uma hora sem falha tem 120 leituras normais, uma a cada 30 segundos e a de agora', () => {
   const leituras = readHora(normal());
   assert.equal(leituras.length, 120);
-  assert.deepEqual([listHoras(leituras)[0], listHoras(leituras).at(-1)], ['11:00:30', '12:00:00']);
+  assert.deepEqual([listHoras(leituras)[0], ...listHoras(leituras).slice(-2)], ['11:01:00', '12:00:00', '12:00:10']);
   assert.ok(leituras.every((leitura) => leitura.normal && leitura.medida.valor === 2.1));
 });
 
@@ -44,7 +44,7 @@ test('consultar na virada dos 30 segundos não passa de uma hora nem de 120 iten
 
 test('a falha aberta aparece desde a primeira das quatro leituras até agora', () => {
   const leituras = readHora(createFalha('11:59:07'));
-  assert.deepEqual(listAltas(leituras), ['11:58:52', '11:58:57', '11:59:00', '11:59:02', '11:59:07', '11:59:30', '12:00:00']);
+  assert.deepEqual(listAltas(leituras), ['11:58:52', '11:58:57', '11:59:00', '11:59:02', '11:59:07', '11:59:30', '12:00:00', '12:00:10']);
   assert.equal(leituras.length, 120);
 });
 
@@ -57,7 +57,7 @@ test('a falha encerrada volta ao normal no instante do clique', () => {
 test('uma falha logo depois de outra não invade o período normal nem a falha anterior', () => {
   const anterior = { detectadoEm: toInstante('11:50:05'), fim: toInstante('11:50:40') };
   const leituras = readHora(createFalha('11:50:48', anterior), new Date(toInstante('11:50:50')));
-  assert.deepEqual(listAltas(leituras), ['11:49:50', '11:49:55', '11:50:00', '11:50:05', '11:50:30', '11:50:43', '11:50:48']);
+  assert.deepEqual(listAltas(leituras), ['11:49:50', '11:49:55', '11:50:00', '11:50:05', '11:50:30', '11:50:43', '11:50:48', '11:50:50']);
 });
 
 test('uma falha aberta há mais de uma hora mostra só leituras altas', () => {
@@ -70,6 +70,20 @@ test('uma falha que terminou há mais de uma hora não aparece', () => {
   assert.deepEqual(listAltas(readHora(normal({ detectadoEm: toInstante('10:50:00'), fim: toInstante('11:00:10') }))), []);
 });
 
+test('depois de uma falha longa, a lista termina normal assim que a máquina volta', () => {
+  const leituras = readHora(normal({ detectadoEm: toInstante('10:00:00'), fim: toInstante('12:00:05') }));
+  assert.equal(leituras.length, 120);
+  assert.deepEqual([leituras.at(-1)?.medidoEm, leituras.at(-1)?.normal], ['2026-12-31T12:00:10.000Z', true]);
+});
+
+test('a última leitura mostra a falha aberta, mesmo com relógios um pouco diferentes', () => {
+  const anterior = { detectadoEm: toInstante('11:50:05'), fim: toInstante('12:00:06') };
+  for (const detectado of ['12:00:05', '12:00:06', '12:00:11']) {
+    const ultima = readHora(createFalha(detectado, anterior)).at(-1);
+    assert.deepEqual([ultima?.medidoEm, ultima?.normal], ['2026-12-31T12:00:10.000Z', false], detectado);
+  }
+});
+
 test('acima de 120 itens saem primeiro as leituras normais mais antigas', () => {
   const falhas = Array.from({ length: 30 }, (_, i) => {
     const minuto = String(20 + i).padStart(2, '0');
@@ -77,7 +91,8 @@ test('acima de 120 itens saem primeiro as leituras normais mais antigas', () => 
   });
   const leituras = readHora(normal(...falhas));
   assert.equal(leituras.length, 120);
-  assert.equal(listAltas(leituras).length, 120);
+  assert.equal(listAltas(leituras).length, 119);
+  assert.equal(leituras.at(-1)?.normal, true);
 });
 
 test('só com leituras altas em excesso, ficam a primeira, a última e as de maior valor', () => {
@@ -100,5 +115,7 @@ test('encerrar uma falha guarda quando ela começou e terminou, e esquece as que
     { detectadoEm: toInstante('11:59:00'), fim: '2026-12-31T12:00:10.000Z' },
   ]);
   const muitas = Array.from({ length: 200 }, () => recente);
-  assert.equal(endFalha(createFalha('11:59:00', ...muitas), agora).length, 120);
+  const guardadas = endFalha(createFalha('11:59:00', ...muitas), agora);
+  assert.equal(guardadas.length, 120);
+  assert.equal(guardadas.at(-1)?.detectadoEm, toInstante('11:59:00'));
 });
