@@ -46,6 +46,44 @@ export interface LaudoDiagnosticoSemPeca {
 
 export type LaudoDiagnostico = LaudoDiagnosticoComPeca | LaudoDiagnosticoSemPeca;
 
+interface EntregaBase {
+  readonly comprovanteId: string;
+  readonly ofertaId: string;
+  readonly fornecedorId: string;
+  readonly entregueEm: string;
+}
+
+export interface EntregaDiagnostico extends EntregaBase {
+  readonly tipo: 'diagnostico';
+  readonly diagnostico: LaudoDiagnostico;
+}
+
+export interface EntregaPeca extends EntregaBase {
+  readonly tipo: 'peca';
+  readonly previsaoEntregaEm: string;
+}
+
+export interface EntregaTecnico extends EntregaBase {
+  readonly tipo: 'tecnico';
+  readonly agendadoPara: string;
+}
+
+export type Entrega = EntregaDiagnostico | EntregaPeca | EntregaTecnico;
+
+export interface RegistroEntrega {
+  readonly identificadorPagamento: string;
+  readonly ofertaId: string;
+  readonly hashEnvelope: string;
+  readonly entrega: Entrega;
+  readonly cabecalhoRespostaPagamento: string;
+  readonly simulouPerdaConfirmacao: boolean;
+}
+
+export interface RepositorioEntregas {
+  findPorIdentificador(identificadorPagamento: string): Promise<RegistroEntrega | null>;
+  saveEntrega(registro: RegistroEntrega): Promise<void>;
+}
+
 export interface FiltroOfertas {
   readonly tipo?: TipoCompra;
   readonly codigoPeca?: string;
