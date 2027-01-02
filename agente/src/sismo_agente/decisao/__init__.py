@@ -1,5 +1,6 @@
 from sismo_agente.decisao.avaliar_decisao import (
     AcaoDecisao,
+    ContaDecisao,
     LaudoDiagnostico,
     OfertaCatalogo,
     PedidoCompraProposto,
@@ -28,6 +29,7 @@ __all__ = [
     "LIMITE_CARACTERES_TEXTO",
     "AcaoDecisao",
     "ConfigOperacionalMaquina",
+    "ContaDecisao",
     "LaudoDiagnostico",
     "OfertaCatalogo",
     "PedidoCompraProposto",

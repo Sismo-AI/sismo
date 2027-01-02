@@ -31,8 +31,22 @@ class LaudoDiagnostico:
     causa_provavel: str
     confianca: float
     dias_ate_falha: int
+    precisa_peca: bool
     codigo_peca: str | None = None
-    precisa_peca: bool | None = None
+
+
+@dataclass(frozen=True)
+class ContaDecisao:
+    custo_parada_centavos: int
+    custo_reparo_centavos: int
+    prazo_horas: int
+
+    def to_dict(self) -> dict[str, int]:
+        return {
+            "custoParadaCentavos": self.custo_parada_centavos,
+            "custoReparoCentavos": self.custo_reparo_centavos,
+            "prazoHoras": self.prazo_horas,
+        }
 
 
 @dataclass(frozen=True)
@@ -78,6 +92,7 @@ class PlanoDecisaoReparo:
     economia_estimada_centavos: int
     explicacao: str
     referencia_manual: ReferenciaTrechoManual | None = None
+    conta_decisao: ContaDecisao | None = None
 
 
 def parse_instante_utc(valor: str) -> datetime | None:
@@ -126,17 +141,21 @@ def is_atendimento_domingo(
 
 
 def is_diagnostico_sem_peca(laudo: LaudoDiagnostico) -> bool:
-    if laudo.precisa_peca is False:
-        return True
-    if laudo.precisa_peca is True:
-        return False
-    if laudo.codigo_peca is None:
-        return True
-    return laudo.codigo_peca.strip() == ""
+    return laudo.precisa_peca is False
 
 
 def _is_inteiro_estrito(valor: object) -> bool:
     return isinstance(valor, int) and not isinstance(valor, bool)
+
+
+def _calculate_prazo_horas(oferta_tecnico: OfertaCatalogo, referencia_utc: datetime) -> int:
+    instante_atendimento = _get_instante_atendimento(oferta_tecnico, referencia_utc)
+    if instante_atendimento is None:
+        return oferta_tecnico.prazo_horas
+    delta_segundos = int((instante_atendimento - referencia_utc).total_seconds())
+    if delta_segundos <= 0:
+        return 0
+    return (delta_segundos + 3599) // 3600
 
 
 def _is_oferta_valida(oferta: OfertaCatalogo, instante_referencia: datetime | None = None) -> bool:
@@ -149,6 +168,10 @@ def _is_oferta_valida(oferta: OfertaCatalogo, instante_referencia: datetime | No
         return False
     validade = parse_instante_utc(oferta.valida_ate)
     if validade is None:
+        return False
+    if oferta.tipo == "tecnico" and oferta.atendimento_em is None:
+        return False
+    if oferta.tipo in ("diagnostico", "peca") and oferta.atendimento_em is not None:
         return False
     atendimento: datetime | None = None
     if oferta.atendimento_em is not None:
@@ -198,12 +221,12 @@ def _get_instante_atendimento(
     instante_referencia: datetime,
 ) -> datetime | None:
     referencia_utc = _validate_instante_com_fuso(instante_referencia, "instante_referencia")
-    if oferta_tecnico.atendimento_em is not None:
-        instante = parse_instante_utc(oferta_tecnico.atendimento_em)
-        if instante is None or instante < referencia_utc:
-            return None
-        return instante
-    return referencia_utc + timedelta(hours=oferta_tecnico.prazo_horas)
+    if oferta_tecnico.atendimento_em is None:
+        return None
+    instante = parse_instante_utc(oferta_tecnico.atendimento_em)
+    if instante is None or instante < referencia_utc:
+        return None
+    return instante
 
 
 def _is_peca_antes_do_atendimento(
@@ -299,6 +322,24 @@ def evaluate_decisao_reparo(
         )
 
     if is_diagnostico_sem_peca(laudo_diagnostico):
+        if laudo_diagnostico.codigo_peca is not None:
+            explicacao = build_explicacao_decisao(
+                situacao="diagnostico_incerto",
+                causa_provavel=laudo_diagnostico.causa_provavel,
+                dias_ate_falha=laudo_diagnostico.dias_ate_falha,
+                referencia_manual=referencia,
+                detalhe_extra="indicou que não precisa de peça, mas informou código de peça",
+            )
+            return PlanoDecisaoReparo(
+                acao="escalar_humano",
+                situacao_identificada="diagnostico_incerto",
+                pedido_peca=None,
+                pedido_tecnico=None,
+                custo_estimado_reparo_centavos=0,
+                economia_estimada_centavos=0,
+                explicacao=explicacao,
+                referencia_manual=referencia,
+            )
         explicacao = build_explicacao_decisao(
             situacao="ajuste_interno_sem_peca",
             causa_provavel=laudo_diagnostico.causa_provavel,
@@ -438,8 +479,14 @@ def evaluate_decisao_reparo(
                     par[1].oferta_id,
                 ),
             )
+            custo_parada_domingo = 0
             custo_reparo = peca_escolhida.preco_centavos + tecnico_escolhido.preco_centavos
-            economia = max(0, custo_quebra_nao_planejada - custo_reparo)
+            economia = max(0, custo_quebra_nao_planejada - (custo_parada_domingo + custo_reparo))
+            conta_domingo = ContaDecisao(
+                custo_parada_centavos=custo_parada_domingo,
+                custo_reparo_centavos=custo_reparo,
+                prazo_horas=_calculate_prazo_horas(tecnico_escolhido, referencia_utc),
+            )
             situacao: SituacaoDecisao = "falha_com_janela_domingo"
             return PlanoDecisaoReparo(
                 acao="comprar_reparo",
@@ -479,11 +526,12 @@ def evaluate_decisao_reparo(
                     oferta_tecnico_id=tecnico_escolhido.oferta_id,
                 ),
                 referencia_manual=referencia,
+                conta_decisao=conta_domingo,
             )
 
     custo_parada_planejada = config_maquina.horas_parada_reparo_planejado * config_maquina.custo_hora_parada_centavos
 
-    melhor_par: tuple[OfertaCatalogo, OfertaCatalogo, int, int, bool] | None = None
+    melhor_par: tuple[OfertaCatalogo, OfertaCatalogo, int, int, int, bool] | None = None
     alguma_chega_a_tempo = False
     for peca, tecnico in pares_ordenados:
         chega_a_tempo = _is_par_sequenciado_no_prazo(peca, tecnico, referencia_utc, horas_ate_falha)
@@ -497,6 +545,7 @@ def evaluate_decisao_reparo(
             tecnico,
             custo_total_par,
             custo_reparo_par,
+            custo_parada,
             chega_a_tempo,
         )
         if melhor_par is None or (
@@ -513,8 +562,13 @@ def evaluate_decisao_reparo(
             melhor_par = candidato
 
     assert melhor_par is not None
-    peca_escolhida, tecnico_escolhido, custo_total, custo_reparo, chega_a_tempo = melhor_par
+    peca_escolhida, tecnico_escolhido, custo_total, custo_reparo, custo_parada_escolhido, chega_a_tempo = melhor_par
     economia = max(0, custo_quebra_nao_planejada - custo_total)
+    conta = ContaDecisao(
+        custo_parada_centavos=custo_parada_escolhido,
+        custo_reparo_centavos=custo_reparo,
+        prazo_horas=_calculate_prazo_horas(tecnico_escolhido, referencia_utc),
+    )
     situacao = "falha_urgente_expresso" if chega_a_tempo else "falha_urgente_comum"
 
     detalhe_comum: str | None = None
@@ -560,4 +614,5 @@ def evaluate_decisao_reparo(
             detalhe_extra=detalhe_comum,
         ),
         referencia_manual=referencia,
+        conta_decisao=conta,
     )
