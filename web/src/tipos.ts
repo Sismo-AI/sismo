@@ -2,6 +2,12 @@ export type Papel = 'administrador' | 'comum' | 'desenvolvedor';
 
 export type Conta = { nome: string; email: string; papel: Papel };
 
+export type PapelDaEquipe = Exclude<Papel, 'desenvolvedor'>;
+
+export type PedidoConta = { nome: string; email: string; papel: PapelDaEquipe };
+
+export type ContaDaEquipe = PedidoConta & { usuarioId: string };
+
 export type Leitura = {
   empresaId: string;
   maquinaId: string;
@@ -165,6 +171,9 @@ export type Resposta<T> = { dados: T } | { erro: ErroApi; mensagem?: string };
 
 export type ClienteApi = {
   getConta: () => Promise<Resposta<Conta>>;
+  listEquipe: () => Promise<Resposta<{ contas: ContaDaEquipe[] }>>;
+  createConta: (pedido: PedidoConta) => Promise<Resposta<{ conta: ContaDaEquipe }>>;
+  changePapel: (usuarioId: string, papel: PapelDaEquipe) => Promise<Resposta<{ conta: ContaDaEquipe }>>;
   getPainel: () => Promise<Resposta<Painel>>;
   listChamados: () => Promise<Resposta<{ chamados: ChamadoDaLista[] }>>;
   getChamado: (chamadoId: string) => Promise<Resposta<Chamado>>;

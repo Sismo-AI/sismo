@@ -38,7 +38,11 @@ const createCliente = (resposta: object) => {
 test('liga cada configuração ao serviço certo', async () => {
   const banco = createCliente({ Item: CONTAS[0] });
   const funcoes = createCliente({ Payload: new TextEncoder().encode(JSON.stringify(exemplo)) });
-  const dependencias = createDependencias(configuracao, { banco: banco.cliente, funcoes: funcoes.cliente });
+  const dependencias = createDependencias(configuracao, {
+    banco: banco.cliente,
+    funcoes: funcoes.cliente,
+    login: createCliente({}).cliente,
+  });
   assert.deepEqual(await dependencias.contas.getConta(identidade), CONTAS[0]);
   assert.deepEqual(await dependencias.sensor.readLeitura(maquina), exemplo);
   assert.deepEqual([banco.enviados[0]?.TableName, funcoes.enviados[0]?.FunctionName], ['contas', 'sensor-leitura']);
@@ -49,7 +53,11 @@ test('liga cada configuração ao serviço certo', async () => {
 test('o chat usa a tabela de conversas e chama a segunda função sem esperar a resposta', async () => {
   const banco = createCliente({});
   const funcoes = createCliente({});
-  const { chat, conversa } = createDependencias(configuracao, { banco: banco.cliente, funcoes: funcoes.cliente });
+  const { chat, conversa } = createDependencias(configuracao, {
+    banco: banco.cliente,
+    funcoes: funcoes.cliente,
+    login: createCliente({}).cliente,
+  });
   const pedido = { empresaId: maquina.empresaId, chamadoId: 'cha-0001', mensagemId: 'msg-1', tentativaEm: '2026-12-29T12:10:00.000Z' };
   await chat.startResposta(pedido);
   await conversa.getMensagem(pedido);
@@ -59,6 +67,20 @@ test('o chat usa a tabela de conversas e chama a segunda função sem esperar a 
     banco.enviados.map(({ TableName }) => TableName),
     ['conversas', 'conversas'],
   );
+});
+
+test('a equipe usa a tabela de contas e o grupo de usuários configurado', async () => {
+  const banco = createCliente({});
+  const login = createCliente({});
+  const { acesso, equipe } = createDependencias(configuracao, {
+    banco: banco.cliente,
+    funcoes: createCliente({}).cliente,
+    login: login.cliente,
+  });
+  await equipe.changePapel({ ...identidade, papel: 'comum' });
+  await acesso.sendSenha('lia@exemplo.com');
+  assert.match(JSON.stringify(banco.enviados), /"TableName":"contas"/);
+  assert.equal(login.enviados[0]?.UserPoolId, 'us-east-1_teste');
 });
 
 test('os avisos usam as tabelas certas e mandam o e-mail pelo remetente configurado', async () => {
@@ -89,7 +111,10 @@ test('com a demonstração ligada, cada comando vai para a função certa, só c
   const banco = createCliente({});
   const funcoes = createCliente({});
   const demonstracao = { maquinaId: 'maq-m204', funcaoComando: 'sensor-comando', funcaoCenario: 'vendedor-cenario' };
-  const { sensor, vendedor } = createDependencias({ ...configuracao, demonstracao }, { banco: banco.cliente, funcoes: funcoes.cliente });
+  const { sensor, vendedor } = createDependencias(
+    { ...configuracao, demonstracao },
+    { banco: banco.cliente, funcoes: funcoes.cliente, login: createCliente({}).cliente },
+  );
   await sensor.runComando({ ...maquina, acao: 'simular_falha' });
   await vendedor.changeCenario({ cenario: 'compra_bloqueada' });
   assert.deepEqual(funcoes.enviados, [
@@ -100,7 +125,11 @@ test('com a demonstração ligada, cada comando vai para a função certa, só c
 
 test('com a demonstração desligada, nenhum comando sai da api', async () => {
   const funcoes = createCliente({});
-  const { sensor, vendedor } = createDependencias(configuracao, { banco: createCliente({}).cliente, funcoes: funcoes.cliente });
+  const { sensor, vendedor } = createDependencias(configuracao, {
+    banco: createCliente({}).cliente,
+    funcoes: funcoes.cliente,
+    login: createCliente({}).cliente,
+  });
   await assert.rejects(sensor.runComando({ ...maquina, acao: 'normalizar' }));
   await assert.rejects(vendedor.changeCenario({ cenario: 'reparo_concluido' }));
   assert.deepEqual(funcoes.enviados, []);

@@ -59,6 +59,21 @@ A mensagem é dado: não aprova, não muda limite e não escolhe preço nem forn
 - **Reenviar:** repete o mesmo `mensagemId`. Só chama o agente de novo se a mensagem falhou ou está sem resposta há 2 minutos. O agente devolve a mesma resposta se já tratou aquela mensagem.
 - **Outra empresa:** a leitura usa a empresa do login. Conversa de outra empresa aparece vazia, e escrever nela responde 404.
 
+## Cuidar da equipe
+
+Só administradores usam estas rotas. Os outros recebem 403.
+
+| Rota                                          | O que faz                                                                         |
+| --------------------------------------------- | --------------------------------------------------------------------------------- |
+| `GET /equipe`                                 | Lista as contas da empresa, sem as de desenvolvedor                               |
+| `POST /equipe`, com `nome`, `email` e `papel` | Cria o login no Cognito, que manda a senha temporária por e-mail, e grava a conta |
+| `PATCH /equipe/{id}`, com `papel`             | Muda o papel, que vale já na próxima ação da pessoa                               |
+
+- **Papéis aceitos:** `administrador` e `comum`. Desenvolvedor é recusado e só é gravado pela equipe do Sismo.
+- **Empresa:** vem do login de quem pediu, nunca do corpo.
+- **Sempre sobra um administrador:** um contador muda na mesma transação do papel e não desce de 1. Duas mudanças ao mesmo tempo não passam juntas.
+- **Falha no meio:** se o login for criado e a conta não for gravada, repetir o pedido conclui a conta e manda outra senha temporária.
+
 ## Avisar por e-mail
 
 A função `src/handler-avisos.ts` lê as etapas novas do histórico (DynamoDB Streams) e manda e-mail pelo SES ([ADR 0013](../docs/adr/0013-avisar-por-email-a-partir-do-historico.md)).
@@ -106,6 +121,7 @@ Toda resposta de erro tem o formato `{ erro, mensagem }`. A mensagem pode ser mo
 | `so_desenvolvedor`                                                 | 403    | A rota é da demonstração                                                               |
 | `pedido_invalido`                                                  | 400    | Corpo que não é JSON, campo faltando, valor fora do formato ou fornecedor sem cadastro |
 | `limite_maior_que_orcamento`, `sem_fornecedor`, `validade_passada` | 400    | Limites recusados                                                                      |
+| `email_invalido`                                                   | 400    | E-mail fora do formato ou recusado pelo Cognito                                        |
 | `nao_encontrado`                                                   | 404    | Não existe ou é de outra empresa                                                       |
 | `ja_aprovada`, `ja_recusada`                                       | 409    | Outra pessoa decidiu o contrário antes                                                 |
 | `aprovacao_vencida`, `aprovacao_substituida`, `acao_indisponivel`  | 409    | A compra mudou desde que a tela foi aberta                                             |
@@ -113,6 +129,9 @@ Toda resposta de erro tem o formato `{ erro, mensagem }`. A mensagem pode ser mo
 | `estado_mudou`                                                     | 409    | Dois comandos chegaram juntos ao sensor                                                |
 | `comando_recusado`                                                 | 409    | O sensor não conhece a máquina ou o pedido. A configuração está errada                 |
 | `mensagem_diferente`                                               | 409    | O mesmo `mensagemId` já foi usado com outro texto                                      |
+| `email_em_uso`                                                     | 409    | O e-mail já tem conta, nesta ou em outra empresa                                       |
+| `ultimo_administrador`                                             | 409    | A empresa ficaria sem administrador                                                    |
+| `equipe_mudou`                                                     | 409    | Outra mudança na equipe chegou ao mesmo tempo                                          |
 | `servico_indisponivel`                                             | 503    | Um serviço sem o qual a ação não pode continuar não respondeu                          |
 | `erro_interno`                                                     | 500    | Falha inesperada. O detalhe fica só no registro do serviço                             |
 
@@ -143,9 +162,21 @@ Estas três são opcionais. Sem nenhuma, a demonstração fica desligada. Com s�
 
 Permissões mínimas, além de gravar os próprios registros:
 
-- `dynamodb:GetItem` só na tabela de contas
+- `dynamodb:GetItem`, `Query`, `PutItem` e `UpdateItem` só na tabela de contas
+- `cognito-idp:AdminCreateUser` e `AdminGetUser` só no grupo de usuários do Sismo
 - `dynamodb:Query`, `GetItem`, `PutItem` e `UpdateItem` só na tabela de conversas
 - `lambda:InvokeFunction` só na função de leitura do sensor, na que responde o chat e, com a demonstração ligada, nas de comando e de cenário
+
+O grupo de usuários do Cognito precisa de:
+
+- Entrada por e-mail (`UsernameAttributes: ["email"]`) e sem cadastro aberto (`AllowAdminCreateUserOnly`).
+- Atributo `custom:empresaId` em texto, que não muda depois de criado. O cliente da tela pode ler, mas **não pode gravar** esse atributo: ele decide quais dados a pessoa vê.
+- Mensagem de convite por e-mail, com o usuário e a senha temporária.
+
+A primeira conta de cada empresa é criada pela equipe do Sismo. Na tabela de contas, grave dois itens:
+
+- A conta: `empresaId`, `usuarioId` (o `sub` do Cognito), `nome`, `email` em letras minúsculas e `papel`, como `administrador`.
+- O contador: `empresaId` igual a `<empresa>#administradores`, como `emp-alimentos-ficticia#administradores`, `usuarioId` igual a `total` e `quantidade` com o número de administradores gravados. Sem ele, a `api` não deixa tirar a administração de ninguém.
 
 Use 29 segundos como prazo da função: a tela espera até 28 por uma decisão, e o API Gateway corta em 30.
 

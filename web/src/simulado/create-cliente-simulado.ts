@@ -2,6 +2,7 @@ import type { ClienteApi, Conta, Leitura, MaquinaPainel, Painel, Parte } from '.
 import { createChamadosSimulados } from './create-chamados-simulados.ts';
 import { createChatSimulado } from './create-chat-simulado.ts';
 import { createComprasSimuladas } from './create-compras-simuladas.ts';
+import { createEquipeSimulada } from './create-equipe-simulada.ts';
 
 export const CENARIOS = ['normal', 'alerta', 'sensor-fora', 'vazio', 'api-fora', 'uma-maquina', 'sem-maquina'] as const;
 export type Cenario = (typeof CENARIOS)[number];
@@ -65,16 +66,13 @@ export function createClienteSimulado(getToken: () => Promise<string | null>, ge
     const cenario = getCenario();
     return cenario === 'api-fora' ? 'fora' : cenario === 'vazio' ? 'vazio' : 'normal';
   };
-  const getConta: ClienteApi['getConta'] = async () => {
-    const email = await getToken();
-    const conta = CONTAS.find((item) => item.email === email);
-    return conta ? { dados: conta } : { erro: 'sessao_encerrada' };
-  };
+  const isForaDoAr = () => getCenario() === 'api-fora';
+  const equipe = createEquipeSimulada({ contas: CONTAS, getEmail: getToken, isForaDoAr });
   return {
-    ...createChatSimulado({ getConta, isForaDoAr: () => getCenario() === 'api-fora' }),
+    ...createChatSimulado({ getConta: equipe.getConta, isForaDoAr }),
     ...createComprasSimuladas(getSituacao),
     ...createChamadosSimulados(getSituacao),
-    getConta,
+    ...equipe,
     async getDemonstracao() {
       const email = await getToken();
       const isDesenvolvedor = CONTAS.some((conta) => conta.email === email && conta.papel === 'desenvolvedor');

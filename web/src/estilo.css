@@ -723,6 +723,37 @@ button.botao:disabled {
   gap: 18px;
 }
 
+.equipe {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.equipe li + li {
+  padding-top: 16px;
+  border-top: 1px solid #d5dedc;
+}
+
+.conta {
+  display: grid;
+  gap: 12px;
+}
+
+.conta p {
+  overflow-wrap: anywhere;
+}
+
+.conta .acoes {
+  margin-top: 0;
+}
+
+.confirmar {
+  display: grid;
+  gap: 12px;
+}
+
 .opcoes {
   display: flex;
   flex-direction: column;

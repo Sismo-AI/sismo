@@ -1,27 +1,36 @@
+import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { SESv2Client } from '@aws-sdk/client-sesv2';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
-import { PRAZO_COMPRA_MS, PRAZO_SERVICO_MS, type Configuracao, type ConfiguracaoAvisos } from '../configuracao.ts';
+import { PRAZO_ACESSO_MS, PRAZO_COMPRA_MS, PRAZO_SERVICO_MS, type Configuracao, type ConfiguracaoAvisos } from '../configuracao.ts';
 import { createRepositorioAvisos } from '../avisos/create-repositorio-avisos.ts';
 import { PRAZO_ENVIO_MS } from '../avisos/send-avisos.ts';
 import { createRepositorioConversa } from '../chat/create-repositorio-conversa.ts';
 import { createRepositorioContas } from '../create-repositorio-contas.ts';
+import { createRepositorioEquipe } from '../equipe/create-repositorio-equipe.ts';
 import type { Dependencias, DependenciasAvisos, DependenciasChat } from '../tipos.ts';
 import { createVerificadorCognito, createVerifyToken } from '../verify-token.ts';
 import { writeRegistro } from '../write-registro.ts';
 import { createCorreio } from './create-correio.ts';
+import { createServicoAcesso } from './create-servico-acesso.ts';
 import { createServicoChat } from './create-servico-chat.ts';
 import { createServicoSensor } from './create-servico-sensor.ts';
 import { createServicoVendedor } from './create-servico-vendedor.ts';
 import { rejectNaoLigado, SERVICOS_NAO_LIGADOS } from './servicos-nao-ligados.ts';
 
-const createClientes = () => ({ banco: DynamoDBDocumentClient.from(new DynamoDBClient()), funcoes: new LambdaClient() });
+const createClientes = () => ({
+  banco: DynamoDBDocumentClient.from(new DynamoDBClient()),
+  funcoes: new LambdaClient(),
+  login: new CognitoIdentityProviderClient(),
+});
 
-export const createDependencias = (configuracao: Configuracao, { banco, funcoes } = createClientes()): Dependencias => ({
+export const createDependencias = (configuracao: Configuracao, { banco, funcoes, login } = createClientes()): Dependencias => ({
   ...SERVICOS_NAO_LIGADOS,
   verifyToken: createVerifyToken(createVerificadorCognito(configuracao)),
   contas: createRepositorioContas(banco, { tabela: configuracao.tabelaContas, prazoMs: PRAZO_SERVICO_MS, writeRegistro }),
+  equipe: createRepositorioEquipe(banco, { tabela: configuracao.tabelaContas, prazoMs: PRAZO_SERVICO_MS }),
+  acesso: createServicoAcesso(login, { userPoolId: configuracao.userPoolId, prazoMs: PRAZO_ACESSO_MS }),
   conversa: createRepositorioConversa(banco, { tabela: configuracao.tabelaConversas, prazoMs: PRAZO_SERVICO_MS }),
   chat: createServicoChat(funcoes, { funcaoResposta: configuracao.funcaoResposta, prazoMs: PRAZO_SERVICO_MS }),
   sensor: createServicoSensor(funcoes, {

@@ -1,6 +1,7 @@
 import { createApp } from '../src/create-app.ts';
 import type { Conta, Dependencias, Leitura, Maquina, MaquinaCadastrada, Registro } from '../src/tipos.ts';
 import { createConversaNaMemoria } from './chat/create-conversa-na-memoria.ts';
+import { createAcessoNaMemoria, createEquipeNaMemoria } from './equipe/create-equipe-na-memoria.ts';
 import { createToken, verifyToken } from './create-tokens.ts';
 import { readContrato } from './load-contratos.ts';
 
@@ -32,6 +33,7 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
   const pedidos: Maquina[] = [];
   const contas = structuredClone(CONTAS);
   const chamadas: Chamada[] = [];
+  const senhas: string[] = [];
   const registrar =
     (operacao: string, resposta: unknown) =>
     async (pedido: unknown): Promise<unknown> => {
@@ -45,6 +47,8 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
         contas.find((conta) => conta.empresaId === empresaId && conta.usuarioId === usuarioId) ?? null,
       listContas: async (empresaId) => contas.filter((conta) => conta.empresaId === empresaId),
     },
+    equipe: createEquipeNaMemoria(contas),
+    acesso: createAcessoNaMemoria(contas, senhas).acesso,
     sensor: {
       readLeitura: async (pedido) => {
         pedidos.push(pedido);
@@ -80,7 +84,7 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
     writeRegistro: (registro) => registros.push(registro),
     ...mudancas,
   };
-  return { dependencias, app: createApp(dependencias), contas, registros, pedidos, chamadas };
+  return { dependencias, app: createApp(dependencias), contas, registros, pedidos, chamadas, senhas };
 }
 
 export const loginComo = (usuarioId: string, empresaId = maquina.empresaId) => ({
