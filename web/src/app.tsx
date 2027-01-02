@@ -5,6 +5,7 @@ import { TelaAprovacoes } from './aprovacoes/tela-aprovacoes.tsx';
 import { TelaChamado } from './chamados/tela-chamado.tsx';
 import { TelaChamados } from './chamados/tela-chamados.tsx';
 import { BarraDemonstracao } from './demonstracao/barra-demonstracao.tsx';
+import { TelaEquipe } from './equipe/tela-equipe.tsx';
 import { TelaLimites } from './limites/tela-limites.tsx';
 import { Menu } from './menu.tsx';
 import { TelaPainel } from './painel/tela-painel.tsx';
@@ -14,8 +15,6 @@ import type { Acesso, ClienteApi, Conta } from './tipos.ts';
 
 type Sessao =
   { etapa: 'conferindo' | 'sem_acesso' | 'indisponivel' } | { etapa: 'fora'; aviso?: string } | { etapa: 'dentro'; conta: Conta };
-
-const EM_CONSTRUCAO = 'Esta parte ainda está sendo construída.';
 
 export function App({ acesso, api }: { acesso: Acesso; api: ClienteApi }) {
   const [sessao, setSessao] = useState<Sessao>({ etapa: 'conferindo' });
@@ -41,6 +40,10 @@ export function App({ acesso, api }: { acesso: Acesso; api: ClienteApi }) {
     setSessao(aviso ? { etapa: 'fora', aviso } : { etapa: 'fora' });
     await acesso.endSessao().catch(() => undefined);
   };
+  const voltarAoPainel = () => {
+    history.replaceState(null, '', '/');
+    conferirDeNovo();
+  };
   const avisarSessaoEncerrada = () => void sair('Sua sessão terminou. Entre de novo para continuar.');
 
   return (
@@ -53,10 +56,9 @@ export function App({ acesso, api }: { acesso: Acesso; api: ClienteApi }) {
   function renderTela() {
     if (sessao.etapa === 'fora') return <TelaLogin acesso={acesso} aviso={sessao.aviso} onEntrar={conferirDeNovo} />;
     if (sessao.etapa !== 'dentro') return <TelaAviso etapa={sessao.etapa} onTentar={conferirDeNovo} onSair={() => void sair()} />;
-    const { papel } = sessao.conta;
+    const { papel, email } = sessao.conta;
     const menu = <Menu papel={papel} onSair={() => void sair()} />;
     const tela = { api, papel, menu, onSessaoEncerrada: avisarSessaoEncerrada };
-    const construir = (titulo: string) => <TelaEmConstrucao titulo={titulo} texto={EM_CONSTRUCAO} menu={menu} />;
     return (
       <BrowserRouter>
         {papel === 'desenvolvedor' && <BarraDemonstracao api={api} onSessaoEncerrada={avisarSessaoEncerrada} />}
@@ -66,7 +68,9 @@ export function App({ acesso, api }: { acesso: Acesso; api: ClienteApi }) {
           <Route path="/chamados/:chamadoId" element={<TelaChamado {...tela} />} />
           <Route path="/aprovacoes" element={<TelaAprovacoes {...tela} />} />
           <Route path="/limites" element={<TelaLimites {...tela} />} />
-          {papel === 'administrador' && <Route path="/equipe" element={construir('Equipe')} />}
+          {papel === 'administrador' && (
+            <Route path="/equipe" element={<TelaEquipe {...tela} emailAtual={email} onPerderAcesso={voltarAoPainel} />} />
+          )}
           <Route
             path="*"
             element={<TelaEmConstrucao titulo="Página não encontrada" texto="Confira o endereço ou use o menu." menu={menu} />}

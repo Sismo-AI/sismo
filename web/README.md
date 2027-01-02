@@ -1,6 +1,6 @@
 # web
 
-Tela do Sismo para a fábrica: login, criação da própria senha no primeiro acesso, menu conforme o papel, painel das máquinas, limites do agente e aprovações. Feita com React e TypeScript (Vite). Ela conversa só com a `api` e com o login do Cognito, e não guarda credencial da AWS.
+Tela do Sismo para a fábrica: login, criação da própria senha no primeiro acesso, menu conforme o papel, painel das máquinas, limites do agente, aprovações e equipe. Feita com React e TypeScript (Vite). Ela conversa só com a `api` e com o login do Cognito, e não guarda credencial da AWS.
 
 ## Rodar no computador
 

@@ -192,3 +192,16 @@ test('a conversa usa a rota do chamado e envia só o identificador e o texto', a
   const semTexto = createApi(async () => Response.json({ mensagens: [{ ...mensagem, estado: 'respondida' }] }));
   expect(await semTexto.api.listMensagens('cha-0001')).toEqual({ erro: 'indisponivel' });
 });
+
+test('a equipe usa as rotas certas, e papel de desenvolvedor na resposta não é aceito', async () => {
+  const conta = { usuarioId: 'usu/bia', nome: 'Bia', email: 'bia@fabrica.exemplo', papel: 'administrador' } as const;
+  const { api, buscar } = createApi(async () => Response.json({ conta }));
+  expect(await api.changePapel('usu/bia', 'administrador')).toEqual({ dados: { conta } });
+  await api.createConta({ nome: 'Bia', email: conta.email, papel: 'comum' });
+  expect(buscar.mock.calls.map(([rota, pedido]) => [String(rota).split('/equipe')[1], pedido?.method, pedido?.body])).toEqual([
+    ['/usu%2Fbia', 'PATCH', '{"papel":"administrador"}'],
+    ['', 'POST', '{"nome":"Bia","email":"bia@fabrica.exemplo","papel":"comum"}'],
+  ]);
+  const estranha = createApi(async () => Response.json({ contas: [{ ...conta, papel: 'desenvolvedor' }] }));
+  expect(await estranha.api.listEquipe()).toEqual({ erro: 'indisponivel' });
+});

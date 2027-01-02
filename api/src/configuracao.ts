@@ -3,6 +3,7 @@ import { isObjeto, isTexto } from './validar.ts';
 
 export const PRAZO_SERVICO_MS = 2_500;
 export const PRAZO_COMPRA_MS = 15_000;
+export const PRAZO_ACESSO_MS = 8_000;
 
 const VARIAVEIS = [
   'COGNITO_USER_POOL_ID',

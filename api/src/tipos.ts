@@ -175,9 +175,29 @@ export type MensagemChat = ChaveMensagem & {
 
 export type Registro = { evento: string } & Record<string, unknown>;
 
+export type PapelDaEquipe = Exclude<Papel, 'desenvolvedor'>;
+
+export type ContaDaEquipe = Conta & { papel: PapelDaEquipe };
+
+export type AcessoCriado = { usuarioId: string; empresaId: string | null; isNovo: boolean; isSenhaPendente: boolean };
+
+export type ServicoAcesso = {
+  createAcesso: (pedido: { empresaId: string; email: string }) => Promise<AcessoCriado | 'email_recusado'>;
+  sendSenha: (email: string) => Promise<void>;
+};
+
+export type ResultadoPapel = 'mudou' | 'equipe_mudou' | 'ultimo_administrador';
+
+export type RepositorioEquipe = {
+  createConta: (conta: ContaDaEquipe) => Promise<'criada' | 'ja_existe'>;
+  changePapel: (mudanca: Identidade & { papel: PapelDaEquipe }) => Promise<ResultadoPapel>;
+};
+
 export type Dependencias = {
   verifyToken: VerificadorToken;
   contas: RepositorioContas;
+  equipe: RepositorioEquipe;
+  acesso: ServicoAcesso;
   sensor: ServicoSensor;
   historico: RepositorioHistorico;
   mandatos: ServicoMandatos;
