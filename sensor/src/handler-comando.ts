@@ -10,7 +10,10 @@ import type { Dependencias, ResultadoComando } from './tipos.ts';
 import { writeRegistro } from './write-registro.ts';
 
 const dependencias: Dependencias = {
-  repositorio: createRepositorioEstado(DynamoDBDocumentClient.from(new DynamoDBClient()), readVariavel('ESTADO_TABELA_NOME')),
+  repositorio: createRepositorioEstado(DynamoDBDocumentClient.from(new DynamoDBClient()), {
+    estado: readVariavel('ESTADO_TABELA_NOME'),
+    historico: readVariavel('HISTORICO_TABELA_NOME'),
+  }),
   fila: createFilaAlertas(new SQSClient(), readVariavel('ALERTAS_FILA_URL'), writeRegistro),
   getInstante: () => new Date(),
   createIdentificadores: () => ({ alertaId: `ale-${randomUUID()}`, chamadoId: `cha-${randomUUID()}` }),

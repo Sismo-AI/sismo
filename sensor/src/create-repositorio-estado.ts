@@ -1,45 +1,88 @@
-import { type DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import {
+  type DynamoDBDocumentClient,
+  GetCommand,
+  TransactWriteCommand,
+  type TransactWriteCommandInput,
+  UpdateCommand,
+} from '@aws-sdk/lib-dynamodb';
 import { PRAZO_ENVIO_MS } from './configuracao.ts';
-import type { Alerta, EstadoFalha, EstadoMaquina, RepositorioEstado } from './tipos.ts';
+import type { Alerta, EstadoFalha, EstadoMaquina, EtapaChamado, LeitorEstado, RepositorioEstado } from './tipos.ts';
 
 const MESMO_CHAMADO = 'situacao = :falha AND alerta.chamadoId = :chamadoId';
 
+const RECUSAS_ESPERADAS = ['None', 'ConditionalCheckFailed', 'TransactionConflict'];
+
+type Cliente = Pick<DynamoDBDocumentClient, 'send'>;
+
 const getChave = ({ empresaId, maquinaId }: Alerta) => ({ empresaId, maquinaId });
 
-async function applyCondicional<T>(gravacao: Promise<T>): Promise<T | null> {
+async function applyCondicional(gravacao: Promise<unknown>, recusas = ['ConditionalCheckFailedException']): Promise<boolean> {
   try {
-    return await gravacao;
+    await gravacao;
+    return true;
   } catch (erro) {
-    if (erro instanceof Error && erro.name === 'ConditionalCheckFailedException') return null;
+    if (erro instanceof Error && recusas.includes(erro.name)) return false;
     throw erro;
   }
 }
 
-export function createRepositorioEstado(cliente: Pick<DynamoDBDocumentClient, 'send'>, tabela: string): RepositorioEstado {
+function isTransacaoRecusada(erro: unknown): boolean {
+  if (!(erro instanceof Error) || erro.name !== 'TransactionCanceledException') return false;
+  const { CancellationReasons: motivos } = erro as Error & { CancellationReasons?: { Code?: string }[] };
+  return !!motivos?.length && motivos.every(({ Code }) => RECUSAS_ESPERADAS.includes(Code ?? ''));
+}
+
+async function applyTransacao(cliente: Cliente, gravacoes: TransactWriteCommandInput['TransactItems']): Promise<boolean> {
+  try {
+    await cliente.send(new TransactWriteCommand({ TransactItems: gravacoes }));
+    return true;
+  } catch (erro) {
+    if (isTransacaoRecusada(erro)) return false;
+    throw erro;
+  }
+}
+
+const createGravacaoEtapa = (tabela: string, etapa: EtapaChamado) => ({
+  Put: {
+    TableName: tabela,
+    Item: { ...etapa, ordem: `${etapa.chamadoId}#${etapa.instante}#${etapa.eventoId}` },
+    ConditionExpression: 'attribute_not_exists(empresaId)',
+  },
+});
+
+export function createLeitorEstado(cliente: Cliente, tabela: string): LeitorEstado {
   return {
     async getEstado({ empresaId, maquinaId }) {
       const { Item } = await cliente.send(new GetCommand({ TableName: tabela, Key: { empresaId, maquinaId }, ConsistentRead: true }));
       return Item?.situacao === 'falha' ? toEstadoFalha(Item) : ({ situacao: 'normal' } satisfies EstadoMaquina);
     },
+  };
+}
 
-    async openFalha(alerta, { reservaId, instante }) {
-      const gravacao = cliente.send(
-        new PutCommand({
-          TableName: tabela,
-          Item: {
-            ...getChave(alerta),
-            situacao: 'falha',
-            alerta,
-            alertaEnviado: false,
-            envioReservadoAte: instante.getTime() + PRAZO_ENVIO_MS,
-            envioReservadoPor: reservaId,
+export function createRepositorioEstado(cliente: Cliente, tabelas: { estado: string; historico: string }): RepositorioEstado {
+  const tabela = tabelas.estado;
+  return {
+    ...createLeitorEstado(cliente, tabela),
+
+    openFalha: (alerta, { reservaId, instante }, etapa) =>
+      applyTransacao(cliente, [
+        {
+          Put: {
+            TableName: tabela,
+            Item: {
+              ...getChave(alerta),
+              situacao: 'falha',
+              alerta,
+              alertaEnviado: false,
+              envioReservadoAte: instante.getTime() + PRAZO_ENVIO_MS,
+              envioReservadoPor: reservaId,
+            },
+            ConditionExpression: 'attribute_not_exists(empresaId) OR situacao = :normal',
+            ExpressionAttributeValues: { ':normal': 'normal' },
           },
-          ConditionExpression: 'attribute_not_exists(empresaId) OR situacao = :normal',
-          ExpressionAttributeValues: { ':normal': 'normal' },
-        }),
-      );
-      return (await applyCondicional(gravacao)) !== null;
-    },
+        },
+        createGravacaoEtapa(tabelas.historico, etapa),
+      ]),
 
     async claimEnvio(alerta, { reservaId, instante }) {
       const gravacao = cliente.send(
@@ -58,7 +101,7 @@ export function createRepositorioEstado(cliente: Pick<DynamoDBDocumentClient, 's
           },
         }),
       );
-      return (await applyCondicional(gravacao)) !== null;
+      return applyCondicional(gravacao, ['ConditionalCheckFailedException', 'TransactionConflictException']);
     },
 
     async releaseEnvio(alerta, { reservaId }) {
@@ -84,22 +127,21 @@ export function createRepositorioEstado(cliente: Pick<DynamoDBDocumentClient, 's
           ExpressionAttributeValues: { ':enviado': true, ':falha': 'falha', ':chamadoId': alerta.chamadoId },
         }),
       );
-      return (await applyCondicional(gravacao)) !== null;
+      return applyCondicional(gravacao);
     },
 
-    async closeFalha(alerta) {
-      const gravacao = cliente.send(
-        new PutCommand({
-          TableName: tabela,
-          Item: { ...getChave(alerta), situacao: 'normal' },
-          ConditionExpression: MESMO_CHAMADO,
-          ExpressionAttributeValues: { ':falha': 'falha', ':chamadoId': alerta.chamadoId },
-          ReturnValues: 'ALL_OLD',
-        }),
-      );
-      const resposta = await applyCondicional(gravacao);
-      return resposta?.Attributes ? toEstadoFalha(resposta.Attributes) : null;
-    },
+    closeFalha: ({ alerta, alertaEnviado }, etapa) =>
+      applyTransacao(cliente, [
+        {
+          Put: {
+            TableName: tabela,
+            Item: { ...getChave(alerta), situacao: 'normal' },
+            ConditionExpression: `${MESMO_CHAMADO} AND alertaEnviado = :enviado`,
+            ExpressionAttributeValues: { ':falha': 'falha', ':chamadoId': alerta.chamadoId, ':enviado': alertaEnviado },
+          },
+        },
+        createGravacaoEtapa(tabelas.historico, etapa),
+      ]),
   };
 }
 

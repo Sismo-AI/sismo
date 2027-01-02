@@ -1,5 +1,5 @@
 import { PRAZO_ENVIO_MS } from '../src/configuracao.ts';
-import type { Alerta, Dependencias, EstadoMaquina, Maquina, Registro } from '../src/tipos.ts';
+import type { Alerta, Dependencias, EstadoMaquina, EtapaChamado, Maquina, Registro } from '../src/tipos.ts';
 
 export const maquina: Maquina = { empresaId: 'emp-alimentos-ficticia', maquinaId: 'maq-m204' };
 
@@ -12,14 +12,16 @@ export function createDependencias() {
   let reservadoPor = '';
   const enviados: Alerta[] = [];
   const registros: Registro[] = [];
+  const etapas: EtapaChamado[] = [];
   const isMesmoChamado = (alerta: Alerta) => estado.situacao === 'falha' && estado.alerta.chamadoId === alerta.chamadoId;
 
   const dependencias: Dependencias = {
     repositorio: {
       getEstado: async () => structuredClone(estado),
-      async openFalha(alerta, { reservaId, instante: agora }) {
+      async openFalha(alerta, { reservaId, instante: agora }, etapa) {
         if (estado.situacao === 'falha') return false;
         estado = { situacao: 'falha', alerta, alertaEnviado: false };
+        etapas.push(etapa);
         reservadoAte = agora.getTime() + PRAZO_ENVIO_MS;
         reservadoPor = reservaId;
         return true;
@@ -39,11 +41,11 @@ export function createDependencias() {
         estado = { ...estado, alertaEnviado: true };
         return true;
       },
-      async closeFalha(alerta) {
-        if (estado.situacao !== 'falha' || !isMesmoChamado(alerta)) return null;
-        const anterior = estado;
+      async closeFalha({ alerta, alertaEnviado }, etapa) {
+        if (estado.situacao !== 'falha' || !isMesmoChamado(alerta) || estado.alertaEnviado !== alertaEnviado) return false;
         estado = { situacao: 'normal' };
-        return anterior;
+        etapas.push(etapa);
+        return true;
       },
     },
     fila: {
@@ -65,6 +67,7 @@ export function createDependencias() {
     dependencias,
     enviados,
     registros,
+    etapas,
     getEstado: () => estado,
     advanceTempo: (ms: number) => (instante = new Date(instante.getTime() + ms)),
   };

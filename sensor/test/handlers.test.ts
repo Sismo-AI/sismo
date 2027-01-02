@@ -12,8 +12,10 @@ test('os handlers exigem configuração e recusam pedido inválido, com registro
   process.env.ESTADO_TABELA_NOME = ' ';
   await assert.rejects(import('../src/handler-comando.ts?sem-configuracao' as string), /ESTADO_TABELA_NOME/);
   Object.assign(process.env, { ESTADO_TABELA_NOME: 'estado', ALERTAS_FILA_URL: 'https://fila.example', AWS_REGION: 'us-east-1' });
-  const { handler: handleComando } = await import('../src/handler-comando.ts');
   const { handler: handleLeitura } = await import('../src/handler-leitura.ts');
+  await assert.rejects(import('../src/handler-comando.ts?sem-historico' as string), /HISTORICO_TABELA_NOME/);
+  process.env.HISTORICO_TABELA_NOME = 'historico';
+  const { handler: handleComando } = await import('../src/handler-comando.ts');
   const log = contexto.mock.method(console, 'log', () => {});
   assert.deepEqual(await handleComando({}), { erro: 'pedido_invalido' });
   assert.deepEqual(await handleLeitura({}), { erro: 'pedido_invalido' });
