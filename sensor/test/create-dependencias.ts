@@ -1,10 +1,11 @@
+import { isDeepStrictEqual } from 'node:util';
 import { PRAZO_ENVIO_MS } from '../src/configuracao.ts';
 import type { Alerta, Dependencias, EstadoMaquina, EtapaChamado, Maquina, Registro } from '../src/tipos.ts';
 
 export const maquina: Maquina = { empresaId: 'emp-alimentos-ficticia', maquinaId: 'maq-m204' };
 
 export function createDependencias() {
-  let estado: EstadoMaquina = { situacao: 'normal' };
+  let estado: EstadoMaquina = { situacao: 'normal', falhas: [] };
   let sequencia = 0;
   let instante = new Date('2026-12-31T12:00:00Z');
   let reservas = 0;
@@ -18,9 +19,9 @@ export function createDependencias() {
   const dependencias: Dependencias = {
     repositorio: {
       getEstado: async () => structuredClone(estado),
-      async openFalha(alerta, { reservaId, instante: agora }, etapa) {
-        if (estado.situacao === 'falha') return false;
-        estado = { situacao: 'falha', alerta, alertaEnviado: false };
+      async openFalha(alerta, { reservaId, instante: agora }, etapa, falhas) {
+        if (estado.situacao === 'falha' || !isDeepStrictEqual(estado.falhas, falhas)) return false;
+        estado = { situacao: 'falha', alerta, alertaEnviado: false, falhas };
         etapas.push(etapa);
         reservadoAte = agora.getTime() + PRAZO_ENVIO_MS;
         reservadoPor = reservaId;
@@ -41,9 +42,9 @@ export function createDependencias() {
         estado = { ...estado, alertaEnviado: true };
         return true;
       },
-      async closeFalha({ alerta, alertaEnviado }, etapa) {
+      async closeFalha({ alerta, alertaEnviado }, etapa, falhas) {
         if (estado.situacao !== 'falha' || !isMesmoChamado(alerta) || estado.alertaEnviado !== alertaEnviado) return false;
-        estado = { situacao: 'normal' };
+        estado = { situacao: 'normal', falhas };
         etapas.push(etapa);
         return true;
       },

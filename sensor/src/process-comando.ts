@@ -1,7 +1,7 @@
 import { createEtapaAlerta, createEtapaNormalizacao } from './create-etapa.ts';
 import { simulateFalha } from './simulate-leituras.ts';
 import type { Alerta, Dependencias, EstadoFalha, Maquina, ReservaEnvio, ResultadoComando } from './tipos.ts';
-import { registerLeituras } from './update-maquina.ts';
+import { endFalha, registerLeituras } from './update-maquina.ts';
 import { validateComando } from './validate-pedido.ts';
 import { getTipoErro } from './write-registro.ts';
 
@@ -58,7 +58,7 @@ async function openFalha(maquina: Maquina, dependencias: Dependencias): Promise<
   if (estado.situacao === 'falha') return resumeFalha(estado, reserva, dependencias);
   const { alertaNovo } = registerLeituras(estado, simulateFalha(maquina, reserva.instante), createIdentificadores());
   if (!alertaNovo) throw new Error('A falha simulada não atingiu a regra de detecção.');
-  if (await repositorio.openFalha(alertaNovo, reserva, createEtapaAlerta(alertaNovo)))
+  if (await repositorio.openFalha(alertaNovo, reserva, createEtapaAlerta(alertaNovo), estado.falhas))
     return deliverAlerta(alertaNovo, reserva, dependencias);
   const atual = await repositorio.getEstado(maquina);
   return atual.situacao === 'falha' ? resumeFalha(atual, reserva, dependencias) : { erro: 'estado_mudou' };
@@ -68,7 +68,8 @@ async function closeFalha(estado: EstadoFalha, dependencias: Dependencias): Prom
   const { repositorio, getInstante, writeRegistro } = dependencias;
   const { alerta, alertaEnviado } = estado;
   const { chamadoId, alertaId } = alerta;
-  if (await repositorio.closeFalha(estado, createEtapaNormalizacao(estado, getInstante()))) {
+  const instante = getInstante();
+  if (await repositorio.closeFalha(estado, createEtapaNormalizacao(estado, instante), endFalha(estado, instante))) {
     if (!alertaEnviado) {
       const motivo = 'A máquina foi normalizada sem confirmação do envio. O alerta não será reenviado.';
       writeRegistro({ evento: 'alerta_descartado', chamadoId, alertaId, motivo });

@@ -4,32 +4,32 @@ Formatos trocados entre os serviços, em JSON Schema (2020-12). Estado: **aceito
 
 ## Quem envia o quê
 
-| Operação                         | De → para                           | Entrada                | Saída                      |
-| -------------------------------- | ----------------------------------- | ---------------------- | -------------------------- |
-| Criar autorização                | `api` → `mandatos`                  | `pedido-autorizacao`   | `autorizacao`              |
-| Revogar autorização              | `api` → `mandatos`                  | `pedido-revogacao`     | `autorizacao`              |
-| Simular falha ou normalizar      | `api` → `sensor`                    | `comando-sensor`       | `resultado-comando`        |
-| Ler a medida atual               | `agente` e `api` → `sensor`         | `consulta-maquina`     | `leitura`                  |
-| Ver a última hora                | `api` → `sensor`                    | `consulta-maquina`     | `lista-leituras`           |
-| Alerta (fila SQS)                | `sensor` → `agente`                 | `alerta`               |                            |
-| Listar ofertas                   | `agente` → `vendedor`               | código da peça         | `lista-ofertas`            |
-| Consultar uma oferta             | `pagamentos` → `vendedor`           | `ofertaId`             | `oferta`                   |
-| Comprar                          | `agente` → `pagamentos`             | `pedido-compra`        | `resultado-compra`         |
-| Verificar compra                 | `pagamentos` → `mandatos`           | `pedido-verificacao`   | `decisao-verificacao`      |
-| Pagar (x402)                     | `pagamentos` → `vendedor`           | `ofertaId`             | `402`, depois `entrega`    |
-| Listar aprovações                | `api` → `mandatos`                  | `consulta-empresa`     | `lista-aprovacoes`         |
-| Aprovar ou recusar               | `api` → `mandatos`                  | `decisao-aprovacao`    | `aprovacao`                |
-| Retomar compra aprovada          | `api` → `pagamentos`                | `pedido-retomada`      | `resultado-compra`         |
-| Reabrir compra recusada          | `api` → `mandatos`                  | `pedido-reabertura`    | `aprovacao`                |
-| Continuar o chamado              | `api` → `agente`                    | `retomada-chamado`     |                            |
-| Conversar sobre o chamado        | `api` → `agente`                    | `mensagem-chat`        | `resposta-chat`            |
-| Ver a autorização da máquina     | `api` → `mandatos`                  | `consulta-maquina`     | `autorizacao-da-maquina`   |
-| Ver o saldo da autorização       | `api` → `pagamentos`                | `consulta-saldo`       | `saldo`                    |
-| Ver as compras do chamado        | `api` → `pagamentos`                | `consulta-chamado`     | `lista-compras`            |
-| Ver os fornecedores              | `api` → `pagamentos`                | `consulta-empresa`     | `lista-fornecedores`       |
-| Trocar o cenário da demonstração | `api` → `vendedor`                  | `cenario-demonstracao` | `cenario-demonstracao`     |
-| Mostrar o chamado aberto         | `api` → `web`                       |                        | `chamado-aberto` ou `null` |
-| Registrar etapa                  | todos, menos `vendedor` → histórico | `evento-chamado`       |                            |
+| Operação                         | De → para                           | Entrada                | Saída                                 |
+| -------------------------------- | ----------------------------------- | ---------------------- | ------------------------------------- |
+| Criar autorização                | `api` → `mandatos`                  | `pedido-autorizacao`   | `autorizacao`                         |
+| Revogar autorização              | `api` → `mandatos`                  | `pedido-revogacao`     | `autorizacao`                         |
+| Simular falha ou normalizar      | `api` → `sensor`                    | `comando-sensor`       | `resultado-comando`                   |
+| Ler a medida atual               | `agente` e `api` → `sensor`         | `consulta-maquina`     | `leitura` ou `recusa-consulta`        |
+| Ver a última hora                | `api` → `sensor`                    | `consulta-maquina`     | `lista-leituras` ou `recusa-consulta` |
+| Alerta (fila SQS)                | `sensor` → `agente`                 | `alerta`               |                                       |
+| Listar ofertas                   | `agente` → `vendedor`               | código da peça         | `lista-ofertas`                       |
+| Consultar uma oferta             | `pagamentos` → `vendedor`           | `ofertaId`             | `oferta`                              |
+| Comprar                          | `agente` → `pagamentos`             | `pedido-compra`        | `resultado-compra`                    |
+| Verificar compra                 | `pagamentos` → `mandatos`           | `pedido-verificacao`   | `decisao-verificacao`                 |
+| Pagar (x402)                     | `pagamentos` → `vendedor`           | `ofertaId`             | `402`, depois `entrega`               |
+| Listar aprovações                | `api` → `mandatos`                  | `consulta-empresa`     | `lista-aprovacoes`                    |
+| Aprovar ou recusar               | `api` → `mandatos`                  | `decisao-aprovacao`    | `aprovacao`                           |
+| Retomar compra aprovada          | `api` → `pagamentos`                | `pedido-retomada`      | `resultado-compra`                    |
+| Reabrir compra recusada          | `api` → `mandatos`                  | `pedido-reabertura`    | `aprovacao`                           |
+| Continuar o chamado              | `api` → `agente`                    | `retomada-chamado`     |                                       |
+| Conversar sobre o chamado        | `api` → `agente`                    | `mensagem-chat`        | `resposta-chat`                       |
+| Ver a autorização da máquina     | `api` → `mandatos`                  | `consulta-maquina`     | `autorizacao-da-maquina`              |
+| Ver o saldo da autorização       | `api` → `pagamentos`                | `consulta-saldo`       | `saldo`                               |
+| Ver as compras do chamado        | `api` → `pagamentos`                | `consulta-chamado`     | `lista-compras`                       |
+| Ver os fornecedores              | `api` → `pagamentos`                | `consulta-empresa`     | `lista-fornecedores`                  |
+| Trocar o cenário da demonstração | `api` → `vendedor`                  | `cenario-demonstracao` | `cenario-demonstracao`                |
+| Mostrar o chamado aberto         | `api` → `web`                       |                        | `chamado-aberto` ou `null`            |
+| Registrar etapa                  | todos, menos `vendedor` → histórico | `evento-chamado`       |                                       |
 
 O transporte entre os serviços (invocação direta ou HTTP) fica com a frente 2. O `vendedor` é sempre HTTP, por causa do x402, menos na troca de cenário, que a `api` faz por chamada direta ([ADR 0016](../docs/adr/0016-chamar-servicos-internos-direto.md)). Ele não precisa de `GET /entregas/{identificador}`: a entrega é recuperada com o reenvio do mesmo pagamento (ver "Pagamento repetido").
 
@@ -120,7 +120,7 @@ Vale entre `pagamentos` e `vendedor`, pela extensão `payment-identifier` do x40
 - **Última hora:** da leitura mais antiga para a mais nova, com até 120 itens. Se houver mais, o `sensor` tira primeiro leituras normais, para as altas continuarem no gráfico. Se só houver altas, ficam a primeira, a última e as de maior valor.
 - **Chamado aberto:** a `api` calcula pelo histórico. `abertoEm` é o `instante` da etapa `alerta` ou, se ela não foi gravada, do primeiro evento do chamado. Com mais de um aberto na mesma máquina, mostra o mais recente.
 
-Empresa, máquina ou chamado que não existe recebe a mesma resposta de um que é de outra empresa.
+Empresa, máquina ou chamado que não existe recebe a mesma resposta de um que é de outra empresa. Nas consultas ao `sensor`, essa resposta é `recusa-consulta`, com `maquina_desconhecida`. Quem chama trata a recusa como falta de leitura, nunca como máquina normal.
 
 ## Chamar o agente
 

@@ -59,6 +59,8 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 - [ ] O estado da máquina e a etapa entram juntos. Se um não puder ser gravado, nenhum dos dois muda.
 - [ ] Comando fora do formato, máquina desconhecida ou máquina de outra empresa é recusado, sem mudar o estado.
 - [ ] A leitura de máquina desconhecida ou de outra empresa é recusada.
+- [ ] A última hora segue `lista-leituras`, da mais antiga para a mais nova, com até 120 itens, e mostra as falhas abertas e encerradas nesse período.
+- [ ] A leitura atual e a última hora recusam pedidos no formato `recusa-consulta`.
 - [ ] Quem só pode ler não consegue simular falha nem normalizar.
 - [ ] Os dados aparecem como simulados no README do pacote e nos registros do serviço.
 
@@ -76,6 +78,8 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 - As respostas do comando seguem `resultado-comando`, e a leitura recebe `consulta-maquina`, os dois de `contratos/`. Um clique que encontra outro envio em andamento recebe `estado_mudou`.
 - O estado e a etapa do histórico são gravados na mesma transação, para um chamado não ficar aberto na tela por falta da segunda gravação. Em troca, sem o histórico no ar o comando falha, e a pessoa repete o botão. Se dois comandos disputarem a gravação, o sensor tenta de novo até três vezes antes de responder `estado_mudou`.
 - Se o alerta não teve o envio confirmado, a etapa `normalizacao` diz isso.
+- As leituras da última hora não são gravadas uma a uma. O estado guarda o começo e o fim de cada falha recente, e o sensor monta a lista. Isso dispensa outra tabela e um relógio na AWS. Uma falha só é aberta se a lista de falhas ainda for a que foi lida, para dois comandos juntos não apagarem uma falha encerrada.
+- A última hora fica em uma função própria, chamada só pela `api`.
 - O sensor não compra, não consulta o mandato e não acessa a carteira.
 - A fila de alertas é da frente 2, e o sensor recebe o endereço dela por configuração.
 
@@ -95,7 +99,6 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 | Alerta que chega com a máquina já normal, por atraso na fila ou envio em andamento | Frente 4 | Proposta: o agente lê a vibração antes da primeira compra e não compra se ela estiver normal |
 | "Normalizar" e simular de novo com um chamado em andamento | Frentes 4 e 6 | São dois chamados, e a chave `chamadoId:tipo` não impede comprar a mesma peça em cada um. Falta definir se o chamado anterior é encerrado antes de o novo comprar |
 | Momento em que o agente relê a vibração | Frentes 4 e 6 | A máquina só normaliza pelo botão, depois da contratação do técnico |
-| Lista de leituras da última hora | Tarefa #99 | O formato `lista-leituras` já existe em `contratos/` |
 | Aceite do ADR 0011, que define a tabela do histórico | Equipe | O código segue a proposta. Se ela mudar, só a gravação das etapas muda |
 
 ## Fora de escopo

@@ -24,7 +24,13 @@ const alerta = createAlerta(simulateLeituraFalha(maquina, instante), {
   alertaId: 'ale-0001',
   chamadoId: 'cha-0001',
 });
-const falha: EstadoFalha = { situacao: 'falha', alerta, alertaEnviado: false };
+const falha: EstadoFalha = {
+  situacao: 'falha',
+  alerta,
+  alertaEnviado: false,
+  falhas: [{ detectadoEm: '2026-12-31T11:30:00.000Z', fim: '2026-12-31T11:31:00.000Z' }],
+};
+const encerradas = [...falha.falhas, { detectadoEm: alerta.detectadoEm, fim: '2026-12-31T12:00:00.001Z' }];
 const tabelas = { estado: 'estado', historico: 'historico' };
 const aberta = createEtapaAlerta(alerta);
 const normalizada = createEtapaNormalizacao(falha, new Date(instante.getTime() + 1));
@@ -47,7 +53,7 @@ function throwCondicional(): never {
 
 test('o estado é lido com consistência, e máquina sem registro está normal', async () => {
   const { cliente, pedidos } = createCliente(() => ({}));
-  assert.deepEqual(await createLeitorEstado(cliente, 'estado').getEstado(maquina), { situacao: 'normal' });
+  assert.deepEqual(await createLeitorEstado(cliente, 'estado').getEstado(maquina), { situacao: 'normal', falhas: [] });
   assert.deepEqual(pedidos, [{ TableName: 'estado', Key: maquina, ConsistentRead: true }]);
 });
 
@@ -63,14 +69,25 @@ test('estado de falha sem alerta válido é erro, não máquina normal', async (
   }
 });
 
+test('falhas encerradas voltam do banco, e um registro sem elas continua valendo', async () => {
+  const normal = { ...maquina, situacao: 'normal', falhas: encerradas };
+  const readEstado = (Item: object) => createLeitorEstado(createCliente(() => ({ Item })).cliente, 'estado').getEstado(maquina);
+  assert.deepEqual(await readEstado(normal), { situacao: 'normal', falhas: encerradas });
+  assert.deepEqual(await readEstado({ ...maquina, situacao: 'normal' }), { situacao: 'normal', falhas: [] });
+  assert.deepEqual(await readEstado({ ...maquina, ...falha, falhas: undefined }), { ...falha, falhas: [] });
+  for (const falhas of ['texto', [null], [{ detectadoEm: 'ontem', fim: 'hoje' }], [{ fim: alerta.detectadoEm }]]) {
+    await assert.rejects(readEstado({ ...normal, falhas }), /falha encerrada inválida/);
+  }
+});
+
 test('cada gravação leva os dados e a condição certos, e a etapa entra junto com o estado', async () => {
   const { cliente, pedidos } = createCliente(() => ({}));
   const repositorio = createRepositorioEstado(cliente, tabelas);
-  assert.equal(await repositorio.openFalha(alerta, reserva, aberta), true);
+  assert.equal(await repositorio.openFalha(alerta, reserva, aberta, falha.falhas), true);
   assert.equal(await repositorio.claimEnvio(alerta, reserva), true);
   await repositorio.releaseEnvio(alerta, reserva);
   assert.equal(await repositorio.confirmEnvio(alerta), true);
-  assert.equal(await repositorio.closeFalha(falha, normalizada), true);
+  assert.equal(await repositorio.closeFalha(falha, normalizada, encerradas), true);
   const mesmoChamado = 'situacao = :falha AND alerta.chamadoId = :chamadoId';
   assert.deepEqual(pedidos, [
     {
@@ -79,8 +96,9 @@ test('cada gravação leva os dados e a condição certos, e a etapa entra junto
           Put: {
             TableName: 'estado',
             Item: { ...maquina, ...falha, envioReservadoAte: prazo, envioReservadoPor: 'reserva-1' },
-            ConditionExpression: 'attribute_not_exists(empresaId) OR situacao = :normal',
-            ExpressionAttributeValues: { ':normal': 'normal' },
+            ConditionExpression:
+              'attribute_not_exists(empresaId) OR (situacao = :normal AND (attribute_not_exists(falhas) OR falhas = :falhas))',
+            ExpressionAttributeValues: { ':normal': 'normal', ':falhas': falha.falhas },
           },
         },
         createEtapaGravada(aberta, 'cha-0001#2026-12-31T12:00:00.000Z#cha-0001:alerta:1'),
@@ -119,7 +137,7 @@ test('cada gravação leva os dados e a condição certos, e a etapa entra junto
         {
           Put: {
             TableName: 'estado',
-            Item: { ...maquina, situacao: 'normal' },
+            Item: { ...maquina, situacao: 'normal', falhas: encerradas },
             ConditionExpression: `${mesmoChamado} AND alertaEnviado = :enviado`,
             ExpressionAttributeValues: { ':falha': 'falha', ':chamadoId': 'cha-0001', ':enviado': false },
           },
@@ -142,8 +160,8 @@ test('condição recusada é um retorno, sem nova tentativa', async () => {
     throw createTransacaoCancelada('ConditionalCheckFailed', 'None');
   });
   const repositorio = createRepositorioEstado(cliente, tabelas);
-  assert.equal(await repositorio.openFalha(alerta, reserva, aberta), false);
-  assert.equal(await repositorio.closeFalha(falha, normalizada), false);
+  assert.equal(await repositorio.openFalha(alerta, reserva, aberta, falha.falhas), false);
+  assert.equal(await repositorio.closeFalha(falha, normalizada, encerradas), false);
   assert.equal(pedidos.length, 2);
 });
 
@@ -172,8 +190,8 @@ test('disputa entre comandos é repetida até o banco aceitar ou recusar', async
     ({
       claimEnvio: () => repositorio.claimEnvio(alerta, reserva),
       confirmEnvio: () => repositorio.confirmEnvio(alerta),
-      openFalha: () => repositorio.openFalha(alerta, reserva, aberta),
-      closeFalha: () => repositorio.closeFalha(falha, normalizada),
+      openFalha: () => repositorio.openFalha(alerta, reserva, aberta, falha.falhas),
+      closeFalha: () => repositorio.closeFalha(falha, normalizada, encerradas),
     })[nome]();
   for (const { nome, disputa, recusa } of gravacoes) {
     for (const fim of [null, recusa]) {
@@ -192,8 +210,8 @@ test('disputa que não acaba é recusa antes do envio e erro depois dele', async
   const transacao = createRepositorioComRespostas(disputaTransacao).repositorio;
   const resultados = await Promise.all([
     simples.claimEnvio(alerta, reserva),
-    transacao.openFalha(alerta, reserva, aberta),
-    transacao.closeFalha(falha, normalizada),
+    transacao.openFalha(alerta, reserva, aberta, falha.falhas),
+    transacao.closeFalha(falha, normalizada, encerradas),
     assert.rejects(simples.confirmEnvio(alerta), disputaSimples),
     assert.rejects(simples.releaseEnvio(alerta, reserva), disputaSimples),
   ]);
@@ -212,8 +230,8 @@ test('outro erro do banco sobe, e não vira recusa', async () => {
       throw erro;
     });
     const repositorio = createRepositorioEstado(cliente, tabelas);
-    await assert.rejects(repositorio.openFalha(alerta, reserva, aberta), erro);
-    await assert.rejects(repositorio.closeFalha(falha, normalizada), erro);
+    await assert.rejects(repositorio.openFalha(alerta, reserva, aberta, falha.falhas), erro);
+    await assert.rejects(repositorio.closeFalha(falha, normalizada, encerradas), erro);
     await assert.rejects(repositorio.claimEnvio(alerta, reserva), erro);
   }
 });
@@ -231,7 +249,7 @@ test('a repetição automática do SDK usa o mesmo identificador de transação'
     requestHandler: { handle } as never,
   });
   const repositorio = createRepositorioEstado(DynamoDBDocumentClient.from(cliente), tabelas);
-  await assert.rejects(repositorio.closeFalha(falha, normalizada), /rede/);
+  await assert.rejects(repositorio.closeFalha(falha, normalizada, encerradas), /rede/);
   assert.equal(identificadores.length, 2);
   assert.ok(identificadores[0]);
   assert.equal(identificadores[0], identificadores[1]);
