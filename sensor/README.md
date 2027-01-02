@@ -2,7 +2,7 @@
 
 Simula a vibração do motor M-204 e percebe quando ela sai do normal. **Todos os dados são simulados:** não há sensor físico, e a máquina e o manual são fictícios.
 
-Estado: simulador, detecção, comandos e leitura prontos no código. A tabela, as Lambdas e as permissões na AWS ficam com a frente 2 ([plano](../specs/03-sensor/plan.md)).
+Estado: simulador, detecção, comandos e leitura prontos no código. As tabelas, as Lambdas e as permissões na AWS ficam com a frente 2 ([plano](../specs/03-sensor/plan.md)).
 
 ## Como funciona
 
@@ -30,16 +30,25 @@ Quando recusa o pedido, a leitura responde `{ erro }`, que não faz parte de `co
 | `estado_mudou`                            | Outro comando chegou junto, ou outro clique ainda está enviando este alerta. Pode repetir      |
 | `pedido_invalido`, `maquina_desconhecida` | Nada mudou. Máquina de outra empresa também recebe `maquina_desconhecida`                      |
 
-| Variável             | Lambda  | O que é                                                             |
-| -------------------- | ------- | ------------------------------------------------------------------- |
-| `ESTADO_TABELA_NOME` | As duas | Tabela do DynamoDB com partição `empresaId` e ordenação `maquinaId` |
-| `ALERTAS_FILA_URL`   | Comando | Endereço da fila de alertas                                         |
+| Variável                | Lambda  | O que é                                                             |
+| ----------------------- | ------- | ------------------------------------------------------------------- |
+| `ESTADO_TABELA_NOME`    | As duas | Tabela do DynamoDB com partição `empresaId` e ordenação `maquinaId` |
+| `ALERTAS_FILA_URL`      | Comando | Endereço da fila de alertas                                         |
+| `HISTORICO_TABELA_NOME` | Comando | Tabela do histórico do chamado                                      |
 
-Permissões mínimas na tabela: comando usa `GetItem`, `PutItem` e `UpdateItem`; leitura usa só `GetItem`. O comando também precisa de `sqs:SendMessage` na fila.
+Permissões mínimas na tabela de estado: comando usa `GetItem`, `PutItem` e `UpdateItem`; leitura usa só `GetItem`. O comando também precisa de `PutItem` na tabela do histórico e de `sqs:SendMessage` na fila.
 
 Antes de enviar, o comando reserva o envio por 30 segundos no banco. Por isso, cliques simultâneos enviam um só alerta. **O tempo limite da Lambda de comando precisa ser menor que 30 segundos.** Cada reserva tem um identificador: só quem reservou libera, e uma gravação repetida por falha de rede não trava o próprio clique. Se o envio for interrompido, "simular falha" pode tentar de novo depois do prazo.
 
 A fila ainda pode entregar o mesmo alerta mais de uma vez, sempre com os mesmos identificadores. Quem recebe reconhece a repetição pelo `chamadoId`. Se alguém normalizar a máquina durante um envio em andamento, o alerta ainda pode chegar, e "simular falha" responde `estado_mudou`. Por isso, a spec propõe que o agente leia a vibração antes da primeira compra.
+
+## Histórico do chamado
+
+Abrir uma falha grava a etapa `alerta`, e normalizar grava `normalizacao`, no formato `evento-chamado`. O estado e a etapa entram na mesma transação: ou os dois são gravados, ou nenhum. Se o histórico estiver fora do ar, o comando dá erro, nada muda e dá para repetir. Se a rede cair e a resposta do banco se perder, o comando também dá erro, mas pode ter sido gravado. Repetir continua seguro.
+
+Dois comandos ao mesmo tempo podem disputar a mesma gravação. O sensor tenta de novo até três vezes, em menos de meio segundo. Se a disputa continuar, responde `estado_mudou`.
+
+A tabela tem partição `empresaId` e ordenação `ordem`, com `chamadoId#instante#eventoId`.
 
 ## De onde vem cada valor
 

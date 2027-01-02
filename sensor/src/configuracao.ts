@@ -6,6 +6,7 @@ export const INTERVALO_LEITURAS_MS = 5_000;
 export const DURACAO_MINIMA_FALHA_MS = 15_000;
 
 export const PRAZO_ENVIO_MS = 30_000;
+export const ESPERAS_DISPUTA_MS = [50, 100, 200];
 
 export const isNormal = (valor: number): boolean => valor <= LIMITE_NORMAL_MM_S;
 

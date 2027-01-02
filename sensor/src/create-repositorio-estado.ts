@@ -1,105 +1,161 @@
-import { type DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
-import { PRAZO_ENVIO_MS } from './configuracao.ts';
-import type { Alerta, EstadoFalha, EstadoMaquina, RepositorioEstado } from './tipos.ts';
+import { setTimeout as wait } from 'node:timers/promises';
+import {
+  type DynamoDBDocumentClient,
+  GetCommand,
+  TransactWriteCommand,
+  type TransactWriteCommandInput,
+  UpdateCommand,
+} from '@aws-sdk/lib-dynamodb';
+import { ESPERAS_DISPUTA_MS, PRAZO_ENVIO_MS } from './configuracao.ts';
+import type { Alerta, EstadoFalha, EstadoMaquina, EtapaChamado, LeitorEstado, RepositorioEstado } from './tipos.ts';
 
 const MESMO_CHAMADO = 'situacao = :falha AND alerta.chamadoId = :chamadoId';
 
+const MOTIVOS_ESPERADOS = ['None', 'ConditionalCheckFailed', 'TransactionConflict'];
+
+type Cliente = Pick<DynamoDBDocumentClient, 'send'>;
+
 const getChave = ({ empresaId, maquinaId }: Alerta) => ({ empresaId, maquinaId });
 
-async function applyCondicional<T>(gravacao: Promise<T>): Promise<T | null> {
+const getNome = (erro: unknown): string => (erro instanceof Error ? erro.name : '');
+
+function getMotivos(erro: unknown): string[] {
+  if (getNome(erro) !== 'TransactionCanceledException') return [];
+  const { CancellationReasons: motivos = [] } = erro as { CancellationReasons?: { Code?: string }[] };
+  return motivos.map(({ Code }) => Code ?? '');
+}
+
+function isRecusa(erro: unknown): boolean {
+  const motivos = getMotivos(erro);
+  const isTransacaoRecusada = motivos.includes('ConditionalCheckFailed') && motivos.every((motivo) => MOTIVOS_ESPERADOS.includes(motivo));
+  return getNome(erro) === 'ConditionalCheckFailedException' || isTransacaoRecusada;
+}
+
+function isDisputa(erro: unknown): boolean {
+  const motivos = getMotivos(erro);
+  const isTransacaoDisputada = motivos.includes('TransactionConflict') && motivos.every((motivo) => MOTIVOS_ESPERADOS.includes(motivo));
+  return getNome(erro) === 'TransactionConflictException' || isTransacaoDisputada;
+}
+
+async function applyGravacao(gravar: () => Promise<unknown>, esperas = ESPERAS_DISPUTA_MS): Promise<boolean> {
   try {
-    return await gravacao;
+    await gravar();
+    return true;
   } catch (erro) {
-    if (erro instanceof Error && erro.name === 'ConditionalCheckFailedException') return null;
+    if (isRecusa(erro)) return false;
+    const [espera, ...restantes] = esperas;
+    if (!isDisputa(erro) || espera === undefined) throw erro;
+    await wait(espera);
+    return applyGravacao(gravar, restantes);
+  }
+}
+
+async function applyOuRecusa(gravar: () => Promise<unknown>): Promise<boolean> {
+  try {
+    return await applyGravacao(gravar);
+  } catch (erro) {
+    if (isDisputa(erro)) return false;
     throw erro;
   }
 }
 
-export function createRepositorioEstado(cliente: Pick<DynamoDBDocumentClient, 'send'>, tabela: string): RepositorioEstado {
+const applyTransacao = (cliente: Cliente, gravacoes: TransactWriteCommandInput['TransactItems']): Promise<boolean> =>
+  applyOuRecusa(() => cliente.send(new TransactWriteCommand({ TransactItems: gravacoes })));
+
+const createGravacaoEtapa = (tabela: string, etapa: EtapaChamado) => ({
+  Put: {
+    TableName: tabela,
+    Item: { ...etapa, ordem: `${etapa.chamadoId}#${etapa.instante}#${etapa.eventoId}` },
+    ConditionExpression: 'attribute_not_exists(empresaId)',
+  },
+});
+
+export function createLeitorEstado(cliente: Cliente, tabela: string): LeitorEstado {
   return {
     async getEstado({ empresaId, maquinaId }) {
       const { Item } = await cliente.send(new GetCommand({ TableName: tabela, Key: { empresaId, maquinaId }, ConsistentRead: true }));
       return Item?.situacao === 'falha' ? toEstadoFalha(Item) : ({ situacao: 'normal' } satisfies EstadoMaquina);
     },
+  };
+}
 
-    async openFalha(alerta, { reservaId, instante }) {
-      const gravacao = cliente.send(
-        new PutCommand({
-          TableName: tabela,
-          Item: {
-            ...getChave(alerta),
-            situacao: 'falha',
-            alerta,
-            alertaEnviado: false,
-            envioReservadoAte: instante.getTime() + PRAZO_ENVIO_MS,
-            envioReservadoPor: reservaId,
+export function createRepositorioEstado(cliente: Cliente, tabelas: { estado: string; historico: string }): RepositorioEstado {
+  const tabela = tabelas.estado;
+  return {
+    ...createLeitorEstado(cliente, tabela),
+
+    openFalha: (alerta, { reservaId, instante }, etapa) =>
+      applyTransacao(cliente, [
+        {
+          Put: {
+            TableName: tabela,
+            Item: {
+              ...getChave(alerta),
+              situacao: 'falha',
+              alerta,
+              alertaEnviado: false,
+              envioReservadoAte: instante.getTime() + PRAZO_ENVIO_MS,
+              envioReservadoPor: reservaId,
+            },
+            ConditionExpression: 'attribute_not_exists(empresaId) OR situacao = :normal',
+            ExpressionAttributeValues: { ':normal': 'normal' },
           },
-          ConditionExpression: 'attribute_not_exists(empresaId) OR situacao = :normal',
-          ExpressionAttributeValues: { ':normal': 'normal' },
-        }),
-      );
-      return (await applyCondicional(gravacao)) !== null;
-    },
+        },
+        createGravacaoEtapa(tabelas.historico, etapa),
+      ]),
 
     async claimEnvio(alerta, { reservaId, instante }) {
-      const gravacao = cliente.send(
-        new UpdateCommand({
-          TableName: tabela,
-          Key: getChave(alerta),
-          UpdateExpression: 'SET envioReservadoAte = :prazo, envioReservadoPor = :reservaId',
-          ConditionExpression: `${MESMO_CHAMADO} AND alertaEnviado = :enviado AND (envioReservadoAte <= :agora OR envioReservadoPor = :reservaId)`,
-          ExpressionAttributeValues: {
-            ':prazo': instante.getTime() + PRAZO_ENVIO_MS,
-            ':agora': instante.getTime(),
-            ':reservaId': reservaId,
-            ':enviado': false,
-            ':falha': 'falha',
-            ':chamadoId': alerta.chamadoId,
-          },
-        }),
-      );
-      return (await applyCondicional(gravacao)) !== null;
+      const gravacao = new UpdateCommand({
+        TableName: tabela,
+        Key: getChave(alerta),
+        UpdateExpression: 'SET envioReservadoAte = :prazo, envioReservadoPor = :reservaId',
+        ConditionExpression: `${MESMO_CHAMADO} AND alertaEnviado = :enviado AND (envioReservadoAte <= :agora OR envioReservadoPor = :reservaId)`,
+        ExpressionAttributeValues: {
+          ':prazo': instante.getTime() + PRAZO_ENVIO_MS,
+          ':agora': instante.getTime(),
+          ':reservaId': reservaId,
+          ':enviado': false,
+          ':falha': 'falha',
+          ':chamadoId': alerta.chamadoId,
+        },
+      });
+      return applyOuRecusa(() => cliente.send(gravacao));
     },
 
     async releaseEnvio(alerta, { reservaId }) {
-      const gravacao = cliente.send(
-        new UpdateCommand({
-          TableName: tabela,
-          Key: getChave(alerta),
-          UpdateExpression: 'SET envioReservadoAte = :livre',
-          ConditionExpression: `${MESMO_CHAMADO} AND envioReservadoPor = :reservaId`,
-          ExpressionAttributeValues: { ':livre': 0, ':reservaId': reservaId, ':falha': 'falha', ':chamadoId': alerta.chamadoId },
-        }),
-      );
-      await applyCondicional(gravacao);
+      const gravacao = new UpdateCommand({
+        TableName: tabela,
+        Key: getChave(alerta),
+        UpdateExpression: 'SET envioReservadoAte = :livre',
+        ConditionExpression: `${MESMO_CHAMADO} AND envioReservadoPor = :reservaId`,
+        ExpressionAttributeValues: { ':livre': 0, ':reservaId': reservaId, ':falha': 'falha', ':chamadoId': alerta.chamadoId },
+      });
+      await applyGravacao(() => cliente.send(gravacao));
     },
 
     async confirmEnvio(alerta) {
-      const gravacao = cliente.send(
-        new UpdateCommand({
-          TableName: tabela,
-          Key: getChave(alerta),
-          UpdateExpression: 'SET alertaEnviado = :enviado',
-          ConditionExpression: MESMO_CHAMADO,
-          ExpressionAttributeValues: { ':enviado': true, ':falha': 'falha', ':chamadoId': alerta.chamadoId },
-        }),
-      );
-      return (await applyCondicional(gravacao)) !== null;
+      const gravacao = new UpdateCommand({
+        TableName: tabela,
+        Key: getChave(alerta),
+        UpdateExpression: 'SET alertaEnviado = :enviado',
+        ConditionExpression: MESMO_CHAMADO,
+        ExpressionAttributeValues: { ':enviado': true, ':falha': 'falha', ':chamadoId': alerta.chamadoId },
+      });
+      return applyGravacao(() => cliente.send(gravacao));
     },
 
-    async closeFalha(alerta) {
-      const gravacao = cliente.send(
-        new PutCommand({
-          TableName: tabela,
-          Item: { ...getChave(alerta), situacao: 'normal' },
-          ConditionExpression: MESMO_CHAMADO,
-          ExpressionAttributeValues: { ':falha': 'falha', ':chamadoId': alerta.chamadoId },
-          ReturnValues: 'ALL_OLD',
-        }),
-      );
-      const resposta = await applyCondicional(gravacao);
-      return resposta?.Attributes ? toEstadoFalha(resposta.Attributes) : null;
-    },
+    closeFalha: ({ alerta, alertaEnviado }, etapa) =>
+      applyTransacao(cliente, [
+        {
+          Put: {
+            TableName: tabela,
+            Item: { ...getChave(alerta), situacao: 'normal' },
+            ConditionExpression: `${MESMO_CHAMADO} AND alertaEnviado = :enviado`,
+            ExpressionAttributeValues: { ':falha': 'falha', ':chamadoId': alerta.chamadoId, ':enviado': alertaEnviado },
+          },
+        },
+        createGravacaoEtapa(tabelas.historico, etapa),
+      ]),
   };
 }
 
