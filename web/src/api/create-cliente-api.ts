@@ -11,6 +11,8 @@ import {
   isListaAprovacoes,
   isListaChamados,
   isListaFornecedores,
+  isListaMensagens,
+  isMensagemEnviada,
   isPainel,
   isResultadoComando,
   isResultadoDecisao,
@@ -58,12 +60,15 @@ export function createClienteApi({ apiUrl, getToken, fetch: buscar = fetch }: De
   const post = <T>(rota: string, isEsperado: Validador<T>, corpo: unknown = {}) =>
     send(rota, isEsperado, { corpo, prazoMs: PRAZO_ACAO_MS });
   const getRota = (aprovacaoId: string, acao: string) => `/aprovacoes/${encodeURIComponent(aprovacaoId)}/${acao}`;
+  const getRotaMensagens = (chamadoId: string) => `/chamados/${encodeURIComponent(chamadoId)}/mensagens`;
 
   return {
     getConta: () => get('/conta', isConta),
     getPainel: () => get('/painel', isPainel),
     listChamados: () => get('/chamados', isListaChamados),
     getChamado: (chamadoId) => get(`/chamados/${encodeURIComponent(chamadoId)}`, isChamado),
+    listMensagens: (chamadoId) => get(getRotaMensagens(chamadoId), isListaMensagens),
+    sendMensagem: (chamadoId, envio) => post(getRotaMensagens(chamadoId), isMensagemEnviada, envio),
     getDemonstracao: () => get('/demonstracao', isDemonstracao),
     changeCenario: (cenario) => post('/demonstracao/cenario', isCenario, { cenario }),
     runComando: (acao) => post('/demonstracao/maquina', isResultadoComando, { acao }),

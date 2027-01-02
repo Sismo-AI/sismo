@@ -28,6 +28,8 @@ test('o pedido da AWS passa pela api real: sem token é recusado, e só a tela c
     COGNITO_CLIENT_ID: 'cliente',
     CONTAS_TABELA_NOME: 'contas',
     SENSOR_LEITURA_FUNCAO_NOME: 'sensor-leitura',
+    CONVERSAS_TABELA_NOME: 'conversas',
+    CHAT_RESPOSTA_FUNCAO_NOME: 'chat-resposta',
     TELA_ORIGEM: ORIGEM,
     MAQUINAS: JSON.stringify(MAQUINAS),
   });

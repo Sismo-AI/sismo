@@ -150,6 +150,15 @@ export type ResultadoComando = {
   agenteAvisado?: boolean | null;
 };
 
+export type MensagemChat = {
+  mensagemId: string;
+  autorNome: string;
+  texto: string;
+  criadaEm: string;
+  estado: 'processando' | 'respondida' | 'falhou';
+  resposta?: string;
+};
+
 export type ErroApi = 'sessao_encerrada' | 'sem_acesso' | 'nao_encontrado' | 'recusado' | 'indisponivel';
 
 export type Resposta<T> = { dados: T } | { erro: ErroApi; mensagem?: string };
@@ -159,6 +168,8 @@ export type ClienteApi = {
   getPainel: () => Promise<Resposta<Painel>>;
   listChamados: () => Promise<Resposta<{ chamados: ChamadoDaLista[] }>>;
   getChamado: (chamadoId: string) => Promise<Resposta<Chamado>>;
+  listMensagens: (chamadoId: string) => Promise<Resposta<{ mensagens: MensagemChat[] }>>;
+  sendMensagem: (chamadoId: string, envio: Pick<MensagemChat, 'mensagemId' | 'texto'>) => Promise<Resposta<{ mensagem: MensagemChat }>>;
   getDemonstracao: () => Promise<Resposta<Demonstracao>>;
   changeCenario: (cenario: CenarioDemonstracao) => Promise<Resposta<{ cenario: CenarioDemonstracao }>>;
   runComando: (acao: AcaoSensor) => Promise<Resposta<ResultadoComando>>;

@@ -2,7 +2,15 @@ import type { Aprovacao, Autorizacao, ClienteApi, Fornecedor, Gastos, Resposta }
 
 type Compras = Omit<
   ClienteApi,
-  'getConta' | 'getPainel' | 'listChamados' | 'getChamado' | 'getDemonstracao' | 'changeCenario' | 'runComando'
+  | 'listMensagens'
+  | 'sendMensagem'
+  | 'getConta'
+  | 'getPainel'
+  | 'listChamados'
+  | 'getChamado'
+  | 'getDemonstracao'
+  | 'changeCenario'
+  | 'runComando'
 >;
 type Situacao = 'normal' | 'vazio' | 'fora';
 

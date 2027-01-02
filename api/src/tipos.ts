@@ -139,6 +139,39 @@ export type ServicoAgente = {
   continueChamado: (chamada: { tipo: 'retomada'; dados: AvisoRetomada }) => Promise<unknown>;
 };
 
+export type ChaveMensagem = { empresaId: string; chamadoId: string; mensagemId: string };
+
+export type MensagemGuardada = ChaveMensagem & {
+  maquinaId: string;
+  usuarioId: string;
+  autorNome: string;
+  texto: string;
+  criadaEm: string;
+  tentativaEm: string;
+  estado: 'processando' | 'respondida' | 'falhou';
+  resposta?: string;
+};
+
+export type PedidoResposta = ChaveMensagem & { tentativaEm: string };
+
+export type RepositorioConversa = {
+  listMensagens: (consulta: { empresaId: string; chamadoId: string }) => Promise<MensagemGuardada[]>;
+  getMensagem: (chave: ChaveMensagem) => Promise<MensagemGuardada | null>;
+  createMensagem: (mensagem: MensagemGuardada) => Promise<boolean>;
+  restartMensagem: (mensagem: MensagemGuardada, tentativaEm: string) => Promise<boolean>;
+  saveResposta: (chave: ChaveMensagem, resposta: string) => Promise<boolean>;
+  markFalhou: (pedido: PedidoResposta) => Promise<boolean>;
+};
+
+export type ServicoChat = { startResposta: (pedido: PedidoResposta) => Promise<unknown> };
+
+export type MensagemChat = ChaveMensagem & {
+  usuarioId: string;
+  maquinaId: string;
+  texto: string;
+  anteriores: { autor: 'usuario' | 'agente'; texto: string }[];
+};
+
 export type Registro = { evento: string } & Record<string, unknown>;
 
 export type Dependencias = {
@@ -150,6 +183,8 @@ export type Dependencias = {
   pagamentos: ServicoPagamentos;
   agente: ServicoAgente;
   vendedor: ServicoVendedor;
+  conversa: RepositorioConversa;
+  chat: ServicoChat;
   demonstracao: { maquinaId: string } | null;
   maquinas: MaquinaCadastrada[];
   origemDaTela: string;
@@ -157,6 +192,10 @@ export type Dependencias = {
   prazoCompraMs: number;
   getAgora: () => Date;
   writeRegistro: (registro: Registro) => void;
+};
+
+export type DependenciasChat = Pick<Dependencias, 'conversa' | 'prazoServicoMs' | 'writeRegistro'> & {
+  agente: { answerChat: (chamada: { tipo: 'chat'; dados: MensagemChat }) => Promise<unknown> };
 };
 
 export type Ambiente = {

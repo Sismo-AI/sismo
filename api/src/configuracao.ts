@@ -9,6 +9,8 @@ const VARIAVEIS = [
   'COGNITO_CLIENT_ID',
   'CONTAS_TABELA_NOME',
   'SENSOR_LEITURA_FUNCAO_NOME',
+  'CONVERSAS_TABELA_NOME',
+  'CHAT_RESPOSTA_FUNCAO_NOME',
   'TELA_ORIGEM',
   'MAQUINAS',
 ] as const;
@@ -25,6 +27,8 @@ export type Configuracao = {
   clientId: string;
   tabelaContas: string;
   funcaoLeitura: string;
+  tabelaConversas: string;
+  funcaoResposta: string;
   origemDaTela: string;
   maquinas: MaquinaCadastrada[];
   demonstracao: ConfiguracaoDemonstracao | null;
@@ -83,8 +87,21 @@ function readDemonstracao(read: Leitor, maquinas: MaquinaCadastrada[]): Configur
   return { maquinaId, funcaoComando: read('SENSOR_COMANDO_FUNCAO_NOME'), funcaoCenario: read('VENDEDOR_CENARIO_FUNCAO_NOME') };
 }
 
-export function readConfiguracao(ambiente: Record<string, string | undefined>): Configuracao {
-  const read: Leitor = (nome) => ambiente[nome]?.trim() ?? '';
+type VariaveisDeAmbiente = Record<string, string | undefined>;
+
+const createLeitor =
+  (ambiente: VariaveisDeAmbiente): Leitor =>
+  (nome) =>
+    ambiente[nome]?.trim() ?? '';
+
+export function readConfiguracaoChat(ambiente: VariaveisDeAmbiente): Pick<Configuracao, 'tabelaConversas'> {
+  const read = createLeitor(ambiente);
+  requireVariaveis(['CONVERSAS_TABELA_NOME'], read);
+  return { tabelaConversas: read('CONVERSAS_TABELA_NOME') };
+}
+
+export function readConfiguracao(ambiente: VariaveisDeAmbiente): Configuracao {
+  const read = createLeitor(ambiente);
   requireVariaveis(VARIAVEIS, read);
   const maquinas = readMaquinas(read('MAQUINAS'));
   return {
@@ -92,6 +109,8 @@ export function readConfiguracao(ambiente: Record<string, string | undefined>): 
     clientId: read('COGNITO_CLIENT_ID'),
     tabelaContas: read('CONTAS_TABELA_NOME'),
     funcaoLeitura: read('SENSOR_LEITURA_FUNCAO_NOME'),
+    tabelaConversas: read('CONVERSAS_TABELA_NOME'),
+    funcaoResposta: read('CHAT_RESPOSTA_FUNCAO_NOME'),
     origemDaTela: readOrigem(read('TELA_ORIGEM')),
     maquinas,
     demonstracao: readDemonstracao(read, maquinas),
