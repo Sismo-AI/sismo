@@ -60,11 +60,11 @@ A carteira usa `ECC_SECG_P256K1`, e os mandatos usam `ECC_NIST_P256` (ADR 0004).
 - **Histórico:** a ordenação da tabela se chama `ordem` e leva `chamadoId#instante#eventoId`. O comando do sensor já recebe a tabela e a permissão de gravar, sem ler.
 - **Pacotes em Python:** as bibliotecas precisam ser baixadas para Linux ARM, mesmo com a montagem no Windows. O `agent/build.py` do desafio 2 já faz isso.
 - **Fila:** o leitor dura até 5 minutos, e a mensagem fica escondida por 6. A sessão do agente usa o `chamadoId` e tem duração menor que a do leitor, para reduzir o risco de o mesmo alerta rodar em paralelo.
-- **Amplify:** o CDK cria o aplicativo sem ligar ao GitHub. No `publicar.yml`, um script em Node envia o zip da tela com `CreateDeployment` e `StartDeployment`.
+- **Amplify:** o CDK cria o aplicativo sem ligar ao GitHub. No `publicar.yml`, um script em Node envia o zip da tela com `CreateDeployment` e `StartDeployment`. O papel `sismo-envio-tela` só faz isso, nesta branch do aplicativo, e só o papel do GitHub pode usá-lo.
 - **Tela e `api` em endereços diferentes:** o API Gateway libera CORS só para o endereço do Amplify e responde ao `OPTIONS` sem login. Assim, até a recusa por login vencido deve chegar à tela com o CORS certo, o que o roteiro do `infra/README.md` confere. Método ou cabeçalho novo na `api` também muda `infra/lib/api-stack.ts`.
 - **Vendedor:** duas funções usam o mesmo código. A do endereço público não troca o cenário, e a que troca só é chamada pela `api` e só grava esse item. Usa um facilitador só, o da PayAI, porque o da x402.org ficou sem saldo para o gás no desafio 2. Com um segundo, as tentativas de 10 segundos passam do limite de 30 do API Gateway, e seria preciso baixar `X402_FACILITADOR_TIMEOUT_MS`. Medir a compra na AWS, porque conferir e liquidar podem levar 20 segundos, e a `api` espera 15. No passo 5, os endereços recebedores vão para um arquivo só, usado também por `pagamentos`.
 - **Avisos:** a função espera o remetente do SES.
-- **Falta no passo 8:** enviar a página ao Amplify pelo `publicar.yml`, o que muda a stack `sismo-publicacao`, e dar à `api` a leitura do histórico quando o código dela ler a tabela.
+- **Falta no passo 8:** dar à `api` a leitura do histórico quando o código dela ler a tabela.
 - **Empresa no token:** um atributo do Cognito não pode ser removido depois de criado. Combinar o nome com a frente 6 antes do passo 4.
 
 ## Se o prazo apertar
