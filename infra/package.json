@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "instalar-servicos": "npm ci --ignore-scripts --prefix ../api && npm ci --ignore-scripts --prefix ../vendedor",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",

@@ -39,7 +39,7 @@ test('o comando grava o estado e a etapa, envia o alerta e nada mais', () => {
   assert.deepEqual(estado?.acoes, ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']);
   assert.match(estado?.recurso ?? '', /"Estado/);
   assert.deepEqual(historico?.acoes, ['dynamodb:PutItem']);
-  assert.match(historico?.recurso ?? '', /sismo-historico:.*Historico/);
+  assert.match(historico?.recurso ?? '', /sismo-historico:ExportsOutputFnGetAttHistorico[0-9A-F]{8}Arn/);
   assert.deepEqual(fila?.acoes, ['sqs:SendMessage']);
   assert.match(fila?.recurso ?? '', /Alertas/);
   assert.doesNotMatch(fila?.recurso ?? '', /AlertasComFalha/);

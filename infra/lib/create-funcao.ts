@@ -11,6 +11,7 @@ export interface DefinicaoFuncao {
   entrada: string;
   descricao: string;
   duracaoMaxima: Duration;
+  validadeDaChamada?: Duration;
   ambiente: Record<string, string>;
   permissoes: PolicyStatement[];
 }
@@ -37,6 +38,7 @@ export function createFuncao(scope: Construct, id: string, definicao: DefinicaoF
     environment: definicao.ambiente,
     logGroup: registros,
     role: papel,
+    ...(definicao.validadeDaChamada && { retryAttempts: 0, maxEventAge: definicao.validadeDaChamada }),
   });
   Validations.of(funcao).acknowledge({
     id: 'AwsSolutions-L1',
