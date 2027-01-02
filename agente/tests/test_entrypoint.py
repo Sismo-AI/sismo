@@ -1,7 +1,7 @@
-import asyncio
+import time
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from starlette.testclient import TestClient
@@ -213,7 +213,11 @@ def test_invocations_alerta_chat_e_retomada_background() -> None:
         assert res_retomada.status_code == 202
         assert res_retomada.json() == {"aceito": True}
 
-    asyncio.run(asyncio.sleep(0))
+    limite = time.monotonic() + 2.0
+    while time.monotonic() < limite and not any(
+        evento["eventoId"] == "cha-0001:retomada:norm:1" for evento in historico.eventos
+    ):
+        time.sleep(0.01)
     assert any(evento["eventoId"] == "cha-0001:retomada:norm:1" for evento in historico.eventos)
 
 
@@ -230,3 +234,101 @@ def test_config_resolve_manual_outro_cwd_e_bloqueia_traversal(
     monkeypatch.setenv("MANUAL_CAMINHO_LOCAL", "../../etc/passwd")
     with pytest.raises(ValueError):
         load_config_agente()
+
+    monkeypatch.setenv("MANUAL_CAMINHO_LOCAL", "/etc/passwd")
+    with pytest.raises(ValueError):
+        load_config_agente()
+
+
+@pytest.mark.parametrize("valor", ["nan", "inf", "-inf", "0.0", "1.5"])
+def test_config_rejeita_confianca_invalida(valor: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RAG_CONFIANCA_MINIMA", valor)
+    with pytest.raises(ValueError):
+        load_config_agente()
+
+
+@pytest.mark.parametrize("valor", ["0", "65536", "abc"])
+def test_config_rejeita_porta_invalida(valor: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PORT", valor)
+    with pytest.raises(ValueError):
+        load_config_agente()
+
+
+def test_repositorio_manual_com_limiar_repassa_confianca() -> None:
+    from sismo_agente.entrypoint import _RepositorioManualComLimiar
+
+    capturado: list[float] = []
+
+    class _ManualEspiao:
+        def search_manual(
+            self,
+            maquina_id: str,
+            consulta: str,
+            confianca_minima: float = 0.65,
+        ) -> ResultadoConsultaManual:
+            capturado.append(confianca_minima)
+            return ResultadoConsultaManual(
+                encontrado=False,
+                confiavel=False,
+                trecho=None,
+                motivo_incerteza="espiao",
+            )
+
+    adaptador = _RepositorioManualComLimiar(_ManualEspiao(), 0.85)
+    adaptador.search_manual("maq-m204", "rolamento")
+    assert capturado == [0.85]
+
+
+def test_invocations_erro_inesperado_nao_vaza_traceback() -> None:
+    class _OrqQuebra:
+        def process_alerta(self, alerta: dict[str, Any]) -> Any:
+            raise RuntimeError("segredo-interno")
+
+        def process_chat(self, mensagem: dict[str, Any]) -> dict[str, str]:
+            raise RuntimeError("segredo-interno")
+
+        def process_retomada(self, retomada: dict[str, Any]) -> Any:
+            raise RuntimeError("segredo-interno")
+
+    app = create_app(orquestrador=cast(OrquestradorChamados, _OrqQuebra()))
+    with TestClient(app) as client:
+        res_alerta = client.post(
+            "/invocations",
+            json={
+                "tipo": "alerta",
+                "dados": {
+                    "alertaId": "ale-0001",
+                    "chamadoId": "cha-0001",
+                    "empresaId": "emp-fabrica-01",
+                    "maquinaId": "maq-m204",
+                    "detectadoEm": "2026-12-30T11:55:00Z",
+                    "medida": {
+                        "grandeza": "vibracao_rms_mm_s",
+                        "valor": 8.4,
+                        "limiteNormal": 4.5,
+                    },
+                },
+            },
+        )
+        assert res_alerta.status_code == 500
+        assert "segredo-interno" not in res_alerta.text
+        assert "Traceback" not in res_alerta.text
+
+        res_chat = client.post(
+            "/invocations",
+            json={
+                "tipo": "chat",
+                "dados": {
+                    "mensagemId": "msg-0001",
+                    "empresaId": "emp-fabrica-01",
+                    "usuarioId": "usr-001",
+                    "maquinaId": "maq-m204",
+                    "chamadoId": "cha-0001",
+                    "texto": "ola",
+                    "anteriores": [],
+                },
+            },
+        )
+        assert res_chat.status_code == 500
+        assert "segredo-interno" not in res_chat.text
+        assert "Traceback" not in res_chat.text

@@ -24,24 +24,41 @@ from sismo_agente.manual.repositorio_manual import RepositorioManual
 from sismo_agente.orquestrador.agente_strands import RedatorStrandsBedrock
 from sismo_agente.orquestrador.fluxo_chamado import OrquestradorChamados
 from sismo_agente.orquestrador.repositorio_estado import RepositorioEstadoDynamoDb
+from sismo_agente.tipos import ResultadoConsultaManual
 
 logger = logging.getLogger("sismo_agente.entrypoint")
 
 
+class _RepositorioManualComLimiar:
+    def __init__(self, interno: RepositorioManual, confianca_minima: float) -> None:
+        self._interno = interno
+        self._confianca_minima = confianca_minima
+
+    def search_manual(
+        self,
+        maquina_id: str,
+        consulta: str,
+        confianca_minima: float = 0.65,
+    ) -> ResultadoConsultaManual:
+        del confianca_minima
+        return self._interno.search_manual(maquina_id, consulta, confianca_minima=self._confianca_minima)
+
+
 def build_orquestrador_padrao(config: ConfigAgente) -> OrquestradorChamados:
     manual_local = RagLocalPaginado(caminho_manual=config.manual_caminho_local)
-    repositorio_manual: RepositorioManual = manual_local
+    repositorio_manual: RepositorioManual = _RepositorioManualComLimiar(manual_local, config.rag_confianca_minima)
     fallback_manual: RepositorioManual | None = None
     if config.bedrock_knowledge_base_id is not None:
         cliente_bedrock = boto3.client("bedrock-agent-runtime", region_name=config.aws_region)
         adaptador_bedrock = AdaptadorBoto3BedrockRuntime(cliente_bedrock)
-        repositorio_manual = RagBedrockKnowledgeBase(
+        rag_bedrock = RagBedrockKnowledgeBase(
             knowledge_base_id=config.bedrock_knowledge_base_id,
             cliente=adaptador_bedrock,
             fallback_local=manual_local,
             regiao_aws=config.aws_region,
         )
-        fallback_manual = manual_local
+        repositorio_manual = _RepositorioManualComLimiar(rag_bedrock, config.rag_confianca_minima)
+        fallback_manual = _RepositorioManualComLimiar(manual_local, config.rag_confianca_minima)
 
     cliente_lambda = boto3.client("lambda", region_name=config.aws_region)
     cliente_dynamodb = boto3.client("dynamodb", region_name=config.aws_region)

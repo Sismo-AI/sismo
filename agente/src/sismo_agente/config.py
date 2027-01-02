@@ -25,6 +25,8 @@ class ConfigAgente:
 
 
 def _resolve_caminho_manual(valor_env: str | None) -> Path:
+    base_dir = Path("/app") if Path("/app/dados").exists() else DIR_RAIZ_AGENTE
+    base_resolvida = base_dir.resolve()
     base_padrao = (
         CAMINHO_MANUAL_CONTAINER
         if CAMINHO_MANUAL_CONTAINER.exists()
@@ -35,11 +37,7 @@ def _resolve_caminho_manual(valor_env: str | None) -> Path:
     candidato = Path(valor_env.strip())
     if ".." in candidato.parts:
         raise ValueError("MANUAL_CAMINHO_LOCAL não pode conter navegação de diretório ('..').")
-    if candidato.is_absolute():
-        return candidato.resolve()
-    base_dir = Path("/app") if Path("/app/dados").exists() else DIR_RAIZ_AGENTE
-    resolvido = (base_dir / candidato).resolve()
-    base_resolvida = base_dir.resolve()
+    resolvido = candidato.resolve() if candidato.is_absolute() else (base_dir / candidato).resolve()
     if not resolvido.is_relative_to(base_resolvida):
         raise ValueError("MANUAL_CAMINHO_LOCAL deve permanecer dentro do diretório do aplicativo.")
     return resolvido
