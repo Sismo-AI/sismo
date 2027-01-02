@@ -49,11 +49,11 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 - [ ] Quatro leituras seguidas acima do limite, cobrindo 15 segundos ou mais, geram um alerta.
 - [ ] Três leituras altas, uma leitura normal no meio ou um intervalo maior que 5 segundos não geram alerta.
 - [ ] "Simular falha" gera as quatro leituras e o alerta na mesma chamada.
-- [ ] Repetir "simular falha", mesmo com dois cliques ao mesmo tempo, não abre outro chamado.
+- [ ] Repetir "simular falha", mesmo com dois cliques ao mesmo tempo, não abre outro chamado nem envia outro alerta.
 - [ ] Depois de "normalizar", a leitura é de 2,1 mm/s, e uma nova falha abre outro chamado.
 - [ ] Repetir "normalizar" não causa erro.
 - [ ] Se o envio à fila falhar, repetir "simular falha" envia o mesmo alerta, com os mesmos identificadores.
-- [ ] Se o alerta ainda não foi enviado, "normalizar" o descarta e registra o descarte. O alerta antigo não é enviado depois, para o agente não comprar com a máquina já normal.
+- [ ] Se o alerta ainda não foi enviado, "normalizar" o descarta e registra o descarte. O alerta antigo não é reenviado depois, para o agente não comprar com a máquina já normal. Se o envio já estiver em andamento, ele ainda pode chegar à fila, e isso fica registrado.
 - [ ] O fim atrasado de um envio antigo não marca como enviado o alerta de uma falha mais nova.
 - [ ] Comando fora do formato, máquina desconhecida ou máquina de outra empresa é recusado, sem mudar o estado.
 - [ ] A leitura de máquina desconhecida ou de outra empresa é recusada.
@@ -69,7 +69,9 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 - O estado da máquina fica gravado antes do envio do alerta. A gravação tem condição, para dois cliques juntos não criarem dois chamados.
 - Comando e leitura são funções separadas. Só a `api` chama a de comando. A `api` e o `agente` chamam a de leitura. Assim, o agente não consegue confirmar o próprio reparo.
 - A leitura exige empresa e máquina, preenchidas pelo código de quem chama. A máquina da demonstração e a empresa dona dela ficam em uma lista na configuração do pacote.
+- O envio é reservado por 30 segundos no estado da máquina, com condição. Só quem reserva envia, e só quem reservou libera. Cada reserva tem um identificador, para uma gravação repetida por falha de rede não travar o próprio clique. O tempo limite da Lambda de comando precisa ser menor que esses 30 segundos. Se o envio for interrompido, outro clique pode retomá-lo depois do prazo.
 - A fila pode entregar o mesmo alerta mais de uma vez, com os mesmos identificadores. A chave da compra em `pagamentos` impede a segunda cobrança. Evitar a segunda investigação cabe a quem recebe.
+- As respostas do comando seguem `resultado-comando`, e a leitura recebe `consulta-maquina`, os dois de `contratos/`. Um clique que encontra outro envio em andamento recebe `estado_mudou`.
 - O sensor não compra, não consulta o mandato e não acessa a carteira.
 - A fila de alertas é da frente 2, e o sensor recebe o endereço dela por configuração.
 
@@ -85,14 +87,12 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 | Ponto | Quem decide | Efeito |
 |---|---|---|
 | Usar o IoT Core | Responsável da frente 3 | A detecção e os formatos ficam iguais. Se chegar uma leitura por mensagem, será preciso guardar a sequência e tratar atraso e ordem. A escolha vira um ADR |
-| Entrada da leitura em `contratos/README.md`, que hoje traz só `maquinaId` | Tarefa #46, com as frentes 4 e 6 | Acrescentar `empresaId` |
-| Resposta do comando, hoje sem formato | Tarefa #46, com a frente 6 | A `api` precisa distinguir sucesso, recusa e falha no envio |
 | Alerta repetido na fila | Frentes 2 e 4 | Reconhecer o mesmo `chamadoId` para não investigar duas vezes |
-| Alerta que chega com a máquina já normal, por atraso na fila | Frente 4 | Proposta: o agente lê a vibração antes da primeira compra e não compra se ela estiver normal |
+| Alerta que chega com a máquina já normal, por atraso na fila ou envio em andamento | Frente 4 | Proposta: o agente lê a vibração antes da primeira compra e não compra se ela estiver normal |
 | "Normalizar" e simular de novo com um chamado em andamento | Frentes 4 e 6 | São dois chamados, e a chave `chamadoId:tipo` não impede comprar a mesma peça em cada um. Falta definir se o chamado anterior é encerrado antes de o novo comprar |
 | Momento em que o agente relê a vibração | Frentes 4 e 6 | A máquina só normaliza pelo botão, depois da contratação do técnico |
-| Lista de leituras da última hora | Tarefa #46 | Entra depois que o formato existir |
-| Etapas do sensor no histórico | Tarefa #35 e ADR 0011 | Entra depois que o formato mudar |
+| Lista de leituras da última hora | Próxima tarefa da frente | O formato `lista-leituras` já existe em `contratos/` |
+| Etapas do sensor no histórico | Próxima tarefa da frente e ADR 0011 | O formato `evento-chamado` já foi atualizado |
 
 ## Fora de escopo
 

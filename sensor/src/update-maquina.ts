@@ -7,7 +7,7 @@ export function registerLeituras(estado: EstadoMaquina, leituras: Leitura[], ide
   const leitura = detectFalha(leituras);
   if (!leitura) return { estado, alertaNovo: null };
   const alerta = createAlerta(leitura, identificadores);
-  return { estado: { situacao: 'falha', alerta }, alertaNovo: alerta };
+  return { estado: { situacao: 'falha', alerta, alertaEnviado: false }, alertaNovo: alerta };
 }
 
 export const normalizeMaquina = (): EstadoMaquina => ({ situacao: 'normal' });

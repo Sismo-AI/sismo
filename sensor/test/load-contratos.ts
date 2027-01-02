@@ -16,3 +16,6 @@ export function createValidador() {
     return validar(dado) as boolean;
   };
 }
+
+export const listExemplos = (nome: string) =>
+  readdirSync(new URL(`exemplos/${nome}/`, raiz)).map((arquivo) => ({ arquivo, dado: readContrato(`exemplos/${nome}/${arquivo}`) }));
