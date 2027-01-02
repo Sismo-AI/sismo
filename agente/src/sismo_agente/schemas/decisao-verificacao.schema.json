@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/decisao-verificacao.schema.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decisao", "motivo", "autorizacaoId", "orcamentoTotalCentavos", "mandatoFechado"],
+      "properties": {
+        "decisao": {
+          "const": "autorizada"
+        },
+        "motivo": {
+          "enum": ["dentro_do_limite", "aprovada_pelo_usuario"]
+        },
+        "autorizacaoId": {
+          "$ref": "comum.schema.json#/$defs/autorizacaoId"
+        },
+        "orcamentoTotalCentavos": {
+          "$ref": "comum.schema.json#/$defs/centavos"
+        },
+        "mandatoFechado": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decisao", "motivo", "autorizacaoId", "aprovacaoId", "expiraEm"],
+      "properties": {
+        "decisao": {
+          "const": "precisa_aprovacao"
+        },
+        "motivo": {
+          "$ref": "comum.schema.json#/$defs/motivoAprovacao"
+        },
+        "autorizacaoId": {
+          "$ref": "comum.schema.json#/$defs/autorizacaoId"
+        },
+        "aprovacaoId": {
+          "$ref": "comum.schema.json#/$defs/aprovacaoId"
+        },
+        "expiraEm": {
+          "$ref": "comum.schema.json#/$defs/instante"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decisao", "motivo"],
+      "properties": {
+        "decisao": {
+          "const": "negada"
+        },
+        "motivo": {
+          "$ref": "comum.schema.json#/$defs/motivoNegada"
+        },
+        "autorizacaoId": {
+          "$ref": "comum.schema.json#/$defs/autorizacaoId"
+        }
+      }
+    }
+  ]
+}

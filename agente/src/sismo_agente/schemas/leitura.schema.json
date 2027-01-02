@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/leitura.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresaId", "maquinaId", "medidoEm", "medida", "normal"],
+  "properties": {
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "maquinaId": {
+      "$ref": "comum.schema.json#/$defs/maquinaId"
+    },
+    "medidoEm": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    },
+    "medida": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grandeza", "valor", "limiteNormal"],
+      "properties": {
+        "grandeza": {
+          "enum": ["vibracao_rms_mm_s"]
+        },
+        "valor": {
+          "type": "number",
+          "minimum": 0
+        },
+        "limiteNormal": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "normal": {
+      "type": "boolean"
+    }
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/mensagem-chat.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mensagemId", "empresaId", "usuarioId", "maquinaId", "chamadoId", "texto", "anteriores"],
+  "properties": {
+    "mensagemId": {
+      "$ref": "comum.schema.json#/$defs/mensagemId"
+    },
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "usuarioId": {
+      "$ref": "comum.schema.json#/$defs/usuarioId"
+    },
+    "maquinaId": {
+      "$ref": "comum.schema.json#/$defs/maquinaId"
+    },
+    "chamadoId": {
+      "$ref": "comum.schema.json#/$defs/chamadoId"
+    },
+    "texto": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "\\S"
+    },
+    "anteriores": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["autor", "texto"],
+        "properties": {
+          "autor": {
+            "enum": ["usuario", "agente"]
+          },
+          "texto": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "pattern": "\\S"
+          }
+        },
+        "if": {
+          "properties": {
+            "autor": {
+              "const": "usuario"
+            }
+          },
+          "required": ["autor"]
+        },
+        "then": {
+          "properties": {
+            "texto": {
+              "maxLength": 500
+            }
+          }
+        }
+      }
+    }
+  }
+}

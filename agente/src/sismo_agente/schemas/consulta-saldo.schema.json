@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/consulta-saldo.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresaId", "autorizacaoId"],
+  "properties": {
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "autorizacaoId": {
+      "$ref": "comum.schema.json#/$defs/autorizacaoId"
+    }
+  }
+}

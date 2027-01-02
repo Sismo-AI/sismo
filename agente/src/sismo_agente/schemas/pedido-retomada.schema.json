@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/pedido-retomada.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresaId", "aprovacaoId"],
+  "properties": {
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "aprovacaoId": {
+      "$ref": "comum.schema.json#/$defs/aprovacaoId"
+    }
+  }
+}
