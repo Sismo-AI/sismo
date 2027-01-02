@@ -31,7 +31,7 @@ test('ignora a região configurada no computador e usa só us-east-1', () => {
     const { app } = createAplicacao(CONTA_FICTICIA);
     assert.deepEqual(
       app.synth().stacks.map((stack) => stack.environment.region),
-      ['us-east-1'],
+      ['us-east-1', 'us-east-1', 'us-east-1'],
     );
   } finally {
     if (anterior === undefined) delete process.env.CDK_DEFAULT_REGION;

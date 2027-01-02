@@ -10,7 +10,7 @@ Ordem de construção. Cada passo é uma tarefa e um PR. Os passos que mudam `in
 | 4 | Acesso: Cognito com a empresa no token | `infra/`, `.github/dependabot.yml` | 1 e tipo de login com a frente 6 |
 | 5 | Pagamento: chaves, tabelas e funções de `mandatos` e `pagamentos` | `infra/`, `.github/workflows/pr.yml` | 1, #30 e pacotes da frente 1 |
 | 6 | Vendedor: função, endereço público e tabela de entregas | `infra/`, `.github/workflows/pr.yml` | 1 e #22 |
-| 7 | Sensor: função, estado e envio à fila | `infra/`, `.github/workflows/pr.yml` | 1 e frente 3 |
+| 7 | Sensor: comando, leitura, estado e envio à fila | `infra/`, `specs/02-infraestrutura/plan.md` | 1, 2 e #59 |
 | 8 | Tela e `api`: rotas, tabelas, avisos, chat e Amplify | `infra/`, `.github/workflows/pr.yml`, `.github/workflows/publicar.yml` | 2, 3, 4 e frente 6 |
 | 9 | Agente: AgentCore, leitor da fila e manual | `infra/`, `.github/workflows/pr.yml` | 5, 6, 7 e #26 |
 | 10 | Observabilidade do agente (#44) | `docs/evidencias/observabilidade.md`, ADR 0002 | 9 |
@@ -43,7 +43,8 @@ Do repositório `FilipeAndrade404/agentic-payments-x402`, sem os comentários e 
 | `agente` | Usar o Haiku 4.5 e o manual; pedir compra em `pagamentos`; ler o sensor; acrescentar ao histórico | Usar chaves; chamar `mandatos`; retomar compra; ler autorizações e compras |
 | `pagamentos` | Assinar com a carteira; gravar compras; conferir a autorização; pedir a verificação em `mandatos`; acrescentar ao histórico | Criar autorização ou aprovar |
 | `mandatos` | Assinar com as duas chaves dos mandatos; gravar autorizações e aprovações; acrescentar ao histórico | Usar a carteira |
-| `sensor` | Gravar leituras; enviar à fila; acrescentar ao histórico | Comprar |
+| `sensor`, comando | Ler e gravar o estado da máquina; enviar à fila; acrescentar ao histórico. Só a `api` chama | Comprar |
+| `sensor`, leitura | Ler o estado da máquina. A `api` e o `agente` chamam | Mudar o estado; enviar à fila |
 | `vendedor` | Gravar entregas | Acessar dados da fábrica |
 
 A carteira usa `ECC_SECG_P256K1`, e os mandatos usam `ECC_NIST_P256` (ADR 0004). A política de cada chave nega a assinatura a qualquer outro papel.
@@ -53,7 +54,10 @@ A carteira usa `ECC_SECG_P256K1`, e os mandatos usam `ECC_NIST_P256` (ADR 0004).
 - **Confiança no GitHub:** a AWS confere o repositório e o ambiente `producao`. Repositórios criados depois de 15/07/2026, como este, têm os números da organização e do repositório nessa identificação. Conferir o valor real no primeiro uso, porque a [documentação do GitHub](https://docs.github.com/en/actions/reference/security/oidc) só mostra o exemplo com branch.
 - **Só o job que publica** recebe `id-token: write`. Ele roda no merge da `main`, nunca em `pull_request`, e uma publicação espera a outra terminar.
 - **Conta já usada:** a AWS aceita uma única configuração do GitHub por conta. Conferir se ela já existe antes de criar.
-- **Montagem no PR:** o job `infra` roda só `npm run synth`. A partir do passo 5, ele e o `publicar.yml` precisam montar antes os pacotes que o CDK envia. Os testes de `infra/` usam pacotes de exemplo.
+- **Montagem no PR:** o job `infra` roda só `npm run synth`. Quando houver pacote em Python, ele e o `publicar.yml` precisam montá-lo antes. Os testes de `infra/` montam o código real dos serviços em TypeScript: mudar o arquivo de entrada ou uma variável de ambiente de um serviço exige mudar `infra/` junto.
+- **Pacotes em TypeScript:** o CDK junta o código de cada função em um arquivo com o esbuild, a partir da pasta do serviço. O SDK da AWS vem da própria Lambda, então não é preciso instalar as dependências do serviço antes. Se um serviço usar outra biblioteca, o workflow precisa instalá-la. Antes do passo 5, decidir se `pagamentos` leva o SDK no pacote, para rodar a mesma versão que foi testada.
+- **Memória das funções:** 512 MB, porque a `api` espera o sensor por 2,5 segundos, contando a primeira chamada. Medir essa chamada na prova na AWS.
+- **Histórico:** a ordenação da tabela se chama `ordem` e leva `chamadoId#instante#eventoId`. O comando do sensor já recebe a tabela e a permissão de gravar, sem ler.
 - **Pacotes em Python:** as bibliotecas precisam ser baixadas para Linux ARM, mesmo com a montagem no Windows. O `agent/build.py` do desafio 2 já faz isso.
 - **Fila:** o leitor dura até 5 minutos, e a mensagem fica escondida por 6. A sessão do agente usa o `chamadoId` e tem duração menor que a do leitor, para reduzir o risco de o mesmo alerta rodar em paralelo.
 - **Amplify:** o CDK cria o aplicativo sem ligar ao GitHub. No `publicar.yml`, um script em Node envia o zip da tela com `CreateDeployment` e `StartDeployment`.
