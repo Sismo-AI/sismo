@@ -43,6 +43,7 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
     contas: {
       getConta: async ({ empresaId, usuarioId }) =>
         contas.find((conta) => conta.empresaId === empresaId && conta.usuarioId === usuarioId) ?? null,
+      listContas: async (empresaId) => contas.filter((conta) => conta.empresaId === empresaId),
     },
     sensor: {
       readLeitura: async (pedido) => {

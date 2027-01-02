@@ -101,3 +101,15 @@ test('sair volta para o login', async () => {
   expect(await screen.findByLabelText('E-mail')).toBeTruthy();
   await expectAcessivel(container);
 });
+
+test.each([
+  ['/chamados/cha-1042', 'Motor M-204'],
+  ['/aprovacoes', 'Aprovações'],
+])('o link do e-mail para %s abre a tela certa depois do login', async (rota, titulo) => {
+  history.replaceState(null, '', rota);
+  render(<App {...createServicos('alerta')} />);
+  await entrar('ana@fabrica.exemplo');
+  expect(await screen.findByRole('heading', { level: 1, name: titulo })).toBeTruthy();
+  expect(location.pathname).toBe(rota);
+  history.replaceState(null, '', '/');
+});
