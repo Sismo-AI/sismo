@@ -41,22 +41,23 @@ O mandato leva em `risk_data` a autorização, a empresa, a máquina e o usuári
 
 O `ap2` `v0.2.0` exige versões exatas com falhas conhecidas: `cryptography` 46.0.5 (três de gravidade alta), `jwcrypto` 1.5.6 e `pytest` 9.0.2. Por isso, `override-dependencies`, no `pyproject.toml`, troca as três por versões corrigidas. Os testes de assinatura e verificação rodam com elas.
 
-Ao atualizar o `cryptography` ou o `jwcrypto`, mude a versão em `dependencies` e em `override-dependencies`: o override é o que vale. Quando o `ap2` aceitar versões corrigidas, remova o override.
+Ao atualizar o `cryptography` ou o `jwcrypto`, mude a versão em `dependencies` e em `override-dependencies`: o override é o que vale, e um teste acusa a diferença. Quando o `ap2` aceitar versões corrigidas, remova o override.
 
 ### Empacotar para a AWS
 
-O override só vale dentro deste projeto do `uv` e não vai nos metadados do pacote. Instale a partir do `uv.lock`, sem resolver as dependências de novo. Para uma Lambda em Python 3.13 e x86_64:
+O override só vale dentro deste projeto do `uv` e não vai nos metadados do pacote. Instale a partir do `uv.lock`, sem resolver as dependências de novo. Para uma Lambda em Python 3.13 e ARM, a arquitetura das funções da `infra`:
 
 ```bash
-uv export --locked --no-dev --no-emit-project --prune pytest --prune py -o requirements.txt
-uv pip install --no-deps -r requirements.txt --target pacote --python-platform x86_64-manylinux_2_28 --python-version 3.13
-cp -r src/sismo_mandatos pacote/
+mkdir -p dist-lambda/pacote
+uv export --locked --no-dev --no-emit-project --prune pytest --prune py -q -o dist-lambda/requirements.txt
+uv pip install --no-deps -r dist-lambda/requirements.txt --target dist-lambda/pacote --python-platform aarch64-manylinux_2_28 --python-version 3.13
+cp -r src/sismo_mandatos dist-lambda/pacote/
 ```
 
-- `--no-deps` é obrigatório: sem ele, as versões exigidas pelo `ap2` conflitam com as nossas, e a instalação falha.
+- `--no-deps` é obrigatório. Sem ele, a instalação traz o `pytest` de volta ou, fora desta pasta, falha porque as versões exigidas pelo `ap2` conflitam com as nossas.
 - `--prune` tira o `pytest` e o `py`, que o `ap2` pede, mas `mandatos` não usa ao rodar.
 
-O pacote foi montado assim localmente, mas ainda não foi publicado. A arquitetura e a versão do Python são definidas na #116.
+O pacote foi montado assim localmente, mas ainda não rodou em Linux nem foi publicado. A #116 define a versão do Python e testa o pacote antes de publicar.
 
 ## Verificar
 
