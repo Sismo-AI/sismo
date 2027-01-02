@@ -33,6 +33,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run instalar-servicos
       - run: npm test
+      - name: Baixar as bibliotecas da tela
+        run: npm ci --ignore-scripts --prefix ../web
       - name: Receber o acesso temporário da AWS
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
@@ -42,4 +44,34 @@ jobs:
       - name: Mostrar o que vai mudar
         run: npx --no -- cdk diff
       - name: Publicar
-        run: npx --no -- cdk deploy --all --require-approval never --progress events
+        run: npx --no -- cdk deploy --all --require-approval never --progress events --outputs-file saidas.json
+      - name: Ler os endereços criados
+        run: |
+          jq -er '
+            def read(f): f // error("Falta uma saida da publicacao");
+            "VITE_API_URL=\(read(."sismo-api".ApiUrl))",
+            "VITE_COGNITO_USER_POOL_ID=\(read(."sismo-acesso".UsuariosId))",
+            "VITE_COGNITO_CLIENT_ID=\(read(."sismo-acesso".ClienteId))",
+            "TELA_APLICATIVO_ID=\(read(."sismo-tela".TelaAplicativoId))",
+            "TELA_ENVIO_PAPEL=\(read(."sismo-tela".TelaEnvioPapelArn))"
+          ' saidas.json >> "$GITHUB_ENV"
+      - name: Montar a tela
+        working-directory: web
+        env:
+          AWS_ACCESS_KEY_ID: ""
+          AWS_SECRET_ACCESS_KEY: ""
+          AWS_SESSION_TOKEN: ""
+        run: |
+          env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL npm run build
+          cd dist
+          zip -qr "$RUNNER_TEMP/tela.zip" .
+      - name: Receber o acesso que só envia a tela
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.TELA_ENVIO_PAPEL }}
+          role-chaining: true
+          role-skip-session-tagging: true
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - name: Publicar a tela
+        run: node bin/send-tela.ts "$TELA_APLICATIVO_ID" "$RUNNER_TEMP/tela.zip"

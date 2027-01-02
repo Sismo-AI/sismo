@@ -7,6 +7,7 @@ dist-lambda/
 
 # CDK
 cdk.out/
+infra/saidas.json
 .cdk.staging/
 
 # Python

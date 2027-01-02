@@ -9,7 +9,7 @@ Infraestrutura do Sismo na AWS, em CDK (TypeScript). Tudo fica em `us-east-1`, e
 | `sismo-mensagens` | Fila de alertas, do sensor para o agente, e a fila que guarda, por até 14 dias desde o envio, o alerta que falhou 3 vezes. As duas são criptografadas e recusam conexão sem TLS |
 | `sismo-historico` | Tabela com as etapas de cada chamado. Os serviços só gravam nela, e só a `api` vai poder ler                                                                                    |
 | `sismo-sensor`    | Tabela com o estado da máquina e as funções `sismo-sensor-comando` e `sismo-sensor-leitura`, cada uma com o próprio papel. Nenhuma tem endereço público                         |
-| `sismo-tela`      | Endereço da tela no Amplify. A página é enviada à parte                                                                                                                         |
+| `sismo-tela`      | Endereço da tela no Amplify e o papel `sismo-envio-tela`, que só envia a página. O workflow usa esse papel depois do CDK                                                        |
 | `sismo-acesso`    | Login no Cognito, sem cadastro aberto. A empresa vai no token e não pode ser mudada pela tela                                                                                   |
 | `sismo-api`       | Entrada da tela, que exige login em toda rota, a função que pede a resposta do chat e as tabelas de contas e de conversas                                                       |
 | `sismo-vendedor`  | Loja fictícia que cobra por x402 na rede de teste: o endereço público das ofertas, a função que troca o cenário da demonstração e a tabela de entregas                          |
@@ -37,7 +37,7 @@ Depois do merge na `main`, o workflow [`publicar`](../.github/workflows/publicar
 1. Revise o que muda no PR da `develop` para a `main` e faça o merge. O workflow só mostra as diferenças depois da aprovação, como registro.
 2. Em **Actions**, confira se as verificações da `main` passaram. Se uma publicação antiga ainda espera aprovação, rejeite-a, porque ela segura a nova.
 3. Abra a execução de `publicar`. A PO clica em **Review deployments**, escolhe `producao` e aprova.
-4. Confira o resultado do passo "Publicar".
+4. Confira os passos "Publicar" e "Publicar a tela". O endereço da tela é a saída `TelaUrl` da stack `sismo-tela`. Se só o envio da tela falhar, rode o job de novo. Se o Amplify disser que já há um envio em andamento, cancele-o no console do Amplify antes.
 
 O repositório é público, então os registros também são. O número da conta aparece como `***`. Não imprima outros dados da conta no workflow.
 
@@ -65,7 +65,7 @@ O primeiro comando mostra em qual conta você está. Se o segundo mostrar `token
 
 **3. No GitHub.** No ambiente `producao`, crie o segredo `AWS_PAPEL_PUBLICACAO` com o valor de `PapelArn`.
 
-O workflow não muda o próprio acesso. Quando `lib/publicacao-stack.ts` mudar, repita o último comando antes do merge na `main`. Isso vai acontecer quando o agente for publicado como imagem, que precisa do `image-publishing-role`, e quando a tela for publicada no Amplify.
+O workflow não muda o próprio acesso. Quando `lib/publicacao-stack.ts` mudar, repita o último comando antes do merge na `main`. Isso vai acontecer quando o agente for publicado como imagem, que precisa do `image-publishing-role`. Se o `PapelArn` mostrado for outro, atualize o segredo `AWS_PAPEL_PUBLICACAO`. Quem preparou a conta antes de existir o papel `sismo-publicacao` precisa fazer as duas coisas.
 
 Se a AWS recusar o acesso (`Not authorized to perform sts:AssumeRoleWithWebIdentity`), veja no CloudTrail a identidade que o GitHub enviou e compare com `IDENTIDADE_AUTORIZADA`, em `lib/publicacao-stack.ts`. Ela tem os números da organização e do repositório, que mudam se ele for recriado.
 

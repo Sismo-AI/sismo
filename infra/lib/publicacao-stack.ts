@@ -1,6 +1,7 @@
 import { CfnOutput, DefaultStackSynthesizer, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import { Effect, OidcProviderNative, PolicyStatement, Role, WebIdentityPrincipal } from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
+import { PAPEL_ENVIO_DA_TELA, PAPEL_PUBLICACAO } from './papeis.ts';
 
 const EMISSOR = 'token.actions.githubusercontent.com';
 const PUBLICO = 'sts.amazonaws.com';
@@ -20,7 +21,13 @@ export class PublicacaoStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
+    const papeisQueAssume = [
+      ...PAPEIS_DO_CDK.map((nome) => `cdk-${DefaultStackSynthesizer.DEFAULT_QUALIFIER}-${nome}-${this.account}-${this.region}`),
+      PAPEL_ENVIO_DA_TELA,
+    ];
+
     const papel = new Role(this, 'Papel', {
+      roleName: PAPEL_PUBLICACAO,
       description: 'Usado so pelo workflow de publicacao do Sismo',
       assumedBy: new WebIdentityPrincipal(github.openIdConnectProviderArn, {
         StringEquals: {
@@ -36,14 +43,7 @@ export class PublicacaoStack extends Stack {
       new PolicyStatement({
         effect: Effect.ALLOW,
         actions: ['sts:AssumeRole'],
-        resources: PAPEIS_DO_CDK.map((nome) =>
-          this.formatArn({
-            service: 'iam',
-            region: '',
-            resource: 'role',
-            resourceName: `cdk-${DefaultStackSynthesizer.DEFAULT_QUALIFIER}-${nome}-${this.account}-${this.region}`,
-          }),
-        ),
+        resources: papeisQueAssume.map((resourceName) => this.formatArn({ service: 'iam', region: '', resource: 'role', resourceName })),
       }),
     );
 
