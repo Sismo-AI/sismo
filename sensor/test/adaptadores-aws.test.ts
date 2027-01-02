@@ -133,23 +133,71 @@ test('cada gravação leva os dados e a condição certos, e a etapa entra junto
 const createTransacaoCancelada = (...codigos: string[]) =>
   new TransactionCanceledException({ message: 'cancelada', $metadata: {}, CancellationReasons: codigos.map((Code) => ({ Code })) });
 
-test('condição recusada ou disputa entre cliques é um retorno', async () => {
+test('condição recusada é um retorno, sem nova tentativa', async () => {
   const recusado = createRepositorioEstado(createCliente(throwCondicional).cliente, tabelas);
   assert.equal(await recusado.claimEnvio(alerta, reserva), false);
   await recusado.releaseEnvio(alerta, reserva);
   assert.equal(await recusado.confirmEnvio(alerta), false);
-  const disputado = createCliente(() => {
-    throw new TransactionConflictException({ message: 'disputa', $metadata: {} });
+  const { cliente, pedidos } = createCliente(() => {
+    throw createTransacaoCancelada('ConditionalCheckFailed', 'None');
   });
-  assert.equal(await createRepositorioEstado(disputado.cliente, tabelas).claimEnvio(alerta, reserva), false);
-  for (const codigo of ['ConditionalCheckFailed', 'TransactionConflict']) {
-    const { cliente } = createCliente(() => {
-      throw createTransacaoCancelada(codigo, 'None');
-    });
-    const repositorio = createRepositorioEstado(cliente, tabelas);
-    assert.equal(await repositorio.openFalha(alerta, reserva, aberta), false);
-    assert.equal(await repositorio.closeFalha(falha, normalizada), false);
+  const repositorio = createRepositorioEstado(cliente, tabelas);
+  assert.equal(await repositorio.openFalha(alerta, reserva, aberta), false);
+  assert.equal(await repositorio.closeFalha(falha, normalizada), false);
+  assert.equal(pedidos.length, 2);
+});
+
+const disputaSimples = new TransactionConflictException({ message: 'disputa', $metadata: {} });
+const disputaTransacao = createTransacaoCancelada('TransactionConflict', 'None');
+
+function createRepositorioComRespostas(...respostas: (Error | null)[]) {
+  const { cliente, pedidos } = createCliente(() => {
+    const resposta = respostas.length > 1 ? respostas.shift() : respostas[0];
+    if (resposta) throw resposta;
+    return {};
+  });
+  return { repositorio: createRepositorioEstado(cliente, tabelas), pedidos };
+}
+
+test('disputa entre comandos é repetida até o banco aceitar ou recusar', async () => {
+  const recusaSimples = new ConditionalCheckFailedException({ message: 'recusada', $metadata: {} });
+  const recusaTransacao = createTransacaoCancelada('ConditionalCheckFailed', 'None');
+  const gravacoes = [
+    { nome: 'claimEnvio', disputa: disputaSimples, recusa: recusaSimples },
+    { nome: 'confirmEnvio', disputa: disputaSimples, recusa: recusaSimples },
+    { nome: 'openFalha', disputa: disputaTransacao, recusa: recusaTransacao },
+    { nome: 'closeFalha', disputa: disputaTransacao, recusa: recusaTransacao },
+  ] as const;
+  const gravar = (repositorio: ReturnType<typeof createRepositorioEstado>, nome: (typeof gravacoes)[number]['nome']) =>
+    ({
+      claimEnvio: () => repositorio.claimEnvio(alerta, reserva),
+      confirmEnvio: () => repositorio.confirmEnvio(alerta),
+      openFalha: () => repositorio.openFalha(alerta, reserva, aberta),
+      closeFalha: () => repositorio.closeFalha(falha, normalizada),
+    })[nome]();
+  for (const { nome, disputa, recusa } of gravacoes) {
+    for (const fim of [null, recusa]) {
+      const { repositorio, pedidos } = createRepositorioComRespostas(disputa, fim);
+      assert.equal(await gravar(repositorio, nome), fim === null, nome);
+      assert.equal(pedidos.length, 2, nome);
+    }
   }
+  const { repositorio, pedidos } = createRepositorioComRespostas(disputaSimples, null);
+  await repositorio.releaseEnvio(alerta, reserva);
+  assert.equal(pedidos.length, 2);
+});
+
+test('disputa que não acaba é recusa antes do envio e erro depois dele', async () => {
+  const simples = createRepositorioComRespostas(disputaSimples).repositorio;
+  const transacao = createRepositorioComRespostas(disputaTransacao).repositorio;
+  const resultados = await Promise.all([
+    simples.claimEnvio(alerta, reserva),
+    transacao.openFalha(alerta, reserva, aberta),
+    transacao.closeFalha(falha, normalizada),
+    assert.rejects(simples.confirmEnvio(alerta), disputaSimples),
+    assert.rejects(simples.releaseEnvio(alerta, reserva), disputaSimples),
+  ]);
+  assert.deepEqual(resultados.slice(0, 3), [false, false, false]);
 });
 
 test('outro erro do banco sobe, e não vira recusa', async () => {
@@ -157,6 +205,7 @@ test('outro erro do banco sobe, e não vira recusa', async () => {
     new Error('banco fora do ar'),
     createTransacaoCancelada(),
     createTransacaoCancelada('ConditionalCheckFailed', 'ThrottlingError'),
+    createTransacaoCancelada('TransactionConflict', 'ThrottlingError'),
   ];
   for (const erro of erros) {
     const { cliente } = createCliente(() => {

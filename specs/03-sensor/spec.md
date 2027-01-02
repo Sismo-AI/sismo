@@ -74,7 +74,7 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 - O envio é reservado por 30 segundos no estado da máquina, com condição. Só quem reserva envia, e só quem reservou libera. Cada reserva tem um identificador, para uma gravação repetida por falha de rede não travar o próprio clique. O tempo limite da Lambda de comando precisa ser menor que esses 30 segundos. Se o envio for interrompido, outro clique pode retomá-lo depois do prazo.
 - A fila pode entregar o mesmo alerta mais de uma vez, com os mesmos identificadores. A chave da compra em `pagamentos` impede a segunda cobrança. Evitar a segunda investigação cabe a quem recebe.
 - As respostas do comando seguem `resultado-comando`, e a leitura recebe `consulta-maquina`, os dois de `contratos/`. Um clique que encontra outro envio em andamento recebe `estado_mudou`.
-- O estado e a etapa do histórico são gravados na mesma transação, para um chamado não ficar aberto na tela por falta da segunda gravação. Em troca, sem o histórico no ar o comando falha, e a pessoa repete o botão.
+- O estado e a etapa do histórico são gravados na mesma transação, para um chamado não ficar aberto na tela por falta da segunda gravação. Em troca, sem o histórico no ar o comando falha, e a pessoa repete o botão. Se dois comandos disputarem a gravação, o sensor tenta de novo até três vezes antes de responder `estado_mudou`.
 - Se o alerta não teve o envio confirmado, a etapa `normalizacao` diz isso.
 - O sensor não compra, não consulta o mandato e não acessa a carteira.
 - A fila de alertas é da frente 2, e o sensor recebe o endereço dela por configuração.

@@ -44,7 +44,9 @@ A fila ainda pode entregar o mesmo alerta mais de uma vez, sempre com os mesmos 
 
 ## Histórico do chamado
 
-Abrir uma falha grava a etapa `alerta`, e normalizar grava `normalizacao`, no formato `evento-chamado`. O estado e a etapa entram na mesma transação: ou os dois são gravados, ou nenhum. Se o histórico estiver fora do ar, o comando dá erro, nada muda e dá para repetir.
+Abrir uma falha grava a etapa `alerta`, e normalizar grava `normalizacao`, no formato `evento-chamado`. O estado e a etapa entram na mesma transação: ou os dois são gravados, ou nenhum. Se o histórico estiver fora do ar, o comando dá erro, nada muda e dá para repetir. Se a rede cair e a resposta do banco se perder, o comando também dá erro, mas pode ter sido gravado. Repetir continua seguro.
+
+Dois comandos ao mesmo tempo podem disputar a mesma gravação. O sensor tenta de novo até três vezes, em menos de meio segundo. Se a disputa continuar, responde `estado_mudou`.
 
 A tabela tem partição `empresaId` e ordenação `ordem`, com `chamadoId#instante#eventoId`.
 
