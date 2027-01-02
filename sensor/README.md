@@ -14,21 +14,20 @@ O código não usa relógio nem sorteio: o horário e os identificadores vêm de
 
 ## Lambdas
 
-| Lambda  | Arquivo                  | Quem chama       | Entrada                           | Resposta                                  |
-| ------- | ------------------------ | ---------------- | --------------------------------- | ----------------------------------------- |
-| Comando | `src/handler-comando.ts` | `api`            | `comando-sensor`, de `contratos/` | `{ resultado, chamadoId? }` ou `{ erro }` |
-| Leitura | `src/handler-leitura.ts` | `api` e `agente` | `{ empresaId, maquinaId }`        | `leitura`, de `contratos/`, ou `{ erro }` |
+| Lambda  | Arquivo                  | Quem chama       | Entrada                             | Resposta                                  |
+| ------- | ------------------------ | ---------------- | ----------------------------------- | ----------------------------------------- |
+| Comando | `src/handler-comando.ts` | `api`            | `comando-sensor`, de `contratos/`   | `resultado-comando`, de `contratos/`      |
+| Leitura | `src/handler-leitura.ts` | `api` e `agente` | `consulta-maquina`, de `contratos/` | `leitura`, de `contratos/`, ou `{ erro }` |
 
-Os formatos de resposta do comando e de erro são provisórios até a tarefa #46.
+Quando recusa o pedido, a leitura responde `{ erro }`, que não faz parte de `contratos/`. Quem chama trata como indisponível tudo o que não for uma `leitura`.
 
 | Resposta do comando                       | Significa                                                                                      |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `alerta_enviado`                          | O alerta chegou à fila                                                                         |
 | `alerta_ja_enviado`                       | A falha já estava aberta, e nada foi enviado de novo                                           |
-| `envio_em_andamento`                      | Outro clique está enviando este alerta. Nada foi enviado de novo                               |
 | `normalizada`, `ja_normal`                | A máquina está normal                                                                          |
 | `envio_falhou`                            | A falha está gravada, mas a fila não confirmou o alerta. Repetir "simular falha" envia o mesmo |
-| `estado_mudou`                            | Outro comando chegou no meio. Pode repetir                                                     |
+| `estado_mudou`                            | Outro comando chegou junto, ou outro clique ainda está enviando este alerta. Pode repetir      |
 | `pedido_invalido`, `maquina_desconhecida` | Nada mudou. Máquina de outra empresa também recebe `maquina_desconhecida`                      |
 
 | Variável             | Lambda  | O que é                                                             |

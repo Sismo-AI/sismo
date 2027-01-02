@@ -28,10 +28,7 @@ test('repetir simular falha não envia outro alerta', async () => {
 test('dois cliques ao mesmo tempo abrem um só chamado e enviam um só alerta', async () => {
   const { dependencias, enviados } = createDependencias();
   const resultados = await Promise.all([processComando(simular, dependencias), processComando(simular, dependencias)]);
-  assert.deepEqual(resultados, [
-    { resultado: 'alerta_enviado', chamadoId: 'cha-0001' },
-    { resultado: 'envio_em_andamento', chamadoId: 'cha-0001' },
-  ]);
+  assert.deepEqual(resultados, [{ resultado: 'alerta_enviado', chamadoId: 'cha-0001' }, { erro: 'estado_mudou' }]);
   assert.equal(enviados.length, 1);
 });
 
@@ -47,7 +44,7 @@ test('envio interrompido pode ser retomado depois do prazo, com o mesmo alerta',
   const interrompido = { ...dependencias, fila: { sendAlerta: () => Promise.reject(new Error('Lambda interrompida')) } };
   await assert.rejects(processComando(simular, interrompido));
   advanceTempo(PRAZO_ENVIO_MS - 1);
-  assert.deepEqual(await processComando(simular, dependencias), { resultado: 'envio_em_andamento', chamadoId: 'cha-0001' });
+  assert.deepEqual(await processComando(simular, dependencias), { erro: 'estado_mudou' });
   advanceTempo(1);
   assert.deepEqual(await processComando(simular, dependencias), { resultado: 'alerta_enviado', chamadoId: 'cha-0001' });
   const estado = getEstado();
@@ -174,10 +171,45 @@ for (const { nome, pedido, erro } of recusados) {
   });
 }
 
+test('toda resposta do comando segue o contrato', async () => {
+  const { dependencias } = createDependencias();
+  const semFila = { ...dependencias, fila: { sendAlerta: async () => false } };
+  const respostas = [
+    await processComando(normalizar, dependencias),
+    await processComando(simular, semFila),
+    ...(await Promise.all([processComando(simular, dependencias), processComando(simular, dependencias)])),
+    await processComando(simular, dependencias),
+    await processComando(normalizar, dependencias),
+    await processComando({}, dependencias),
+    await processComando({ ...simular, maquinaId: 'maq-outra' }, dependencias),
+  ];
+  assert.deepEqual(
+    respostas.map((resposta) => ('erro' in resposta ? resposta.erro : resposta.resultado)),
+    [
+      'ja_normal',
+      'envio_falhou',
+      'alerta_enviado',
+      'estado_mudou',
+      'alerta_ja_enviado',
+      'normalizada',
+      'pedido_invalido',
+      'maquina_desconhecida',
+    ],
+  );
+  for (const resposta of respostas) assert.ok(isValido('resultado-comando', resposta), JSON.stringify(resposta));
+});
+
 test('os exemplos de comando do contrato são aceitos ou recusados como o contrato prevê', async () => {
   for (const { arquivo, dado } of listExemplos('comando-sensor')) {
     const resultado = await processComando(dado, createDependencias().dependencias);
     assert.equal('resultado' in resultado, arquivo.startsWith('valido-'), arquivo);
+  }
+});
+
+test('os exemplos de consulta do contrato são aceitos ou recusados como o contrato prevê', async () => {
+  for (const { arquivo, dado } of listExemplos('consulta-maquina')) {
+    const resposta = await readMedida(dado, createDependencias().dependencias);
+    assert.equal('medida' in resposta, arquivo.startsWith('valido-'), arquivo);
   }
 });
 

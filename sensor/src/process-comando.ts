@@ -36,7 +36,8 @@ async function resumeFalha(estado: EstadoFalha, dependencias: Dependencias): Pro
   if (estado.alertaEnviado) return { resultado: 'alerta_ja_enviado', chamadoId: estado.alerta.chamadoId };
   if (await dependencias.repositorio.claimEnvio(estado.alerta, dependencias.getInstante()))
     return deliverAlerta(estado.alerta, dependencias);
-  return { resultado: 'envio_em_andamento', chamadoId: estado.alerta.chamadoId };
+  dependencias.writeRegistro({ evento: 'envio_em_andamento', chamadoId: estado.alerta.chamadoId });
+  return { erro: 'estado_mudou' };
 }
 
 async function openFalha(maquina: Maquina, dependencias: Dependencias): Promise<ResultadoComando> {

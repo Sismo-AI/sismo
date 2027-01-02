@@ -42,7 +42,7 @@ export type ComandoSensor = Maquina & { acao: AcaoSensor };
 export type ErroPedido = { erro: 'pedido_invalido' | 'maquina_desconhecida' };
 
 export type ResultadoComando =
-  | { resultado: 'alerta_enviado' | 'alerta_ja_enviado' | 'envio_em_andamento'; chamadoId: string }
+  | { resultado: 'alerta_enviado' | 'alerta_ja_enviado'; chamadoId: string }
   | { resultado: 'normalizada' | 'ja_normal' }
   | { erro: 'envio_falhou' | 'estado_mudou' }
   | ErroPedido;
