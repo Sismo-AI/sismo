@@ -36,3 +36,21 @@ for (const campo of ['nome', 'email']) {
     await assert.rejects(createRepositorio({ ...CONTAS[0], [campo]: undefined }).repositorio.getConta(identidade));
   });
 }
+
+test('lista as contas só da empresa, em todas as páginas', async () => {
+  const enviados: unknown[] = [];
+  const paginas = [{ Items: [CONTAS[0]], LastEvaluatedKey: identidade }, { Items: [CONTAS[1]] }];
+  const send = async ({ input }: { input: unknown }) => {
+    enviados.push(input);
+    return paginas.shift();
+  };
+  const repositorio = createRepositorioContas({ send } as never, { tabela: 'contas', prazoMs: 1000 });
+  assert.deepEqual(await repositorio.listContas(identidade.empresaId), [CONTAS[0], CONTAS[1]]);
+  const consulta = {
+    TableName: 'contas',
+    KeyConditionExpression: 'empresaId = :empresa',
+    ExpressionAttributeValues: { ':empresa': identidade.empresaId },
+    ConsistentRead: true,
+  };
+  assert.deepEqual(enviados, [consulta, { ...consulta, ExclusiveStartKey: identidade }]);
+});

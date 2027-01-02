@@ -59,6 +59,22 @@ A mensagem é dado: não aprova, não muda limite e não escolhe preço nem forn
 - **Reenviar:** repete o mesmo `mensagemId`. Só chama o agente de novo se a mensagem falhou ou está sem resposta há 2 minutos. O agente devolve a mesma resposta se já tratou aquela mensagem.
 - **Outra empresa:** a leitura usa a empresa do login. Conversa de outra empresa aparece vazia, e escrever nela responde 404.
 
+## Avisar por e-mail
+
+A função `src/handler-avisos.ts` lê as etapas novas do histórico (DynamoDB Streams) e manda e-mail pelo SES ([ADR 0013](../docs/adr/0013-avisar-por-email-a-partir-do-historico.md)).
+
+| Momento                    | Etapa no histórico                 | Quem recebe                | O link abre |
+| -------------------------- | ---------------------------------- | -------------------------- | ----------- |
+| Problema encontrado        | `alerta`                           | Todas as contas da empresa | O chamado   |
+| Compra esperando aprovação | `aprovacao` com `estado: pendente` | Administradores            | Aprovações  |
+| Precisa de uma pessoa      | `precisa_de_uma_pessoa`            | Todas as contas da empresa | O chamado   |
+| Resolvido                  | `normalizacao`                     | Todas as contas da empresa | O chamado   |
+
+- **Conteúdo:** textos fixos, nome da máquina, horário, valor e link. A descrição da etapa não entra, porque pode trazer texto do vendedor ou do manual.
+- **Sem repetir:** cada pessoa tem uma marca por aviso, com `enviando`, `enviado` ou `falhou`. Só `enviado` impede novo envio. No pedido de aprovação, a marca usa o `aprovacaoId`, então um pedido refeito gera outro e-mail.
+- **Falha:** os outros e-mails continuam. A AWS chama a função de novo só com o que faltou, e o que falhar até o fim vai para a fila de falhas.
+- **Duplicado raro:** se o e-mail sair e a marca não for gravada, uma nova tentativa pode repeti-lo.
+
 ## Normalizar a máquina
 
 Depois do comando, a `api` avisa o agente de cada chamado aberto da máquina, para ele ler o sensor e encerrar. Os chamados são lidos antes do comando, porque o sensor pode registrar a volta ao normal logo depois.
@@ -151,6 +167,15 @@ A função que responde o chat é montada do mesmo jeito, a partir de `src/handl
 - **Prazo:** 110 segundos. Ela espera o agente por 90.
 - **Chamada assíncrona:** 0 em `MaximumRetryAttempts` e 60 em `MaximumEventAgeInSeconds`. Quem decide reenviar é a pessoa.
 - **Entrega atrasada:** um pedido que chega mais de 30 segundos depois vira falha sem chamar o agente. Assim, nada é executado depois de a tela mostrar "Não consegui responder".
+
+A função dos avisos sai de `src/handler-avisos.ts`:
+
+- **Variáveis:** `CONTAS_TABELA_NOME`, `TELA_ORIGEM` e `MAQUINAS`, iguais às da `api`. Mais `AVISOS_TABELA_NOME` e `AVISOS_REMETENTE`, só o endereço, como `sismo@exemplo.com`.
+- **Tabela de avisos:** partição `empresaId` e ordenação `chave`, as duas em texto.
+- **Permissões:** `dynamodb:Query` na tabela de contas, `GetItem`, `PutItem` e `UpdateItem` na de avisos, `ses:SendEmail` no remetente e a leitura do stream do histórico.
+- **Ligação com o stream:** `NEW_IMAGE` no histórico, `ReportBatchItemFailures`, lotes de 10, um processo por partição, 5 novas tentativas, idade máxima de 1 hora e uma fila SQS para as falhas.
+- **Prazo:** 5 minutos. Os e-mails saem um por vez, porque o modo de teste do SES aceita um por segundo.
+- **SES em modo de teste:** só entrega para endereços confirmados. Confirme o remetente e o e-mail de cada conta antes da demonstração.
 
 Sem `--main-fields`, a função não sobe. Não use `--minify`: ele troca os nomes dos erros que aparecem nos registros.
 

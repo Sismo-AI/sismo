@@ -32,6 +32,7 @@ export type VerificadorToken = (token: string) => Promise<ResultadoLogin>;
 
 export type RepositorioContas = {
   getConta: (identidade: Identidade) => Promise<Conta | null>;
+  listContas: (empresaId: string) => Promise<Conta[]>;
 };
 
 export type AcaoSensor = 'simular_falha' | 'normalizar';
@@ -196,6 +197,22 @@ export type Dependencias = {
 
 export type DependenciasChat = Pick<Dependencias, 'conversa' | 'prazoServicoMs' | 'getAgora' | 'writeRegistro'> & {
   agente: { answerChat: (chamada: { tipo: 'chat'; dados: MensagemChat }) => Promise<unknown> };
+};
+
+export type MarcaAviso = { empresaId: string; usuarioId: string; momento: string; avisoId: string; prazoEm: string };
+
+export type RepositorioAvisos = {
+  claimEnvio: (marca: MarcaAviso, agora: string) => Promise<'reservado' | 'enviado' | 'em_andamento'>;
+  markEnviado: (marca: MarcaAviso) => Promise<void>;
+  markFalhou: (marca: MarcaAviso) => Promise<void>;
+};
+
+export type Correio = { sendEmail: (email: { para: string; assunto: string; texto: string; html: string }) => Promise<void> };
+
+export type DependenciasAvisos = Pick<Dependencias, 'maquinas' | 'origemDaTela' | 'getAgora' | 'writeRegistro'> & {
+  contas: Pick<RepositorioContas, 'listContas'>;
+  avisos: RepositorioAvisos;
+  correio: Correio;
 };
 
 export type Ambiente = {

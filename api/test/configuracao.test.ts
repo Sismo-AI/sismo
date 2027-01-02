@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readConfiguracao, readConfiguracaoChat } from '../src/configuracao.ts';
+import { readConfiguracao, readConfiguracaoAvisos, readConfiguracaoChat } from '../src/configuracao.ts';
 import { MAQUINAS } from './create-dependencias.ts';
 
 const ambiente = {
@@ -93,4 +93,16 @@ test('a demonstração só liga com a configuração dela completa e uma máquin
 test('a função que responde o chat só precisa da tabela de conversas', () => {
   assert.deepEqual(readConfiguracaoChat(ambiente), { tabelaConversas: 'conversas' });
   assert.throws(() => readConfiguracaoChat({}), { message: 'Configure as variáveis de ambiente: CONVERSAS_TABELA_NOME.' });
+});
+
+test('a função dos avisos lê só o que usa, e o remetente precisa ser um endereço', () => {
+  const avisos = { ...ambiente, AVISOS_TABELA_NOME: 'avisos', AVISOS_REMETENTE: 'sismo@exemplo.com' };
+  assert.deepEqual(readConfiguracaoAvisos(avisos), {
+    tabelaContas: 'contas',
+    tabelaAvisos: 'avisos',
+    remetente: 'sismo@exemplo.com',
+    origemDaTela: 'https://tela.exemplo',
+    maquinas: MAQUINAS,
+  });
+  assert.throws(() => readConfiguracaoAvisos({ ...avisos, AVISOS_REMETENTE: 'Sismo <sismo@exemplo.com>' }), /AVISOS_REMETENTE precisa ser/);
 });

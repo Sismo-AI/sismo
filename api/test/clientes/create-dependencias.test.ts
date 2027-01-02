@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
-import { createDependencias, createDependenciasChat } from '../../src/clientes/create-dependencias.ts';
+import { createDependencias, createDependenciasAvisos, createDependenciasChat } from '../../src/clientes/create-dependencias.ts';
 import { createServicoSensor } from '../../src/clientes/create-servico-sensor.ts';
 import { createRepositorioContas } from '../../src/create-repositorio-contas.ts';
 import { CONTAS, exemplo, maquina, MAQUINAS, ORIGEM } from '../create-dependencias.ts';
@@ -56,6 +56,30 @@ test('o chat usa a tabela de conversas e chama a segunda função sem esperar a 
     banco.enviados.map(({ TableName }) => TableName),
     ['conversas', 'conversas'],
   );
+});
+
+test('os avisos usam as tabelas certas e mandam o e-mail pelo remetente configurado', async () => {
+  const banco = createCliente({});
+  const correio = createCliente({});
+  const dependencias = createDependenciasAvisos(
+    { ...configuracao, tabelaAvisos: 'avisos', remetente: 'sismo@exemplo.com' },
+    { banco: banco.cliente, email: correio.cliente },
+  );
+  await dependencias.contas.listContas(maquina.empresaId);
+  await dependencias.avisos.markEnviado({ ...identidade, momento: 'resolvido', avisoId: 'cha-0001:1', prazoEm: '' });
+  await dependencias.correio.sendEmail({ para: 'ana@exemplo.com', assunto: 'Assunto', texto: 'Texto', html: '<p>Texto</p>' });
+  assert.deepEqual(
+    banco.enviados.map(({ TableName }) => TableName),
+    ['contas', 'avisos'],
+  );
+  const toTexto = (Data: string) => ({ Data, Charset: 'UTF-8' });
+  assert.deepEqual(correio.enviados, [
+    {
+      FromEmailAddress: 'sismo@exemplo.com',
+      Destination: { ToAddresses: ['ana@exemplo.com'] },
+      Content: { Simple: { Subject: toTexto('Assunto'), Body: { Text: toTexto('Texto'), Html: toTexto('<p>Texto</p>') } } },
+    },
+  ]);
 });
 
 test('com a demonstração ligada, cada comando vai para a função certa, só com o que o contrato pede', async () => {

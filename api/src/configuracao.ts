@@ -17,7 +17,9 @@ const VARIAVEIS = [
 
 const VARIAVEIS_DEMONSTRACAO = ['DEMONSTRACAO_MAQUINA_ID', 'SENSOR_COMANDO_FUNCAO_NOME', 'VENDEDOR_CENARIO_FUNCAO_NOME'] as const;
 
-type Variavel = (typeof VARIAVEIS)[number] | (typeof VARIAVEIS_DEMONSTRACAO)[number];
+const VARIAVEIS_AVISOS = ['CONTAS_TABELA_NOME', 'AVISOS_TABELA_NOME', 'AVISOS_REMETENTE', 'TELA_ORIGEM', 'MAQUINAS'] as const;
+
+type Variavel = (typeof VARIAVEIS)[number] | (typeof VARIAVEIS_AVISOS)[number] | (typeof VARIAVEIS_DEMONSTRACAO)[number];
 type Leitor = (nome: Variavel) => string;
 
 export type ConfiguracaoDemonstracao = { maquinaId: string; funcaoComando: string; funcaoCenario: string };
@@ -87,6 +89,11 @@ function readDemonstracao(read: Leitor, maquinas: MaquinaCadastrada[]): Configur
   return { maquinaId, funcaoComando: read('SENSOR_COMANDO_FUNCAO_NOME'), funcaoCenario: read('VENDEDOR_CENARIO_FUNCAO_NOME') };
 }
 
+export type ConfiguracaoAvisos = Pick<Configuracao, 'tabelaContas' | 'origemDaTela' | 'maquinas'> & {
+  tabelaAvisos: string;
+  remetente: string;
+};
+
 type VariaveisDeAmbiente = Record<string, string | undefined>;
 
 const createLeitor =
@@ -98,6 +105,23 @@ export function readConfiguracaoChat(ambiente: VariaveisDeAmbiente): Pick<Config
   const read = createLeitor(ambiente);
   requireVariaveis(['CONVERSAS_TABELA_NOME'], read);
   return { tabelaConversas: read('CONVERSAS_TABELA_NOME') };
+}
+
+function readRemetente(texto: string): string {
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(texto)) throw new Error('AVISOS_REMETENTE precisa ser só um endereço de e-mail.');
+  return texto;
+}
+
+export function readConfiguracaoAvisos(ambiente: VariaveisDeAmbiente): ConfiguracaoAvisos {
+  const read = createLeitor(ambiente);
+  requireVariaveis(VARIAVEIS_AVISOS, read);
+  return {
+    tabelaContas: read('CONTAS_TABELA_NOME'),
+    tabelaAvisos: read('AVISOS_TABELA_NOME'),
+    remetente: readRemetente(read('AVISOS_REMETENTE')),
+    origemDaTela: readOrigem(read('TELA_ORIGEM')),
+    maquinas: readMaquinas(read('MAQUINAS')),
+  };
 }
 
 export function readConfiguracao(ambiente: VariaveisDeAmbiente): Configuracao {
