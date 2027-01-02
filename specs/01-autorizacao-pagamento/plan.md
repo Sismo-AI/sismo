@@ -15,6 +15,9 @@ Ordem de construção. Cada passo é uma tarefa e um PR. O teste do KMS (#30) j�
 
 A primeira compra na AWS sai antes da aprovação e das falhas. Os passos 4 e 6 mexem nos mesmos arquivos, e os passos 5 e 7 também: um de cada vez.
 
+- **Passo 3:** já cria o identificador aleatório, limita a assinatura a 5 minutos e guarda o pagamento assinado antes de enviar. Sem isso, uma resposta perdida na primeira compra real não teria recuperação. O passo 8 acrescenta reenvio, consulta à rede e liberação.
+- **Passo 5:** a frente 2 precisa do código desta tarefa para publicar, e a evidência precisa da publicação. Combinar a divisão com ela antes de começar.
+
 ## Reaproveitar
 
 Do repositório `raimundonetozk/agentic-x402-logistica`: a conta assinada pelo KMS (`kms-account.ts`) e a conferência antes de pagar (`payment-guard.ts`).

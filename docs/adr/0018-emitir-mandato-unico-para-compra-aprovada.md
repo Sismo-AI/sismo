@@ -12,8 +12,8 @@ O ADR 0005 diz que aprovar uma compra acima do limite não muda o limite permane
 
 - Aprovar gera um mandato aberto só para aquela compra, com fornecedor e valor exatos. Ele vence junto com a aprovação. A autorização ativa não é substituída nem alterada.
 - Ele é assinado com a chave do usuário (ADR 0004), em nome do administrador que aprovou. A chave do agente fecha a compra, como nas outras.
-- `mandatos` só libera a compra se a chave da compra, a oferta, o fornecedor e o valor forem os da aprovação. A autorização da máquina ainda precisa estar ativa, no prazo e com o fornecedor na lista.
-- A compra aprovada pode passar do limite e do orçamento. O valor entra no gasto da autorização ativa.
+- `mandatos` só libera a compra se a chave da compra, a oferta, o fornecedor e o valor forem os da aprovação. A autorização que originou a aprovação ainda precisa ser a ativa, estar no prazo e ter o fornecedor na lista.
+- A compra aprovada pode passar do limite e do orçamento. O valor entra no gasto da autorização em que foi reservado.
 
 ## Alternativas consideradas
 

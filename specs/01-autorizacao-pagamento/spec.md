@@ -59,7 +59,8 @@ A fábrica registra na tela o que autoriza para uma máquina: limite por compra,
 - [ ] Repetir uma compra `aguardando_aprovacao` consulta `mandatos` de novo e segue a tabela de "Repetir uma compra" em [`contratos/README.md`](../../contratos/README.md#repetir-uma-compra).
 - [ ] A recusa de uma pessoa bloqueia a chave da compra, mesmo com outra oferta, até um administrador reabrir. Reabrir não aprova (ADR 0014).
 - [ ] Aprovação vencida gera outra para a mesma compra. Dois pedidos ao mesmo tempo geram uma só.
-- [ ] Trocar a autorização faz vencer as aprovações abertas da antiga, sem contar como recusa. O pedido seguinte passa pelas regras da nova (ADR 0010). Uma compra recusada por uma pessoa continua bloqueada.
+- [ ] Trocar a autorização passa as aprovações `pendente` e `aprovada` da antiga a `expirada`, sem contar como recusa, e grava a etapa `aprovacao` de cada uma. A `usada` mantém o estado, mas não libera outra verificação (ADR 0010).
+- [ ] Depois da troca, o pedido seguinte passa por todas as regras da nova e só gera outra aprovação se precisar. Uma compra recusada por uma pessoa continua bloqueada, e um pagamento já assinado segue a regra de `pendente`.
 
 ### Falhas
 
@@ -100,7 +101,7 @@ A fábrica registra na tela o que autoriza para uma máquina: limite por compra,
 | `pagamentos` | Verificar compra | — |
 | `agente` | — | Comprar |
 
-- Uma recusa sem formato em `contratos/` termina a função com erro. O motivo vai para o log, sem dados sensíveis, e nada é gravado nem pago. Vale para pedido fora do formato, autorização com valores ou validade inválidos, aprovação que não existe ou é de outra empresa e `mandatos` fora do ar. A `api` mostra "serviço indisponível".
+- Uma recusa sem formato em `contratos/` termina a função com erro. O motivo vai para o log, sem dados sensíveis, e nada é gravado nem pago. Vale para pedido fora do formato, autorização com valores ou validade inválidos, decidir, reabrir ou retomar uma aprovação que não existe ou é de outra empresa e `mandatos` fora do ar. Na verificação, a aprovação inválida tem formato: `negada`, com `aprovacao_invalida`. A `api` mostra "serviço indisponível".
 - O endereço de cada fornecedor vem da configuração de `pagamentos`. São duas carteiras de teste, uma por fornecedor, cujas chaves privadas não entram no repositório.
 - A aprovação passa a `usada` quando `mandatos` emite o mandato fechado. A mesma chave de compra pode verificar de novo até a aprovação expirar, e `pagamentos` impede uma segunda assinatura com ela.
 - Nenhuma rota de `mandatos` ou `pagamentos` é pública.
@@ -116,12 +117,13 @@ A fábrica registra na tela o que autoriza para uma máquina: limite por compra,
 ## Pontos a combinar com outras frentes
 
 - **Vendedor:** declarar `payment-identifier`, guardar a entrega sem prazo curto de validade e, ao receber o mesmo pagamento assinado, devolver a mesma entrega e o mesmo `PAYMENT-RESPONSE`, mesmo depois de vencida a assinatura. Mesmo identificador com conteúdo diferente responde `409`. Usar os mesmos endereços de fornecedores.
-- **Agente:** repetir o mesmo `pedido-compra` enquanto o resultado for `pendente`.
-- **Infraestrutura:** a frente 2 escreve o CDK, com uma função por operação. A primeira compra na AWS depende do passo 5 do plano dela.
+- **Agente:** repetir o mesmo `pedido-compra` enquanto o resultado for `pendente`. Erro da função de compra não é `recusada`: o agente repete o mesmo pedido, sem trocar a oferta e com limite de tentativas.
+- **Infraestrutura:** a frente 2 escreve o CDK, com uma função por operação. A primeira compra na AWS depende do passo 5 do plano dela, e as funções de aprovação, retomada e consulta pedem outra publicação depois.
 
 ## Riscos aceitos
 
 - Uma compra `pendente` que ninguém repetir mantém o valor reservado.
+- Com mais de 100 aprovações mais novas na empresa, uma compra recusada sai da lista e não pode mais ser reaberta pela tela.
 - Uma carteira única não separa o dinheiro por empresa. A separação é feita pelo sistema.
 
 ## Fora de escopo
