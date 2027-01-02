@@ -71,8 +71,8 @@ A função `src/handler-avisos.ts` lê as etapas novas do histórico (DynamoDB S
 | Resolvido                  | `normalizacao`                     | Todas as contas da empresa | O chamado   |
 
 - **Conteúdo:** textos fixos, nome da máquina, horário, valor e link. A descrição da etapa não entra, porque pode trazer texto do vendedor ou do manual.
-- **Sem repetir:** cada pessoa tem uma marca por aviso, com `enviando`, `enviado` ou `falhou`. Só `enviado` impede novo envio. No pedido de aprovação, a marca usa o `aprovacaoId`, então um pedido refeito gera outro e-mail.
-- **Falha:** os outros e-mails continuam. A AWS chama a função de novo só com o que faltou, e o que falhar até o fim vai para a fila de falhas.
+- **Sem repetir:** cada pessoa tem uma marca por aviso, com `enviando`, `enviado` ou `falhou`. Só `enviado` impede novo envio. Com `enviando`, a função espera 20 segundos e tenta de novo, para não mandar duas vezes. No pedido de aprovação, a marca usa o `aprovacaoId`, então um pedido refeito gera outro e-mail.
+- **Falha:** os outros e-mails continuam. A AWS chama a função de novo, e só sai o que faltou. O que falhar até o fim vai para a fila de falhas, que guarda só a posição no stream: a etapa precisa ser buscada lá em até 24 horas.
 - **Duplicado raro:** se o e-mail sair e a marca não for gravada, uma nova tentativa pode repeti-lo.
 
 ## Normalizar a máquina
@@ -172,9 +172,9 @@ A função dos avisos sai de `src/handler-avisos.ts`:
 
 - **Variáveis:** `CONTAS_TABELA_NOME`, `TELA_ORIGEM` e `MAQUINAS`, iguais às da `api`. Mais `AVISOS_TABELA_NOME` e `AVISOS_REMETENTE`, só o endereço, como `sismo@exemplo.com`.
 - **Tabela de avisos:** partição `empresaId` e ordenação `chave`, as duas em texto.
-- **Permissões:** `dynamodb:Query` na tabela de contas, `GetItem`, `PutItem` e `UpdateItem` na de avisos, `ses:SendEmail` no remetente e a leitura do stream do histórico.
-- **Ligação com o stream:** `NEW_IMAGE` no histórico, `ReportBatchItemFailures`, lotes de 10, um processo por partição, 5 novas tentativas, idade máxima de 1 hora e uma fila SQS para as falhas.
-- **Prazo:** 5 minutos. Os e-mails saem um por vez, porque o modo de teste do SES aceita um por segundo.
+- **Permissões:** `dynamodb:Query` na tabela de contas, `GetItem`, `PutItem` e `UpdateItem` na de avisos, `ses:SendEmail` no remetente, a leitura do stream do histórico e `sqs:SendMessage` só na fila de falhas.
+- **Ligação com o stream:** `NEW_IMAGE` no histórico, `ReportBatchItemFailures`, lotes de 5, um processo por partição, 20 novas tentativas, idade máxima de 1 hora e uma fila SQS para as falhas.
+- **Prazo:** 15 minutos. Os e-mails saem um por vez. O modo de teste do SES aceita um por segundo, e o que passar disso é tentado de novo.
 - **SES em modo de teste:** só entrega para endereços confirmados. Confirme o remetente e o e-mail de cada conta antes da demonstração.
 
 Sem `--main-fields`, a função não sobe. Não use `--minify`: ele troca os nomes dos erros que aparecem nos registros.

@@ -1,11 +1,14 @@
 import { type DynamoDBDocumentClient, GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
-import type { Conta, Papel, RepositorioContas } from './tipos.ts';
+import type { Conta, Dependencias, Papel, RepositorioContas } from './tipos.ts';
 
 const PAPEIS: Papel[] = ['administrador', 'comum', 'desenvolvedor'];
 
-type Opcoes = { tabela: string; prazoMs: number };
+type Opcoes = { tabela: string; prazoMs: number; writeRegistro: Dependencias['writeRegistro'] };
 
-export function createRepositorioContas(cliente: Pick<DynamoDBDocumentClient, 'send'>, { tabela, prazoMs }: Opcoes): RepositorioContas {
+export function createRepositorioContas(
+  cliente: Pick<DynamoDBDocumentClient, 'send'>,
+  { tabela, prazoMs, writeRegistro }: Opcoes,
+): RepositorioContas {
   return {
     async getConta({ empresaId, usuarioId }) {
       const comando = new GetCommand({ TableName: tabela, Key: { empresaId, usuarioId }, ConsistentRead: true });
@@ -29,7 +32,14 @@ export function createRepositorioContas(cliente: Pick<DynamoDBDocumentClient, 's
         itens.push(...(pagina.Items ?? []));
         inicio = pagina.LastEvaluatedKey;
       } while (inicio);
-      return itens.map(toConta);
+      return itens.flatMap((item) => {
+        try {
+          return [toConta(item)];
+        } catch {
+          writeRegistro({ evento: 'conta_incompleta', empresaId, usuarioId: item.usuarioId });
+          return [];
+        }
+      });
     },
   };
 }

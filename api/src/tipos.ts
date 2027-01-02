@@ -213,6 +213,7 @@ export type DependenciasAvisos = Pick<Dependencias, 'maquinas' | 'origemDaTela' 
   contas: Pick<RepositorioContas, 'listContas'>;
   avisos: RepositorioAvisos;
   correio: Correio;
+  wait: (ms: number) => Promise<void>;
 };
 
 export type Ambiente = {

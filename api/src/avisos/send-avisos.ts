@@ -1,5 +1,5 @@
 import { unmarshall } from '@aws-sdk/util-dynamodb';
-import type { Conta, DependenciasAvisos } from '../tipos.ts';
+import type { Conta, DependenciasAvisos, MarcaAviso } from '../tipos.ts';
 import { isObjeto, isTexto } from '../validar.ts';
 import { getTipoErro } from '../write-registro.ts';
 import { buildEmail, type Email } from './build-email.ts';
@@ -11,27 +11,39 @@ export const TRAVA_MS = 20_000;
 type Resultado = { batchItemFailures: { itemIdentifier: string }[] };
 
 function readAviso(registro: Record<string, unknown>, { writeRegistro }: DependenciasAvisos): Aviso | null {
-  if (registro.eventName !== 'INSERT') return null;
+  if (registro.eventName !== 'INSERT' || !isObjeto(registro.dynamodb)) return null;
+  const { NewImage, SequenceNumber: sequencia } = registro.dynamodb;
   try {
-    const imagem = isObjeto(registro.dynamodb) ? registro.dynamodb.NewImage : undefined;
-    return toAviso(unmarshall(imagem as Parameters<typeof unmarshall>[0]));
+    return toAviso(unmarshall(NewImage as Parameters<typeof unmarshall>[0]));
   } catch (erro) {
-    writeRegistro({ evento: 'aviso_ignorado', tipo: getTipoErro(erro) });
+    writeRegistro({ evento: 'aviso_ignorado', sequencia, tipo: getTipoErro(erro) });
     return null;
   }
 }
 
 async function sendParaConta(aviso: Aviso, email: Email, conta: Conta, dependencias: DependenciasAvisos): Promise<boolean> {
-  const { avisos, correio, getAgora, writeRegistro } = dependencias;
+  const { avisos, correio, getAgora, wait, writeRegistro } = dependencias;
   const { momento, avisoId, empresaId, chamadoId } = aviso;
   const registrar = (evento: string, erro: unknown) =>
     writeRegistro({ evento, momento, chamadoId, usuarioId: conta.usuarioId, tipo: getTipoErro(erro) });
-  const agora = getAgora();
-  const marca = { empresaId, usuarioId: conta.usuarioId, momento, avisoId, prazoEm: new Date(agora.getTime() + TRAVA_MS).toISOString() };
+  const createMarca = (): MarcaAviso => {
+    const prazoEm = new Date(getAgora().getTime() + TRAVA_MS).toISOString();
+    return { empresaId, usuarioId: conta.usuarioId, momento, avisoId, prazoEm };
+  };
+  const reservar = () => avisos.claimEnvio(marca, getAgora().toISOString());
+  let marca = createMarca();
   try {
-    const situacao = await avisos.claimEnvio(marca, agora.toISOString());
+    let situacao = await reservar();
+    if (situacao === 'em_andamento') {
+      await wait(TRAVA_MS);
+      marca = createMarca();
+      situacao = await reservar();
+    }
     if (situacao === 'enviado') return true;
-    if (situacao === 'em_andamento') return false;
+    if (situacao === 'em_andamento') {
+      writeRegistro({ evento: 'aviso_em_andamento', momento, chamadoId, usuarioId: conta.usuarioId });
+      return false;
+    }
     await correio.sendEmail({ ...email, para: conta.email });
   } catch (erro) {
     registrar('aviso_nao_enviado', erro);

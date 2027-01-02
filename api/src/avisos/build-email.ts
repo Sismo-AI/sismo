@@ -36,7 +36,7 @@ function getConteudo({ momento, chamadoId, instante, valorCentavos = 0 }: Aviso,
       return {
         ...chamado,
         assunto: `${maquina}: o agente precisa de uma pessoa`,
-        frases: [`Em ${quando}, o agente não conseguiu seguir sozinho.`, 'O chamado mostra o motivo e o que já foi feito.'],
+        frases: [`O agente parou em ${quando} e espera uma pessoa para seguir.`, 'O chamado mostra o motivo e o que já foi feito.'],
       };
     case 'resolvido':
       return {

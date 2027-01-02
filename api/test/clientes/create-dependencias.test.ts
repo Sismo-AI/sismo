@@ -4,7 +4,10 @@ import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { LambdaClient } from '@aws-sdk/client-lambda';
+import { SESv2Client } from '@aws-sdk/client-sesv2';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { createRepositorioAvisos } from '../../src/avisos/create-repositorio-avisos.ts';
+import { createCorreio } from '../../src/clientes/create-correio.ts';
 import { createDependencias, createDependenciasAvisos, createDependenciasChat } from '../../src/clientes/create-dependencias.ts';
 import { createServicoSensor } from '../../src/clientes/create-servico-sensor.ts';
 import { createRepositorioContas } from '../../src/create-repositorio-contas.ts';
@@ -115,8 +118,20 @@ test('serviço da AWS que não responde é cancelado no prazo', { timeout: 5_000
     endpoint: `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`,
     credentials: { accessKeyId: 'ficticio', secretAccessKey: 'ficticio' },
   };
-  const contas = createRepositorioContas(DynamoDBDocumentClient.from(new DynamoDBClient(cliente)), { tabela: 'contas', prazoMs: 50 });
+  const contas = createRepositorioContas(DynamoDBDocumentClient.from(new DynamoDBClient(cliente)), {
+    tabela: 'contas',
+    prazoMs: 50,
+    writeRegistro: () => undefined,
+  });
   const sensor = createServicoSensor(new LambdaClient(cliente), { funcaoLeitura: 'sensor-leitura', prazoMs: 50 });
   await assert.rejects(contas.getConta(identidade));
   await assert.rejects(sensor.readLeitura(maquina));
+  await assert.rejects(contas.listContas(maquina.empresaId));
+  const avisos = createRepositorioAvisos(DynamoDBDocumentClient.from(new DynamoDBClient(cliente)), { tabela: 'avisos', prazoMs: 50 });
+  const marca = { ...identidade, momento: 'resolvido', avisoId: 'cha-0001:1', prazoEm: '2026-12-29T12:10:20.000Z' };
+  await assert.rejects(avisos.claimEnvio(marca, '2026-12-29T12:10:00.000Z'));
+  await assert.rejects(avisos.markEnviado(marca));
+  await assert.rejects(avisos.markFalhou(marca));
+  const correio = createCorreio(new SESv2Client(cliente), { remetente: 'sismo@exemplo.com', prazoMs: 50 });
+  await assert.rejects(correio.sendEmail({ para: 'ana@exemplo.com', assunto: 'a', texto: 'b', html: 'c' }));
 });

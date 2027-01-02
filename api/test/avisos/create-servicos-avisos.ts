@@ -24,6 +24,7 @@ export function createAvisosNaMemoria(marcas = new Map<string, Marca>()): Reposi
 export function createServicosAvisos(mudancas: Partial<DependenciasAvisos> = {}) {
   const enviados: Email[] = [];
   const registros: Registro[] = [];
+  let esperado = 0;
   const contas: Conta[] = structuredClone(CONTAS);
   const dependencias: DependenciasAvisos = {
     contas: { listContas: async (empresaId) => contas.filter((conta) => conta.empresaId === empresaId) },
@@ -31,7 +32,8 @@ export function createServicosAvisos(mudancas: Partial<DependenciasAvisos> = {})
     correio: { sendEmail: async (email) => void enviados.push(email) },
     maquinas: MAQUINAS,
     origemDaTela: ORIGEM,
-    getAgora: () => AGORA,
+    getAgora: () => new Date(AGORA.getTime() + esperado),
+    wait: async (ms) => void (esperado += ms),
     writeRegistro: (registro) => registros.push(registro),
     ...mudancas,
   };

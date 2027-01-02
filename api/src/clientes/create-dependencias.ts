@@ -21,7 +21,7 @@ const createClientes = () => ({ banco: DynamoDBDocumentClient.from(new DynamoDBC
 export const createDependencias = (configuracao: Configuracao, { banco, funcoes } = createClientes()): Dependencias => ({
   ...SERVICOS_NAO_LIGADOS,
   verifyToken: createVerifyToken(createVerificadorCognito(configuracao)),
-  contas: createRepositorioContas(banco, { tabela: configuracao.tabelaContas, prazoMs: PRAZO_SERVICO_MS }),
+  contas: createRepositorioContas(banco, { tabela: configuracao.tabelaContas, prazoMs: PRAZO_SERVICO_MS, writeRegistro }),
   conversa: createRepositorioConversa(banco, { tabela: configuracao.tabelaConversas, prazoMs: PRAZO_SERVICO_MS }),
   chat: createServicoChat(funcoes, { funcaoResposta: configuracao.funcaoResposta, prazoMs: PRAZO_SERVICO_MS }),
   sensor: createServicoSensor(funcoes, {
@@ -58,11 +58,12 @@ export const createDependenciasAvisos = (
   configuracao: ConfiguracaoAvisos,
   { banco, email } = createClientesAvisos(),
 ): DependenciasAvisos => ({
-  contas: createRepositorioContas(banco, { tabela: configuracao.tabelaContas, prazoMs: PRAZO_SERVICO_MS }),
+  contas: createRepositorioContas(banco, { tabela: configuracao.tabelaContas, prazoMs: PRAZO_SERVICO_MS, writeRegistro }),
   avisos: createRepositorioAvisos(banco, { tabela: configuracao.tabelaAvisos, prazoMs: PRAZO_SERVICO_MS }),
   correio: createCorreio(email, { remetente: configuracao.remetente, prazoMs: PRAZO_ENVIO_MS }),
   maquinas: configuracao.maquinas,
   origemDaTela: configuracao.origemDaTela,
   getAgora: () => new Date(),
+  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   writeRegistro,
 });

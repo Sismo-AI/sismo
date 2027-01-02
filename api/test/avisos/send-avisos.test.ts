@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PRAZO_ENVIO_MS, sendAvisos, TRAVA_MS } from '../../src/avisos/send-avisos.ts';
+import { PRAZO_SERVICO_MS } from '../../src/configuracao.ts';
 import { evento, normalizacao, readEvento } from '../chamados/create-eventos.ts';
-import { ORIGEM } from '../create-dependencias.ts';
+import { AGORA, ORIGEM } from '../create-dependencias.ts';
 import { createAvisosNaMemoria, createEventoDaTabela, createServicosAvisos } from './create-servicos-avisos.ts';
 
 const TODOS = ['ana@exemplo.com', 'bia@exemplo.com', 'dev@exemplo.com'];
@@ -94,7 +95,7 @@ test('se um envio falhar, os outros continuam, e a nova tentativa só envia o qu
   assert.deepEqual([enviados.length, enviados[5]?.para], [6, 'bia@exemplo.com']);
 });
 
-test('envio que parou no meio espera a trava vencer antes de tentar de novo', async () => {
+test('envio que parou no meio é retomado quando a trava vence, na mesma execução', async () => {
   const marcas = new Map(
     TODOS.map((email) => [
       `emp-alimentos-ficticia#usu-${email.split('@')[0]}#problema_encontrado#cha-0001:alerta:1`,
@@ -102,13 +103,29 @@ test('envio que parou no meio espera a trava vencer antes de tentar de novo', as
     ]),
   );
   const { dependencias, enviados } = createServicosAvisos({ avisos: createAvisosNaMemoria(marcas) });
-  const lote = createEventoDaTabela(evento('alerta'));
-  assert.deepEqual(await sendAvisos(lote, dependencias), { batchItemFailures: [{ itemIdentifier: '1' }] });
-  assert.equal(enviados.length, 0);
-  const depois = { ...dependencias, getAgora: () => new Date('2026-12-29T12:10:20.000Z') };
-  assert.deepEqual(await sendAvisos(lote, depois), SEM_FALHA);
+  assert.deepEqual(await sendAvisos(createEventoDaTabela(evento('alerta')), dependencias), SEM_FALHA);
   assert.equal(enviados.length, 3);
-  assert.ok(TRAVA_MS > PRAZO_ENVIO_MS);
+});
+
+test('se outro processo continuar enviando, o registro volta para nova tentativa', async () => {
+  const avisos = { ...createAvisosNaMemoria(), claimEnvio: async () => 'em_andamento' as const };
+  const { dependencias, enviados, registros } = createServicosAvisos({ avisos });
+  const resultado = await sendAvisos(createEventoDaTabela(aprovacao), dependencias);
+  assert.deepEqual([resultado, enviados], [{ batchItemFailures: [{ itemIdentifier: '1' }] }, []]);
+  assert.equal(registros[0]?.evento, 'aviso_em_andamento');
+});
+
+test('a trava gravada dura mais que a reserva, o envio e a marca juntos', async () => {
+  const prazos: string[] = [];
+  const memoria = createAvisosNaMemoria();
+  const avisos: typeof memoria = {
+    ...memoria,
+    claimEnvio: (marca, agora) => (prazos.push(marca.prazoEm), memoria.claimEnvio(marca, agora)),
+  };
+  const { dependencias } = createServicosAvisos({ avisos });
+  await sendAvisos(createEventoDaTabela(aprovacao), dependencias);
+  assert.deepEqual(prazos, [new Date(AGORA.getTime() + TRAVA_MS).toISOString()]);
+  assert.ok(TRAVA_MS >= 2 * PRAZO_SERVICO_MS + PRAZO_ENVIO_MS);
 });
 
 test('e-mail enviado não é repetido só porque a marca não foi gravada', async () => {
@@ -131,11 +148,16 @@ test('sem a tabela de contas ou de avisos, o registro volta para nova tentativa'
 
 test('etapa fora do formato é registrada e não trava as próximas', async () => {
   const incompleta = { ...aprovacao, aprovacaoId: 'outro' };
-  const { destinos, registros, resultado } = await enviar({ etapa: 'alerta' }, incompleta, normalizacao);
+  const semValor = { ...aprovacao, valorCentavos: 0 };
+  const { destinos, registros, resultado } = await enviar({ etapa: 'alerta' }, incompleta, semValor, normalizacao);
   assert.deepEqual([destinos, resultado], [TODOS, SEM_FALHA]);
   assert.deepEqual(
-    registros.map((registro) => registro.evento),
-    ['aviso_ignorado', 'aviso_ignorado'],
+    registros.map((registro) => [registro.evento, registro.sequencia]),
+    [
+      ['aviso_ignorado', '1'],
+      ['aviso_ignorado', '2'],
+      ['aviso_ignorado', '3'],
+    ],
   );
 });
 
