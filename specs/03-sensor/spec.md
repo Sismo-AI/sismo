@@ -96,7 +96,7 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 | "Normalizar" e simular de novo com um chamado em andamento | Frentes 4 e 6 | São dois chamados, e a chave `chamadoId:tipo` não impede comprar a mesma peça em cada um. Falta definir se o chamado anterior é encerrado antes de o novo comprar |
 | Momento em que o agente relê a vibração | Frentes 4 e 6 | A máquina só normaliza pelo botão, depois da contratação do técnico |
 | Lista de leituras da última hora | Tarefa #99 | O formato `lista-leituras` já existe em `contratos/` |
-| Nome da coluna de ordenação da tabela do histórico | Frentes 2 e 6 | O código usa `ordem`. O ADR 0011, que define a tabela, ainda é uma proposta |
+| Aceite do ADR 0011, que define a tabela do histórico | Equipe | O código segue a proposta. Se ela mudar, só a gravação das etapas muda |
 
 ## Fora de escopo
 

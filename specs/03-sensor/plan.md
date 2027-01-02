@@ -44,7 +44,7 @@ A tabela, as Lambdas e as permissões são criadas pela frente 2 em `infra/`.
 
 - Abrir uma falha grava a etapa `alerta`. Normalizar grava a etapa `normalizacao`.
 - O estado da máquina e a etapa entram em uma única transação do DynamoDB. Se o histórico estiver fora do ar, o comando falha e nada muda.
-- Cada etapa é gravada com a condição de ainda não existir, na tabela descrita no plano da frente 6. A coluna de ordenação se chama `ordem`, nome a confirmar com as frentes 2 e 6.
+- Cada etapa é gravada com a condição de ainda não existir, na tabela descrita no plano da frente 6. A coluna de ordenação se chama `ordem`, como em `infra/`.
 
 ## Tarefa 5 — Última hora e resposta de erro
 
