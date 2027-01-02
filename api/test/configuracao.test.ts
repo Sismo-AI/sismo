@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readConfiguracao } from '../src/configuracao.ts';
+import { readConfiguracao, readConfiguracaoAvisos, readConfiguracaoChat } from '../src/configuracao.ts';
 import { MAQUINAS } from './create-dependencias.ts';
 
 const ambiente = {
@@ -8,6 +8,8 @@ const ambiente = {
   COGNITO_CLIENT_ID: 'cliente',
   CONTAS_TABELA_NOME: 'contas',
   SENSOR_LEITURA_FUNCAO_NOME: 'sensor-leitura',
+  CONVERSAS_TABELA_NOME: 'conversas',
+  CHAT_RESPOSTA_FUNCAO_NOME: 'chat-resposta',
   TELA_ORIGEM: 'https://tela.exemplo',
   MAQUINAS: JSON.stringify(MAQUINAS),
 };
@@ -18,6 +20,8 @@ test('lê a configuração completa', () => {
     clientId: 'cliente',
     tabelaContas: 'contas',
     funcaoLeitura: 'sensor-leitura',
+    tabelaConversas: 'conversas',
+    funcaoResposta: 'chat-resposta',
     origemDaTela: 'https://tela.exemplo',
     maquinas: MAQUINAS,
     demonstracao: null,
@@ -84,4 +88,21 @@ test('a demonstração só liga com a configuração dela completa e uma máquin
     () => readConfiguracao({ ...ambiente, ...demonstracao, MAQUINAS: emDuasEmpresas }),
     /^Error: DEMONSTRACAO_MAQUINA_ID precisa ser/,
   );
+});
+
+test('a função que responde o chat só precisa da tabela de conversas', () => {
+  assert.deepEqual(readConfiguracaoChat(ambiente), { tabelaConversas: 'conversas' });
+  assert.throws(() => readConfiguracaoChat({}), { message: 'Configure as variáveis de ambiente: CONVERSAS_TABELA_NOME.' });
+});
+
+test('a função dos avisos lê só o que usa, e o remetente precisa ser um endereço', () => {
+  const avisos = { ...ambiente, AVISOS_TABELA_NOME: 'avisos', AVISOS_REMETENTE: 'sismo@exemplo.com' };
+  assert.deepEqual(readConfiguracaoAvisos(avisos), {
+    tabelaContas: 'contas',
+    tabelaAvisos: 'avisos',
+    remetente: 'sismo@exemplo.com',
+    origemDaTela: 'https://tela.exemplo',
+    maquinas: MAQUINAS,
+  });
+  assert.throws(() => readConfiguracaoAvisos({ ...avisos, AVISOS_REMETENTE: 'Sismo <sismo@exemplo.com>' }), /AVISOS_REMETENTE precisa ser/);
 });

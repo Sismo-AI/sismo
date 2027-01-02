@@ -1,6 +1,6 @@
 # web
 
-Tela do Sismo para a fábrica: login, criação da própria senha no primeiro acesso, menu conforme o papel, painel das máquinas, limites do agente e aprovações. Feita com React e TypeScript (Vite). Ela conversa só com a `api` e com o login do Cognito, e não guarda credencial da AWS.
+Tela do Sismo para a fábrica: login, criação da própria senha no primeiro acesso, menu conforme o papel, painel das máquinas, limites do agente, aprovações e equipe. Feita com React e TypeScript (Vite). Ela conversa só com a `api` e com o login do Cognito, e não guarda credencial da AWS.
 
 ## Rodar no computador
 
@@ -64,6 +64,13 @@ O pacote publicado sem as três variáveis mostra só um aviso de que falta conf
 - Compra paga ou recusada mostra "Avisar o agente de novo". Ele repete a mesma decisão, sem cobrar outra vez, para o chamado não ficar parado se o aviso se perdeu.
 - Sem resposta, a tela pede para conferir antes de repetir. Ela não diz que falhou, porque a compra pode ter acontecido.
 
+## Como a conversa se comporta
+
+- Fica dentro do chamado. A resposta aparece na atualização seguinte: 3 segundos enquanto o agente responde, 10 no resto do tempo.
+- Se o envio ficar sem resposta, o texto continua no campo. Enviar de novo usa o mesmo identificador e não repete a mensagem.
+- Tudo aparece como texto puro.
+- No simulado, uma mensagem com a palavra "falha" falha na primeira vez e funciona ao reenviar.
+
 ## Como a barra de demonstração se comporta
 
 - Só aparece para contas de desenvolvedor e com a demonstração ligada na `api`, que confere as duas regras de novo em cada ação.
@@ -83,6 +90,7 @@ A sessão vale só na aba aberta e termina ao fechar a aba ([ADR 0017](../docs/a
 | `src/limites`      | Limites de cada máquina                           |
 | `src/aprovacoes`   | Compras que esperam decisão e as já decididas     |
 | `src/chamados`     | Lista de chamados e o que o agente fez em cada um |
+| `src/chat`         | Conversa com o agente dentro do chamado           |
 | `src/demonstracao` | Barra para apresentar os três cenários            |
 | `src/cena`         | Fundo animado, que muda com a situação da máquina |
 | `src/simulado`     | Respostas simuladas                               |

@@ -3,19 +3,24 @@ import { isObjeto, isTexto } from './validar.ts';
 
 export const PRAZO_SERVICO_MS = 2_500;
 export const PRAZO_COMPRA_MS = 15_000;
+export const PRAZO_ACESSO_MS = 8_000;
 
 const VARIAVEIS = [
   'COGNITO_USER_POOL_ID',
   'COGNITO_CLIENT_ID',
   'CONTAS_TABELA_NOME',
   'SENSOR_LEITURA_FUNCAO_NOME',
+  'CONVERSAS_TABELA_NOME',
+  'CHAT_RESPOSTA_FUNCAO_NOME',
   'TELA_ORIGEM',
   'MAQUINAS',
 ] as const;
 
 const VARIAVEIS_DEMONSTRACAO = ['DEMONSTRACAO_MAQUINA_ID', 'SENSOR_COMANDO_FUNCAO_NOME', 'VENDEDOR_CENARIO_FUNCAO_NOME'] as const;
 
-type Variavel = (typeof VARIAVEIS)[number] | (typeof VARIAVEIS_DEMONSTRACAO)[number];
+const VARIAVEIS_AVISOS = ['CONTAS_TABELA_NOME', 'AVISOS_TABELA_NOME', 'AVISOS_REMETENTE', 'TELA_ORIGEM', 'MAQUINAS'] as const;
+
+type Variavel = (typeof VARIAVEIS)[number] | (typeof VARIAVEIS_AVISOS)[number] | (typeof VARIAVEIS_DEMONSTRACAO)[number];
 type Leitor = (nome: Variavel) => string;
 
 export type ConfiguracaoDemonstracao = { maquinaId: string; funcaoComando: string; funcaoCenario: string };
@@ -25,6 +30,8 @@ export type Configuracao = {
   clientId: string;
   tabelaContas: string;
   funcaoLeitura: string;
+  tabelaConversas: string;
+  funcaoResposta: string;
   origemDaTela: string;
   maquinas: MaquinaCadastrada[];
   demonstracao: ConfiguracaoDemonstracao | null;
@@ -83,8 +90,43 @@ function readDemonstracao(read: Leitor, maquinas: MaquinaCadastrada[]): Configur
   return { maquinaId, funcaoComando: read('SENSOR_COMANDO_FUNCAO_NOME'), funcaoCenario: read('VENDEDOR_CENARIO_FUNCAO_NOME') };
 }
 
-export function readConfiguracao(ambiente: Record<string, string | undefined>): Configuracao {
-  const read: Leitor = (nome) => ambiente[nome]?.trim() ?? '';
+export type ConfiguracaoAvisos = Pick<Configuracao, 'tabelaContas' | 'origemDaTela' | 'maquinas'> & {
+  tabelaAvisos: string;
+  remetente: string;
+};
+
+type VariaveisDeAmbiente = Record<string, string | undefined>;
+
+const createLeitor =
+  (ambiente: VariaveisDeAmbiente): Leitor =>
+  (nome) =>
+    ambiente[nome]?.trim() ?? '';
+
+export function readConfiguracaoChat(ambiente: VariaveisDeAmbiente): Pick<Configuracao, 'tabelaConversas'> {
+  const read = createLeitor(ambiente);
+  requireVariaveis(['CONVERSAS_TABELA_NOME'], read);
+  return { tabelaConversas: read('CONVERSAS_TABELA_NOME') };
+}
+
+function readRemetente(texto: string): string {
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(texto)) throw new Error('AVISOS_REMETENTE precisa ser só um endereço de e-mail.');
+  return texto;
+}
+
+export function readConfiguracaoAvisos(ambiente: VariaveisDeAmbiente): ConfiguracaoAvisos {
+  const read = createLeitor(ambiente);
+  requireVariaveis(VARIAVEIS_AVISOS, read);
+  return {
+    tabelaContas: read('CONTAS_TABELA_NOME'),
+    tabelaAvisos: read('AVISOS_TABELA_NOME'),
+    remetente: readRemetente(read('AVISOS_REMETENTE')),
+    origemDaTela: readOrigem(read('TELA_ORIGEM')),
+    maquinas: readMaquinas(read('MAQUINAS')),
+  };
+}
+
+export function readConfiguracao(ambiente: VariaveisDeAmbiente): Configuracao {
+  const read = createLeitor(ambiente);
   requireVariaveis(VARIAVEIS, read);
   const maquinas = readMaquinas(read('MAQUINAS'));
   return {
@@ -92,6 +134,8 @@ export function readConfiguracao(ambiente: Record<string, string | undefined>): 
     clientId: read('COGNITO_CLIENT_ID'),
     tabelaContas: read('CONTAS_TABELA_NOME'),
     funcaoLeitura: read('SENSOR_LEITURA_FUNCAO_NOME'),
+    tabelaConversas: read('CONVERSAS_TABELA_NOME'),
+    funcaoResposta: read('CHAT_RESPOSTA_FUNCAO_NOME'),
     origemDaTela: readOrigem(read('TELA_ORIGEM')),
     maquinas,
     demonstracao: readDemonstracao(read, maquinas),

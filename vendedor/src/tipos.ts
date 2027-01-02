@@ -81,7 +81,7 @@ export interface RegistroEntrega {
 
 export interface RepositorioEntregas {
   findPorIdentificador(identificadorPagamento: string): Promise<RegistroEntrega | null>;
-  saveEntrega(registro: RegistroEntrega): Promise<void>;
+  saveEntrega(registro: RegistroEntrega): Promise<RegistroEntrega>;
 }
 
 export interface FiltroOfertas {

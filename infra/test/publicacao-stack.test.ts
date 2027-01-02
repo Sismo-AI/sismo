@@ -62,10 +62,8 @@ test('só o GitHub entrega a identidade, e o acesso dura até uma hora', () => {
   template.hasResourceProperties('AWS::IAM::Role', { MaxSessionDuration: 3600 });
 });
 
-test('o papel do GitHub só usa os papéis do CDK desta conta', () => {
-  const papelDoCdk = (nome: string) => ({
-    'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, `:iam::${CONTA_FICTICIA}:role/cdk-hnb659fds-${nome}-${CONTA_FICTICIA}-us-east-1`]],
-  });
+test('o papel do GitHub só usa os papéis do CDK desta conta e o que envia a tela', () => {
+  const papelDoCdk = (nome: string) => `arn:aws:iam::${CONTA_FICTICIA}:role/cdk-hnb659fds-${nome}-${CONTA_FICTICIA}-us-east-1`;
   template.resourceCountIs('AWS::IAM::Role', 1);
   template.resourceCountIs('AWS::IAM::Policy', 1);
   template.hasResourceProperties('AWS::IAM::Role', { ManagedPolicyArns: Match.absent(), Policies: Match.absent() });
@@ -75,7 +73,10 @@ test('o papel do GitHub só usa os papéis do CDK desta conta', () => {
         {
           Effect: 'Allow',
           Action: 'sts:AssumeRole',
-          Resource: ['deploy-role', 'file-publishing-role', 'lookup-role'].map(papelDoCdk),
+          Resource: [
+            ...['deploy-role', 'file-publishing-role', 'lookup-role'].map(papelDoCdk),
+            `arn:aws:iam::${CONTA_FICTICIA}:role/sismo-envio-tela`,
+          ],
         },
       ],
     },
@@ -95,8 +96,46 @@ test('o workflow não publica o próprio acesso', () => {
 });
 
 test('o workflow roda só na main, pede aprovação e esconde o número da conta', () => {
-  const workflow = readFileSync(new URL('../../.github/workflows/publicar.yml', import.meta.url), 'utf8');
+  const workflow = readFileSync(new URL('../../.github/workflows/publicar.yml', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   assert.match(workflow, /^on:\n {2}push:\n {4}branches: \[main\]\n\n/m);
+  assert.match(workflow, /^permissions: \{\}$/m);
+  assert.match(workflow, /^ {10}persist-credentials: false$/m);
   assert.match(workflow, /^ {4}environment: producao$/m);
-  assert.match(workflow, /^ {10}mask-aws-account-id: true$/m);
+  assert.equal(workflow.match(/configure-aws-credentials@/g)?.length, workflow.match(/^ {10}mask-aws-account-id: true$/gm)?.length);
+});
+
+test('a tela é montada sem acesso à AWS e enviada com o papel que só faz isso', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/publicar.yml', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const getPasso = (nome: string) => workflow.split('      - ').find((passo) => passo.startsWith(`name: ${nome}\n`)) ?? '';
+  const montagem = getPasso('Montar a tela');
+  for (const variavel of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'])
+    assert.ok(montagem.includes(`          ${variavel}: ""\n`), variavel);
+  assert.match(montagem, /^ {10}env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL npm run build$/m);
+  const acesso = getPasso('Receber o acesso que só envia a tela');
+  for (const linha of ['role-to-assume: ${{ env.TELA_ENVIO_PAPEL }}', 'role-chaining: true', 'role-skip-session-tagging: true'])
+    assert.ok(acesso.includes(`          ${linha}\n`), linha);
+  assert.match(getPasso('Publicar'), / --outputs-file saidas\.json$/m);
+});
+
+test('a tela recebe os nomes de variáveis que ela lê', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/publicar.yml', import.meta.url), 'utf8');
+  const configuracao = readFileSync(new URL('../../web/src/configuracao.ts', import.meta.url), 'utf8');
+  const list = (texto: string, padrao: RegExp) => [...texto.matchAll(padrao)].map(([, variavel]) => variavel).sort();
+  const lidas = list(configuracao, /\b(VITE_\w+):/g);
+  assert.equal(lidas.length, 3);
+  assert.deepEqual(list(workflow, /"(VITE_\w+)=/g), lidas);
+});
+
+test('o workflow lê só saídas que as stacks criam', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/publicar.yml', import.meta.url), 'utf8');
+  const { acesso, api, tela } = createAplicacao(CONTA_FICTICIA);
+  const saidas = [acesso, api, tela].flatMap((stack) =>
+    Object.keys(Template.fromStack(stack).findOutputs('*')).map((saida) => `${stack.stackName}.${saida}`),
+  );
+  const lidas = [...workflow.matchAll(/read\(\."([\w-]+)"\.(\w+)\)/g)].map(([, stack, saida]) => `${stack}.${saida}`);
+  assert.equal(lidas.length, 5);
+  assert.deepEqual(
+    lidas.filter((lida) => !saidas.includes(lida)),
+    [],
+  );
 });

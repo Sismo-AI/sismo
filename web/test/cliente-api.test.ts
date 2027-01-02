@@ -181,3 +181,27 @@ test('os comandos da demonstração vão no formato esperado, e resposta estranh
   expect(await api.changeCenario('compra_bloqueada')).toEqual({ erro: 'indisponivel' });
   expect(buscar.mock.calls[1]?.[1]?.body).toBe('{"cenario":"compra_bloqueada"}');
 });
+
+test('a conversa usa a rota do chamado e envia só o identificador e o texto', async () => {
+  const mensagem = { mensagemId: 'msg-1', autorNome: 'Ana', texto: 'Oi', criadaEm: '2026-12-29T12:10:00.000Z', estado: 'processando' };
+  const { api, buscar } = createApi(async () => Response.json({ mensagem, mensagens: [mensagem] }));
+  expect(await api.sendMensagem('cha-0001', { mensagemId: 'msg-1', texto: 'Oi' })).toMatchObject({ dados: { mensagem } });
+  expect(buscar.mock.calls[0]?.[0]).toBe('https://api.exemplo/chamados/cha-0001/mensagens');
+  expect(buscar.mock.calls[0]?.[1]?.body).toBe('{"mensagemId":"msg-1","texto":"Oi"}');
+  expect(await api.listMensagens('cha-0001')).toMatchObject({ dados: { mensagens: [mensagem] } });
+  const semTexto = createApi(async () => Response.json({ mensagens: [{ ...mensagem, estado: 'respondida' }] }));
+  expect(await semTexto.api.listMensagens('cha-0001')).toEqual({ erro: 'indisponivel' });
+});
+
+test('a equipe usa as rotas certas, e papel de desenvolvedor na resposta não é aceito', async () => {
+  const conta = { usuarioId: 'usu/bia', nome: 'Bia', email: 'bia@fabrica.exemplo', papel: 'administrador' } as const;
+  const { api, buscar } = createApi(async () => Response.json({ conta }));
+  expect(await api.changePapel('usu/bia', 'administrador')).toEqual({ dados: { conta } });
+  await api.createConta({ nome: 'Bia', email: conta.email, papel: 'comum' });
+  expect(buscar.mock.calls.map(([rota, pedido]) => [String(rota).split('/equipe')[1], pedido?.method, pedido?.body])).toEqual([
+    ['/usu%2Fbia', 'PATCH', '{"papel":"administrador"}'],
+    ['', 'POST', '{"nome":"Bia","email":"bia@fabrica.exemplo","papel":"comum"}'],
+  ]);
+  const estranha = createApi(async () => Response.json({ contas: [{ ...conta, papel: 'desenvolvedor' }] }));
+  expect(await estranha.api.listEquipe()).toEqual({ erro: 'indisponivel' });
+});

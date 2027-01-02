@@ -11,6 +11,8 @@ import type {
   Demonstracao,
   ResultadoComando,
   Conta,
+  ContaCriada,
+  ContaDaEquipe,
   EstadoAprovacao,
   EtapaChamado,
   Fornecedor,
@@ -19,6 +21,7 @@ import type {
   Limites,
   ListaAprovacoes,
   MaquinaPainel,
+  MensagemChat,
   Painel,
   Papel,
   Parte,
@@ -124,6 +127,16 @@ const isGastos = (dado: unknown): dado is Gastos => isCampos(dado) && isNumero(d
 export const isLimites = (dado: unknown): dado is Limites =>
   isCampos(dado) &&
   (dado.autorizacao === null ? dado.gastos === null : isAutorizacao(dado.autorizacao) && isParteDe(isGastos)(dado.gastos));
+
+const isContaDaEquipe = (dado: unknown): dado is ContaDaEquipe =>
+  isConta(dado) && dado.papel !== 'desenvolvedor' && 'usuarioId' in dado && isTexto(dado.usuarioId);
+
+export const isEquipe = (dado: unknown): dado is { contas: ContaDaEquipe[] } => isCampos(dado) && isListaDe(isContaDaEquipe)(dado.contas);
+
+export const isContaMudada = (dado: unknown): dado is { conta: ContaDaEquipe } => isCampos(dado) && isContaDaEquipe(dado.conta);
+
+export const isContaCriada = (dado: unknown): dado is ContaCriada =>
+  isContaMudada(dado) && 'senhaEnviada' in dado && typeof dado.senhaEnviada === 'boolean';
 
 export const isListaFornecedores = (dado: unknown): dado is { fornecedores: Fornecedor[] } =>
   isCampos(dado) && isListaDe(isFornecedor)(dado.fornecedores);
@@ -233,3 +246,16 @@ export const isResultadoComando = (dado: unknown): dado is ResultadoComando =>
   isCampos(dado) &&
   isUmDe(RESULTADOS, dado.resultado) &&
   isOpcional(dado.agenteAvisado, (valor) => valor === null || typeof valor === 'boolean');
+
+const isMensagem = (dado: unknown): dado is MensagemChat =>
+  isCampos(dado) &&
+  isTexto(dado.mensagemId) &&
+  isTexto(dado.autorNome) &&
+  isTexto(dado.texto) &&
+  isInstante(dado.criadaEm) &&
+  (dado.estado === 'respondida' ? isTexto(dado.resposta) : dado.estado === 'processando' || dado.estado === 'falhou');
+
+export const isListaMensagens = (dado: unknown): dado is { mensagens: MensagemChat[] } =>
+  isCampos(dado) && isListaDe(isMensagem)(dado.mensagens);
+
+export const isMensagemEnviada = (dado: unknown): dado is { mensagem: MensagemChat } => isCampos(dado) && isMensagem(dado.mensagem);

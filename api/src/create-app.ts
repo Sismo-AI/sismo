@@ -3,7 +3,9 @@ import { cors } from 'hono/cors';
 import { addRotasAprovacoes } from './aprovacoes/add-rotas.ts';
 import { addRotasAutorizacoes } from './autorizacoes/add-rotas.ts';
 import { addRotasChamados } from './chamados/add-rotas.ts';
+import { addRotasChat } from './chat/add-rotas.ts';
 import { addRotasDemonstracao } from './demonstracao/add-rotas.ts';
+import { addRotasEquipe } from './equipe/add-rotas.ts';
 import { readPainel } from './read-painel.ts';
 import { Recusa } from './recusa.ts';
 import { requireLogin } from './require-acesso.ts';
@@ -33,8 +35,10 @@ export function createApp(dependencias: Dependencias): Hono<Ambiente> {
   app.get('/painel', async (contexto) => contexto.json(await readPainel(contexto.get('conta'), dependencias)));
 
   addRotasChamados(app, dependencias);
+  addRotasChat(app, dependencias);
   addRotasAutorizacoes(app, dependencias);
   addRotasAprovacoes(app, dependencias);
+  addRotasEquipe(app, dependencias);
   addRotasDemonstracao(app, dependencias);
 
   return app;

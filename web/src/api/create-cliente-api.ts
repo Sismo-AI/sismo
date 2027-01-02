@@ -6,11 +6,16 @@ import {
   isChamado,
   isCenario,
   isConta,
+  isContaCriada,
+  isContaMudada,
   isDemonstracao,
   isLimites,
+  isEquipe,
   isListaAprovacoes,
   isListaChamados,
   isListaFornecedores,
+  isListaMensagens,
+  isMensagemEnviada,
   isPainel,
   isResultadoComando,
   isResultadoDecisao,
@@ -19,7 +24,7 @@ import {
 import { withPrazo } from './with-prazo.ts';
 
 type Validador<T> = (dado: unknown) => dado is T;
-type Envio = { corpo?: unknown; prazoMs: number };
+type Envio = { metodo?: 'POST' | 'PATCH'; corpo?: unknown; prazoMs: number };
 type Dependencias = { apiUrl: string; getToken: () => Promise<string | null>; fetch?: typeof fetch };
 
 const ERROS: Record<number, ErroApi> = {
@@ -31,13 +36,13 @@ const ERROS: Record<number, ErroApi> = {
 };
 
 export function createClienteApi({ apiUrl, getToken, fetch: buscar = fetch }: Dependencias): ClienteApi {
-  async function request<T>(rota: string, isEsperado: Validador<T>, { corpo, prazoMs }: Envio): Promise<Resposta<T>> {
+  async function request<T>(rota: string, isEsperado: Validador<T>, { metodo = 'POST', corpo, prazoMs }: Envio): Promise<Resposta<T>> {
     const token = await getToken();
     if (!token) return { erro: 'sessao_encerrada' };
     const resposta = await buscar(`${apiUrl}${rota}`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(prazoMs),
-      ...(corpo === undefined ? {} : { method: 'POST', body: JSON.stringify(corpo) }),
+      ...(corpo === undefined ? {} : { method: metodo, body: JSON.stringify(corpo) }),
     });
     const erro = resposta.ok ? null : (ERROS[resposta.status] ?? 'indisponivel');
     if (erro === 'recusado') return { erro, ...readMensagem(await resposta.json()) };
@@ -58,12 +63,19 @@ export function createClienteApi({ apiUrl, getToken, fetch: buscar = fetch }: De
   const post = <T>(rota: string, isEsperado: Validador<T>, corpo: unknown = {}) =>
     send(rota, isEsperado, { corpo, prazoMs: PRAZO_ACAO_MS });
   const getRota = (aprovacaoId: string, acao: string) => `/aprovacoes/${encodeURIComponent(aprovacaoId)}/${acao}`;
+  const getRotaMensagens = (chamadoId: string) => `/chamados/${encodeURIComponent(chamadoId)}/mensagens`;
 
   return {
     getConta: () => get('/conta', isConta),
+    listEquipe: () => get('/equipe', isEquipe),
+    createConta: (pedido) => post('/equipe', isContaCriada, pedido),
+    changePapel: (usuarioId, papel) =>
+      send(`/equipe/${encodeURIComponent(usuarioId)}`, isContaMudada, { metodo: 'PATCH', corpo: { papel }, prazoMs: PRAZO_ACAO_MS }),
     getPainel: () => get('/painel', isPainel),
     listChamados: () => get('/chamados', isListaChamados),
     getChamado: (chamadoId) => get(`/chamados/${encodeURIComponent(chamadoId)}`, isChamado),
+    listMensagens: (chamadoId) => get(getRotaMensagens(chamadoId), isListaMensagens),
+    sendMensagem: (chamadoId, envio) => post(getRotaMensagens(chamadoId), isMensagemEnviada, envio),
     getDemonstracao: () => get('/demonstracao', isDemonstracao),
     changeCenario: (cenario) => post('/demonstracao/cenario', isCenario, { cenario }),
     runComando: (acao) => post('/demonstracao/maquina', isResultadoComando, { acao }),

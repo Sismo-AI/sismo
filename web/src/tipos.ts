@@ -2,6 +2,14 @@ export type Papel = 'administrador' | 'comum' | 'desenvolvedor';
 
 export type Conta = { nome: string; email: string; papel: Papel };
 
+export type PapelDaEquipe = Exclude<Papel, 'desenvolvedor'>;
+
+export type PedidoConta = { nome: string; email: string; papel: PapelDaEquipe };
+
+export type ContaDaEquipe = PedidoConta & { usuarioId: string };
+
+export type ContaCriada = { conta: ContaDaEquipe; senhaEnviada: boolean };
+
 export type Leitura = {
   empresaId: string;
   maquinaId: string;
@@ -150,15 +158,29 @@ export type ResultadoComando = {
   agenteAvisado?: boolean | null;
 };
 
+export type MensagemChat = {
+  mensagemId: string;
+  autorNome: string;
+  texto: string;
+  criadaEm: string;
+  estado: 'processando' | 'respondida' | 'falhou';
+  resposta?: string;
+};
+
 export type ErroApi = 'sessao_encerrada' | 'sem_acesso' | 'nao_encontrado' | 'recusado' | 'indisponivel';
 
 export type Resposta<T> = { dados: T } | { erro: ErroApi; mensagem?: string };
 
 export type ClienteApi = {
   getConta: () => Promise<Resposta<Conta>>;
+  listEquipe: () => Promise<Resposta<{ contas: ContaDaEquipe[] }>>;
+  createConta: (pedido: PedidoConta) => Promise<Resposta<ContaCriada>>;
+  changePapel: (usuarioId: string, papel: PapelDaEquipe) => Promise<Resposta<{ conta: ContaDaEquipe }>>;
   getPainel: () => Promise<Resposta<Painel>>;
   listChamados: () => Promise<Resposta<{ chamados: ChamadoDaLista[] }>>;
   getChamado: (chamadoId: string) => Promise<Resposta<Chamado>>;
+  listMensagens: (chamadoId: string) => Promise<Resposta<{ mensagens: MensagemChat[] }>>;
+  sendMensagem: (chamadoId: string, envio: Pick<MensagemChat, 'mensagemId' | 'texto'>) => Promise<Resposta<{ mensagem: MensagemChat }>>;
   getDemonstracao: () => Promise<Resposta<Demonstracao>>;
   changeCenario: (cenario: CenarioDemonstracao) => Promise<Resposta<{ cenario: CenarioDemonstracao }>>;
   runComando: (acao: AcaoSensor) => Promise<Resposta<ResultadoComando>>;

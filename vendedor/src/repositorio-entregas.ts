@@ -7,11 +7,14 @@ export function createRepositorioEntregasEmMemoria(): RepositorioEntregas {
       const encontrado = registros.get(identificadorPagamento);
       return encontrado ? { ...encontrado } : null;
     },
-    async saveEntrega(registro: RegistroEntrega): Promise<void> {
-      if (registros.has(registro.identificadorPagamento)) {
-        return;
+    async saveEntrega(registro: RegistroEntrega): Promise<RegistroEntrega> {
+      const existente = registros.get(registro.identificadorPagamento);
+      if (existente) {
+        return { ...existente };
       }
-      registros.set(registro.identificadorPagamento, { ...registro });
+      const copia = { ...registro };
+      registros.set(registro.identificadorPagamento, copia);
+      return { ...copia };
     },
   };
 }

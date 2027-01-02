@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "instalar-servicos": "npm ci --ignore-scripts --prefix ../api && npm ci --ignore-scripts --prefix ../vendedor",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
@@ -22,6 +23,7 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.5",
     "aws-cdk": "2.1152.0",
+    "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
     "typescript": "~5.9",

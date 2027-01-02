@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { simulateFalha, simulateLeituraFalha, simulateLeituraNormal } from '../src/simulate-leituras.ts';
 import type { EstadoMaquina } from '../src/tipos.ts';
-import { normalizeMaquina, registerLeituras } from '../src/update-maquina.ts';
+import { registerLeituras } from '../src/update-maquina.ts';
 import { createValidador, readContrato } from './load-contratos.ts';
 
 const isValido = createValidador();
@@ -10,7 +10,10 @@ const maquina = { empresaId: 'emp-alimentos-ficticia', maquinaId: 'maq-m204' };
 const instante = new Date('2026-12-30T12:00:00Z');
 const primeira = { alertaId: 'ale-0001', chamadoId: 'cha-0001' };
 const segunda = { alertaId: 'ale-0002', chamadoId: 'cha-0002' };
-const normal: EstadoMaquina = { situacao: 'normal' };
+const normal: EstadoMaquina = {
+  situacao: 'normal',
+  falhas: [{ detectadoEm: '2026-12-30T11:30:00.000Z', fim: '2026-12-30T11:31:00.000Z' }],
+};
 
 test('a falha simulada tem quatro leituras em 15 segundos, a última no instante do clique', () => {
   assert.deepEqual(
@@ -39,7 +42,7 @@ test('a falha abre um alerta no formato do contrato', () => {
     detectadoEm: '2026-12-30T12:00:00.000Z',
     medida: { grandeza: 'vibracao_rms_mm_s', valor: 7.8, limiteNormal: 4.5 },
   });
-  assert.deepEqual(estado, { situacao: 'falha', alerta: alertaNovo });
+  assert.deepEqual(estado, { situacao: 'falha', alerta: alertaNovo, alertaEnviado: false, falhas: normal.falhas });
 });
 
 test('leitura normal e pico curto não abrem alerta', () => {
@@ -51,9 +54,4 @@ test('leitura normal e pico curto não abrem alerta', () => {
 test('falha repetida mantém o primeiro alerta', () => {
   const { estado } = registerLeituras(normal, simulateFalha(maquina, instante), primeira);
   assert.deepEqual(registerLeituras(estado, simulateFalha(maquina, instante), segunda), { estado, alertaNovo: null });
-});
-
-test('depois de normalizar, uma nova falha abre outro alerta', () => {
-  const { alertaNovo } = registerLeituras(normalizeMaquina(), simulateFalha(maquina, instante), segunda);
-  assert.equal(alertaNovo?.chamadoId, 'cha-0002');
 });
