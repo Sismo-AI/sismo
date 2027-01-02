@@ -595,3 +595,121 @@ def test_adaptadores_http_lambda_e_dynamodb() -> None:
         }
     )
     assert res_hist.ok is True
+
+
+def test_pagamento_pendente_avanca_fluxo_e_alerta_repetido_nao_recompra() -> None:
+    pagamentos = _PagamentosFalso(
+        [
+            ResultadoOperacao(
+                ok=True,
+                dados=_make_resultado_compra(
+                    chamado_id="cha-0001",
+                    tipo="diagnostico",
+                    estado="pendente",
+                    motivo="confirmacao_pendente",
+                ),
+            ),
+            ResultadoOperacao(ok=True, dados=_make_resultado_compra(chamado_id="cha-0001", tipo="diagnostico")),
+            ResultadoOperacao(
+                ok=True,
+                dados=_make_resultado_compra(
+                    chamado_id="cha-0001",
+                    tipo="peca",
+                    estado="pendente",
+                    motivo="confirmacao_pendente",
+                ),
+            ),
+            ResultadoOperacao(ok=True, dados=_make_resultado_compra(chamado_id="cha-0001", tipo="peca")),
+            ResultadoOperacao(
+                ok=True,
+                dados=_make_resultado_compra(
+                    chamado_id="cha-0001",
+                    tipo="tecnico",
+                    estado="aguardando_aprovacao",
+                    motivo="acima_do_limite_por_compra",
+                ),
+            ),
+            ResultadoOperacao(ok=True, dados=_make_resultado_compra(chamado_id="cha-0001", tipo="tecnico")),
+        ]
+    )
+    orq, _, _, _ = _build_orquestrador(pagamentos=pagamentos)
+
+    res_1 = orq.process_alerta(_make_alerta("cha-0001"))
+    assert res_1.status == "aguardando_retomada"
+    assert len(pagamentos.pedidos) == 1
+
+    res_dup_alerta = orq.process_alerta(_make_alerta("cha-0001"))
+    assert res_dup_alerta.status == "duplicado"
+    assert len(pagamentos.pedidos) == 1
+
+    res_diag_ok = orq.process_retomada(
+        {
+            "eventoId": "cha-0001:retomada:pend:diag",
+            "empresaId": "emp-fabrica-01",
+            "maquinaId": "maq-m204",
+            "chamadoId": "cha-0001",
+            "motivo": "pagamento_pendente",
+            "chaveCompra": "cha-0001:diagnostico",
+        }
+    )
+    assert res_diag_ok.status == "aguardando_retomada"
+    assert [p["ofertaId"] for p in pagamentos.pedidos] == ["ofe-diag-01", "ofe-diag-01", "ofe-peca-01"]
+
+    res_peca_ok = orq.process_retomada(
+        {
+            "eventoId": "cha-0001:retomada:pend:peca",
+            "empresaId": "emp-fabrica-01",
+            "maquinaId": "maq-m204",
+            "chamadoId": "cha-0001",
+            "motivo": "pagamento_pendente",
+            "chaveCompra": "cha-0001:peca",
+        }
+    )
+    assert res_peca_ok.status == "aguardando_retomada"
+    assert [p["ofertaId"] for p in pagamentos.pedidos] == [
+        "ofe-diag-01",
+        "ofe-diag-01",
+        "ofe-peca-01",
+        "ofe-peca-01",
+        "ofe-tec-01",
+    ]
+
+    res_reab_tec = orq.process_retomada(
+        {
+            "eventoId": "cha-0001:retomada:reab:tec",
+            "empresaId": "emp-fabrica-01",
+            "maquinaId": "maq-m204",
+            "chamadoId": "cha-0001",
+            "motivo": "compra_reaberta",
+            "chaveCompra": "cha-0001:tecnico",
+        }
+    )
+    assert res_reab_tec.status == "aguardando_normalizacao"
+    assert pagamentos.pedidos[-1]["ofertaId"] == "ofe-tec-01"
+    assert sum(1 for p in pagamentos.pedidos if p["ofertaId"] == "ofe-peca-01") == 2
+
+
+def test_recusa_compra_encerra_e_escala_para_pessoa() -> None:
+    pagamentos = _PagamentosFalso(
+        [
+            ResultadoOperacao(
+                ok=True,
+                dados=_make_resultado_compra(
+                    chamado_id="cha-0001",
+                    tipo="diagnostico",
+                    estado="recusada",
+                    motivo="fornecedor_nao_autorizado",
+                ),
+            )
+        ]
+    )
+    orq, hist, repo_estado, _ = _build_orquestrador(pagamentos=pagamentos)
+    res = orq.process_alerta(_make_alerta("cha-0001"))
+    assert res.status == "escalado_humano"
+    assert hist.eventos[-1]["etapa"] == "precisa_de_uma_pessoa"
+    assert hist.eventos[-1]["motivo"] == "fornecedor_nao_autorizado"
+    assert repo_estado.find_chamado_ativo_maquina("emp-fabrica-01", "maq-m204") is None
+
+    res_encerrado = orq.process_alerta(_make_alerta("cha-0001"))
+    assert res_encerrado.status == "duplicado"
+    assert len(pagamentos.pedidos) == 1

@@ -226,7 +226,53 @@ class OrquestradorChamados:
             raise RuntimeError(resultado.erro or "Falha ao chamar pagamentos.")
         return resultado.dados
 
-    def _decidir_e_comprar_reparo(self, estado: EstadoChamado) -> ResultadoFluxo:
+    def _handle_compra_nao_confirmada(
+        self,
+        estado: EstadoChamado,
+        tipo: str,
+        chave_compra: str,
+        resultado: dict[str, Any],
+    ) -> ResultadoFluxo:
+        estado_compra = str(resultado["estado"])
+        motivo = str(resultado.get("motivo", ""))
+        if estado_compra == "recusada":
+            descricao = (
+                f"Compra de {tipo} recusada por uma pessoa. Aguardando reabertura administrativa."
+                if motivo == "aprovacao_recusada"
+                else f"Compra de {tipo} recusada ({motivo or 'motivo não informado'}). Escalonado para equipe humana."
+            )
+            self._emit_evento(
+                evento_id=f"{estado.chamado_id}:pessoa:recusa:{tipo}",
+                chamado_id=estado.chamado_id,
+                empresa_id=estado.empresa_id,
+                maquina_id=estado.maquina_id,
+                etapa="precisa_de_uma_pessoa",
+                descricao=descricao,
+                chave_compra=chave_compra,
+                estado=estado_compra,
+                motivo=motivo or None,
+            )
+            estado.ativo = False
+            self._repositorio_estado.save_estado_chamado(estado)
+            return ResultadoFluxo(
+                status="escalado_humano",
+                chamado_id=estado.chamado_id,
+                detalhe=f"compra de {tipo} recusada ({motivo})",
+                estado_compra=estado_compra,
+            )
+        return ResultadoFluxo(
+            status="aguardando_retomada",
+            chamado_id=estado.chamado_id,
+            detalhe=f"compra de {tipo} em estado {estado_compra}",
+            estado_compra=estado_compra,
+        )
+
+    def _decidir_e_comprar_reparo(
+        self,
+        estado: EstadoChamado,
+        *,
+        apenas_tecnico: bool = False,
+    ) -> ResultadoFluxo:
         if estado.trecho_manual is None or estado.laudo is None:
             self._emit_evento(
                 evento_id=f"{estado.chamado_id}:pessoa:estado-incompleto",
@@ -295,6 +341,15 @@ class OrquestradorChamados:
             )
 
         conta_dict = plano.conta_decisao.to_dict() if plano.conta_decisao is not None else None
+        if apenas_tecnico:
+            plano_atual = dict(estado.plano_decisao or {})
+            plano_atual["pedidoTecnico"] = plano.pedido_tecnico.to_dict()
+            plano_atual["contaDecisao"] = conta_dict
+            plano_atual["explicacao"] = plano.explicacao
+            estado.plano_decisao = plano_atual
+            self._repositorio_estado.save_estado_chamado(estado)
+            return self._comprar_tecnico(estado, plano.pedido_tecnico.to_dict())
+
         estado.plano_decisao = {
             "pedidoPeca": plano.pedido_peca.to_dict(),
             "pedidoTecnico": plano.pedido_tecnico.to_dict(),
@@ -314,26 +369,24 @@ class OrquestradorChamados:
         )
 
         resultado_peca = self._executar_compra(estado, "peca", plano.pedido_peca.to_dict())
-        estado_peca = str(resultado_peca["estado"])
-        if estado_peca != "confirmada":
-            return ResultadoFluxo(
-                status="aguardando_retomada",
-                chamado_id=estado.chamado_id,
-                detalhe=f"compra de peça em estado {estado_peca}",
-                estado_compra=estado_peca,
+        if str(resultado_peca["estado"]) != "confirmada":
+            return self._handle_compra_nao_confirmada(
+                estado,
+                "peca",
+                f"{estado.chamado_id}:peca",
+                resultado_peca,
             )
 
         return self._comprar_tecnico(estado, plano.pedido_tecnico.to_dict())
 
     def _comprar_tecnico(self, estado: EstadoChamado, pedido_tecnico: dict[str, str]) -> ResultadoFluxo:
         resultado_tecnico = self._executar_compra(estado, "tecnico", pedido_tecnico)
-        estado_tecnico = str(resultado_tecnico["estado"])
-        if estado_tecnico != "confirmada":
-            return ResultadoFluxo(
-                status="aguardando_retomada",
-                chamado_id=estado.chamado_id,
-                detalhe=f"compra de técnico em estado {estado_tecnico}",
-                estado_compra=estado_tecnico,
+        if str(resultado_tecnico["estado"]) != "confirmada":
+            return self._handle_compra_nao_confirmada(
+                estado,
+                "tecnico",
+                f"{estado.chamado_id}:tecnico",
+                resultado_tecnico,
             )
         return ResultadoFluxo(
             status="aguardando_normalizacao",
@@ -368,6 +421,16 @@ class OrquestradorChamados:
                 status="escalado_humano",
                 chamado_id=chamado_id,
                 detalhe=f"chamado ativo existente: {chamado_ativo}",
+            )
+
+        estado_existente = self._repositorio_estado.get_estado_chamado(empresa_id, chamado_id)
+        if estado_existente is not None and (
+            not estado_existente.ativo or "diagnostico" in estado_existente.pedidos_por_tipo
+        ):
+            return ResultadoFluxo(
+                status="duplicado",
+                chamado_id=chamado_id,
+                detalhe="alerta já processado para este chamado",
             )
 
         leitura_previa = self._cliente_sensor.read_leitura(empresa_id, maquina_id)
@@ -472,13 +535,12 @@ class OrquestradorChamados:
         ).to_dict()
 
         resultado_diag = self._executar_compra(estado, "diagnostico", pedido_diag)
-        estado_diag = str(resultado_diag["estado"])
-        if estado_diag != "confirmada":
-            return ResultadoFluxo(
-                status="aguardando_retomada",
-                chamado_id=chamado_id,
-                detalhe=f"diagnóstico em estado {estado_diag}",
-                estado_compra=estado_diag,
+        if str(resultado_diag["estado"]) != "confirmada":
+            return self._handle_compra_nao_confirmada(
+                estado,
+                "diagnostico",
+                f"{chamado_id}:diagnostico",
+                resultado_diag,
             )
 
         entrega = resultado_diag.get("entrega")
@@ -504,35 +566,8 @@ class OrquestradorChamados:
         if pedido is None:
             raise RuntimeError(f"Pedido guardado ausente para {chave_compra}.")
         resultado = self._executar_compra(estado, tipo, pedido)
-        estado_compra = str(resultado["estado"])
-        motivo = str(resultado.get("motivo", ""))
-        if estado_compra == "recusada" and motivo == "aprovacao_recusada":
-            self._emit_evento(
-                evento_id=f"{estado.chamado_id}:pessoa:recusa:{tipo}",
-                chamado_id=estado.chamado_id,
-                empresa_id=estado.empresa_id,
-                maquina_id=estado.maquina_id,
-                etapa="precisa_de_uma_pessoa",
-                descricao=f"Compra de {tipo} recusada por uma pessoa. Aguardando reabertura administrativa.",
-                chave_compra=chave_compra,
-                estado=estado_compra,
-                motivo=motivo,
-            )
-            estado.ativo = False
-            self._repositorio_estado.save_estado_chamado(estado)
-            return ResultadoFluxo(
-                status="escalado_humano",
-                chamado_id=estado.chamado_id,
-                detalhe="aprovação recusada",
-                estado_compra=estado_compra,
-            )
-        if estado_compra != "confirmada":
-            return ResultadoFluxo(
-                status="aguardando_retomada",
-                chamado_id=estado.chamado_id,
-                detalhe=f"compra de {tipo} ainda em {estado_compra}",
-                estado_compra=estado_compra,
-            )
+        if str(resultado["estado"]) != "confirmada":
+            return self._handle_compra_nao_confirmada(estado, tipo, chave_compra, resultado)
         if tipo == "diagnostico":
             entrega = resultado.get("entrega")
             if not isinstance(entrega, dict) or "diagnostico" not in entrega:
@@ -564,19 +599,16 @@ class OrquestradorChamados:
             if pedido is None:
                 raise RuntimeError(f"Pedido guardado ausente para {chave_compra}.")
             resultado = self._executar_compra(estado, "diagnostico", pedido)
-            estado_diag = str(resultado["estado"])
-            if estado_diag != "confirmada":
-                return ResultadoFluxo(
-                    status="aguardando_retomada",
-                    chamado_id=estado.chamado_id,
-                    detalhe=f"diagnóstico reenviado em estado {estado_diag}",
-                    estado_compra=estado_diag,
-                )
+            if str(resultado["estado"]) != "confirmada":
+                return self._handle_compra_nao_confirmada(estado, "diagnostico", chave_compra, resultado)
             entrega = resultado.get("entrega")
             if not isinstance(entrega, dict) or "diagnostico" not in entrega:
                 raise RuntimeError("Entrega de diagnóstico sem laudo.")
             estado.laudo = _build_laudo_dict(_extrair_laudo(entrega))
             self._repositorio_estado.save_estado_chamado(estado)
+            return self._decidir_e_comprar_reparo(estado)
+        if tipo == "tecnico":
+            return self._decidir_e_comprar_reparo(estado, apenas_tecnico=True)
         return self._decidir_e_comprar_reparo(estado)
 
     def process_retomada(self, retomada: dict[str, Any]) -> ResultadoFluxo:
@@ -627,23 +659,10 @@ class OrquestradorChamados:
                     chamado_id=chamado_id,
                     detalhe="aprovação recusada",
                 )
-            elif motivo == "compra_retomada":
+            elif motivo in ("compra_retomada", "pagamento_pendente"):
                 resultado_fluxo = self._processar_compra_retomada(estado, str(chave_compra))
             elif motivo in ("aprovacao_vencida", "compra_reaberta"):
                 resultado_fluxo = self._processar_nova_oferta_ou_reabertura(estado, str(chave_compra))
-            elif motivo == "pagamento_pendente":
-                tipo = _tipo_from_chave(str(chave_compra))
-                pedido = estado.pedidos_por_tipo.get(tipo)
-                if pedido is None:
-                    raise RuntimeError(f"Pedido guardado ausente para {chave_compra}.")
-                resultado_pagamento = self._executar_compra(estado, tipo, pedido)
-                estado_compra = str(resultado_pagamento["estado"])
-                resultado_fluxo = ResultadoFluxo(
-                    status="confirmada" if estado_compra == "confirmada" else "aguardando_retomada",
-                    chamado_id=chamado_id,
-                    detalhe=f"pagamento pendente consultado: {estado_compra}",
-                    estado_compra=estado_compra,
-                )
             else:
                 leitura = self._cliente_sensor.read_leitura(empresa_id, maquina_id)
                 if not leitura.ok or leitura.dados is None:
