@@ -101,7 +101,7 @@ invoke_sensor leitura "{$MAQUINA}"
 | Normalizar                                | `normalizada`                                      |
 | Ler                                       | `2.1` e `"normal":true`                            |
 
-Se a fila não começar em `0`, há alertas de um teste anterior: apague-os e recomece.
+Se a fila não começar em `0`, há alertas de um teste anterior: apague-os com o comando do fim desta seção, espere 60 segundos e recomece. A limpeza pode levar esse tempo e apagar também um alerta novo.
 
 Este roteiro vale só até o agente ser publicado. Depois disso, o alerta abre um chamado de verdade, que pode gerar compra, e a prova passa a ser a jornada completa.
 

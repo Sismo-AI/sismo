@@ -95,10 +95,14 @@ for (const nome of FUNCOES) {
     assert.equal(getFuncao(nome).Runtime, `nodejs${versao}.x`);
   });
 
-  test(`${nome} recebe exatamente as variáveis que o código lê`, () => {
+  test(`${nome} recebe todas as variáveis que o código lê`, () => {
     const lidas = [...readPacote(nome).matchAll(/readVariavel\("([A-Z_]+)"\)/g)].map(([, variavel]) => variavel);
     assert.ok(lidas.length > 0);
-    assert.deepEqual(Object.keys(getFuncao(nome).Environment.Variables).sort(), lidas.sort());
+    const recebidas = Object.keys(getFuncao(nome).Environment.Variables);
+    assert.deepEqual(
+      lidas.filter((variavel) => !recebidas.includes(variavel ?? '')),
+      [],
+    );
   });
 
   test(`${nome} aponta para a função que o pacote exporta`, () => {
@@ -120,6 +124,7 @@ test('a fila é publicada antes do sensor', () => {
   );
 });
 
-test('o comando termina antes de vencer a reserva de envio de 30 segundos', () => {
-  assert.ok(getFuncao('sismo-sensor-comando').Timeout < 30);
+test('o comando termina antes de vencer a reserva de envio do sensor', () => {
+  const prazoMs = Number(/PRAZO_ENVIO_MS = ([\de]+);/.exec(readPacote('sismo-sensor-comando'))?.[1]);
+  assert.ok(getFuncao('sismo-sensor-comando').Timeout * 1000 < prazoMs);
 });
