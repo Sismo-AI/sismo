@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/resultado-compra.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["chamadoId", "estado", "motivo", "atualizadoEm"],
+  "properties": {
+    "chaveCompra": {
+      "$ref": "comum.schema.json#/$defs/chaveCompra"
+    },
+    "chamadoId": {
+      "$ref": "comum.schema.json#/$defs/chamadoId"
+    },
+    "estado": {
+      "enum": ["confirmada", "pendente", "recusada", "aguardando_aprovacao"]
+    },
+    "motivo": {
+      "$ref": "comum.schema.json#/$defs/motivoCompra"
+    },
+    "atualizadoEm": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    },
+    "autorizacaoId": {
+      "$ref": "comum.schema.json#/$defs/autorizacaoId"
+    },
+    "aprovacaoId": {
+      "$ref": "comum.schema.json#/$defs/aprovacaoId"
+    },
+    "valorCentavos": {
+      "$ref": "comum.schema.json#/$defs/centavos"
+    },
+    "valorUsdcAtomico": {
+      "$ref": "comum.schema.json#/$defs/usdcAtomico"
+    },
+    "txHash": {
+      "$ref": "comum.schema.json#/$defs/txHash"
+    },
+    "entrega": {
+      "$ref": "entrega.schema.json"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "estado": {
+            "const": "confirmada"
+          }
+        },
+        "required": ["estado"]
+      },
+      "then": {
+        "required": ["chaveCompra", "autorizacaoId", "valorCentavos", "valorUsdcAtomico", "txHash", "entrega"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "estado": {
+            "const": "pendente"
+          }
+        },
+        "required": ["estado"]
+      },
+      "then": {
+        "required": ["chaveCompra", "autorizacaoId", "valorCentavos", "valorUsdcAtomico"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "estado": {
+            "const": "aguardando_aprovacao"
+          }
+        },
+        "required": ["estado"]
+      },
+      "then": {
+        "required": ["chaveCompra", "aprovacaoId", "valorCentavos"]
+      }
+    }
+  ]
+}

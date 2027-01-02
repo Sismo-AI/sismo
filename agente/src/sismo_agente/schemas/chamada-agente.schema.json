@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/chamada-agente.schema.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tipo", "dados"],
+      "properties": {
+        "tipo": {
+          "const": "alerta"
+        },
+        "dados": {
+          "$ref": "alerta.schema.json"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tipo", "dados"],
+      "properties": {
+        "tipo": {
+          "const": "retomada"
+        },
+        "dados": {
+          "$ref": "retomada-chamado.schema.json"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tipo", "dados"],
+      "properties": {
+        "tipo": {
+          "const": "chat"
+        },
+        "dados": {
+          "$ref": "mensagem-chat.schema.json"
+        }
+      }
+    }
+  ]
+}

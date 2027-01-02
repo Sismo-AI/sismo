@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/recusa-consulta.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["erro"],
+  "properties": {
+    "erro": {
+      "enum": ["pedido_invalido", "maquina_desconhecida"]
+    }
+  }
+}

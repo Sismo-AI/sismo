@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/pedido-autorizacao.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresaId", "usuarioId", "maquinaId", "limitePorCompraCentavos", "orcamentoTotalCentavos", "fornecedores", "validaAte"],
+  "properties": {
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "usuarioId": {
+      "$ref": "comum.schema.json#/$defs/usuarioId"
+    },
+    "maquinaId": {
+      "$ref": "comum.schema.json#/$defs/maquinaId"
+    },
+    "limitePorCompraCentavos": {
+      "$ref": "comum.schema.json#/$defs/centavos"
+    },
+    "orcamentoTotalCentavos": {
+      "$ref": "comum.schema.json#/$defs/centavos"
+    },
+    "fornecedores": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fornecedorId", "nome"],
+        "properties": {
+          "fornecedorId": {
+            "$ref": "comum.schema.json#/$defs/fornecedorId"
+          },
+          "nome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      }
+    },
+    "validaAte": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    }
+  }
+}
