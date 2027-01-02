@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sismo-mandatos"
+version = "0.1.0"
+description = "Autorizacoes de compra do Sismo em mandatos AP2"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "ap2 @ git+https://github.com/google-agentic-commerce/AP2@v0.2.0",
+    "cryptography==51.0.1",
+    "jwcrypto==1.5.7",
+    "pydantic==2.12.5",
+    "sd-jwt==0.10.4",
+]
+
+[dependency-groups]
+dev = [
+    "jsonschema[format-nongpl]>=4.23.0",
+    "mypy>=1.14.0",
+    "pytest>=9.0.3",
+    "ruff>=0.9.0",
+    "types-jsonschema>=4.23.0",
+    "types-jwcrypto>=1.5.0",
+]
+
+[tool.uv]
+override-dependencies = ["cryptography==51.0.1", "jwcrypto==1.5.7", "pytest>=9.0.3"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sismo_mandatos"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["provas"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+files = ["src", "tests"]
+strict = true
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = "ap2.*"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
