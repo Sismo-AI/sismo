@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/comum.schema.json",
+  "$defs": {
+    "empresaId": {
+      "type": "string",
+      "pattern": "^emp-[a-z0-9-]{1,60}$"
+    },
+    "usuarioId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "maquinaId": {
+      "type": "string",
+      "pattern": "^maq-[a-z0-9-]{1,60}$"
+    },
+    "chamadoId": {
+      "type": "string",
+      "pattern": "^cha-[a-z0-9-]{1,60}$"
+    },
+    "alertaId": {
+      "type": "string",
+      "pattern": "^ale-[a-z0-9-]{1,60}$"
+    },
+    "autorizacaoId": {
+      "type": "string",
+      "pattern": "^aut-[a-z0-9-]{1,60}$"
+    },
+    "aprovacaoId": {
+      "type": "string",
+      "pattern": "^apr-[a-z0-9-]{1,60}$"
+    },
+    "fornecedorId": {
+      "type": "string",
+      "pattern": "^forn-[a-z0-9-]{1,60}$"
+    },
+    "ofertaId": {
+      "type": "string",
+      "pattern": "^ofe-[a-z0-9-]{1,60}$"
+    },
+    "comprovanteId": {
+      "type": "string",
+      "pattern": "^comp-[a-z0-9-]{1,60}$"
+    },
+    "chaveCompra": {
+      "type": "string",
+      "pattern": "^cha-[a-z0-9-]{1,60}:(diagnostico|peca|tecnico)$"
+    },
+    "centavos": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000000
+    },
+    "centavosOuZero": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000000
+    },
+    "usdcAtomico": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,11}$"
+    },
+    "instante": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "tipoCompra": {
+      "enum": ["diagnostico", "peca", "tecnico"]
+    },
+    "txHash": {
+      "type": "string",
+      "pattern": "^0x[0-9a-fA-F]{64}$"
+    },
+    "motivoNegada": {
+      "enum": [
+        "fornecedor_nao_autorizado",
+        "autorizacao_expirada",
+        "autorizacao_revogada",
+        "autorizacao_inexistente",
+        "aprovacao_invalida",
+        "aprovacao_recusada",
+        "aprovacao_expirada"
+      ]
+    },
+    "motivoAprovacao": {
+      "enum": ["acima_do_limite_por_compra", "orcamento_excedido"]
+    },
+    "motivoCompra": {
+      "enum": [
+        "dentro_do_limite",
+        "aprovada_pelo_usuario",
+        "confirmacao_pendente",
+        "acima_do_limite_por_compra",
+        "orcamento_excedido",
+        "fornecedor_nao_autorizado",
+        "autorizacao_expirada",
+        "autorizacao_revogada",
+        "autorizacao_inexistente",
+        "aprovacao_invalida",
+        "aprovacao_recusada",
+        "aprovacao_expirada",
+        "oferta_inexistente",
+        "oferta_expirada",
+        "preco_divergente",
+        "rede_ou_ativo_divergente",
+        "destinatario_divergente",
+        "pagamento_recusado",
+        "vendedor_indisponivel"
+      ]
+    },
+    "eventoId": {
+      "type": "string",
+      "pattern": "^cha-[a-z0-9-]{1,60}:[a-z0-9:_-]{1,135}$"
+    },
+    "instanteComMilissegundos": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "descricaoItem": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "motivoRecusa": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "mensagemId": {
+      "type": "string",
+      "pattern": "^msg-[a-z0-9-]{1,60}$"
+    }
+  }
+}

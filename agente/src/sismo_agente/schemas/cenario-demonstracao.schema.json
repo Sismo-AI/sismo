@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/cenario-demonstracao.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cenario"],
+  "properties": {
+    "cenario": {
+      "enum": ["reparo_concluido", "compra_bloqueada", "confirmacao_perdida"]
+    }
+  }
+}

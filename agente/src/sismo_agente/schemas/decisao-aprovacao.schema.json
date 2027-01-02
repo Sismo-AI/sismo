@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/decisao-aprovacao.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresaId", "usuarioId", "aprovacaoId", "decisao"],
+  "properties": {
+    "empresaId": {
+      "$ref": "comum.schema.json#/$defs/empresaId"
+    },
+    "usuarioId": {
+      "$ref": "comum.schema.json#/$defs/usuarioId"
+    },
+    "aprovacaoId": {
+      "$ref": "comum.schema.json#/$defs/aprovacaoId"
+    },
+    "decisao": {
+      "enum": ["aprovar", "recusar"]
+    },
+    "motivoRecusa": {
+      "$ref": "comum.schema.json#/$defs/motivoRecusa"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "decisao": {
+            "const": "aprovar"
+          }
+        },
+        "required": ["decisao"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": ["motivoRecusa"]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

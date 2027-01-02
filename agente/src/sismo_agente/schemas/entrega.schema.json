@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sismo.example/contratos/entrega.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["comprovanteId", "ofertaId", "fornecedorId", "tipo", "entregueEm"],
+  "properties": {
+    "comprovanteId": {
+      "$ref": "comum.schema.json#/$defs/comprovanteId"
+    },
+    "ofertaId": {
+      "$ref": "comum.schema.json#/$defs/ofertaId"
+    },
+    "fornecedorId": {
+      "$ref": "comum.schema.json#/$defs/fornecedorId"
+    },
+    "tipo": {
+      "$ref": "comum.schema.json#/$defs/tipoCompra"
+    },
+    "entregueEm": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    },
+    "diagnostico": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["causaProvavel", "confianca", "diasAteFalha", "precisaPeca"],
+      "properties": {
+        "causaProvavel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "confianca": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "diasAteFalha": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "precisaPeca": {
+          "type": "boolean"
+        },
+        "codigoPeca": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "precisaPeca": {
+                "const": true
+              }
+            },
+            "required": ["precisaPeca"]
+          },
+          "then": {
+            "required": ["codigoPeca"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "precisaPeca": {
+                "const": false
+              }
+            },
+            "required": ["precisaPeca"]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": ["codigoPeca"]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "previsaoEntregaEm": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    },
+    "agendadoPara": {
+      "$ref": "comum.schema.json#/$defs/instante"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "diagnostico"
+          }
+        },
+        "required": ["tipo"]
+      },
+      "then": {
+        "required": ["diagnostico"],
+        "not": {
+          "anyOf": [
+            {
+              "required": ["previsaoEntregaEm"]
+            },
+            {
+              "required": ["agendadoPara"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "peca"
+          }
+        },
+        "required": ["tipo"]
+      },
+      "then": {
+        "required": ["previsaoEntregaEm"],
+        "not": {
+          "anyOf": [
+            {
+              "required": ["diagnostico"]
+            },
+            {
+              "required": ["agendadoPara"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "tecnico"
+          }
+        },
+        "required": ["tipo"]
+      },
+      "then": {
+        "required": ["agendadoPara"],
+        "not": {
+          "anyOf": [
+            {
+              "required": ["diagnostico"]
+            },
+            {
+              "required": ["previsaoEntregaEm"]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
