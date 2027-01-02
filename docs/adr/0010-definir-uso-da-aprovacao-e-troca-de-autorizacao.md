@@ -21,5 +21,5 @@ O ADR 0005 define aprovação de uso único e uma autorização ativa por máqui
 ## Consequências
 
 - A revogação da anterior passa a existir antes da tela de revogação.
-- Compra esperando aprovação da autorização antiga é negada.
+- Compra esperando aprovação da autorização antiga é negada. Isso quer dizer que a aprovação vence na troca: não conta como recusa de uma pessoa, não bloqueia a compra, e o pedido seguinte passa pelas regras da autorização nova (esclarecido em 2027-01-02, na #111).
 - Pagamento já assinado não é desfeito.

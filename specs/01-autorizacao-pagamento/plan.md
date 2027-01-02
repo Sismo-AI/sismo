@@ -1,13 +1,19 @@
 # Plano técnico — Autorização e pagamento
 
-Ordem de construção. Cada passo é uma tarefa e um PR.
+Ordem de construção. Cada passo é uma tarefa e um PR. O teste do KMS (#30) já passou: ver [`docs/evidencias/kms-ap2.md`](../../docs/evidencias/kms-ap2.md).
 
-1. **Teste do KMS (#30):** assinar um mandato com uma chave `ECC_NIST_P256` real e verificar com o SDK. Se falhar, abrir ADR para o Secrets Manager.
-2. **Autorização em `mandatos/`:** projeto Python com `uv`, assinador plugável (simulado nos testes, KMS depois), criar e substituir autorização, verificar compra. Armazenamento em memória. Incluir o pacote no Dependabot.
-3. **Compra simples em `pagamentos/`:** projeto TypeScript, vendedor simulado a partir de `contratos/exemplos/`, reserva atômica em memória, conferências, assinatura com assinador simulado e resultado. Incluir o pacote no Dependabot.
-4. **Aprovação acima do limite:** pedido de aprovação em `mandatos`, aprovar ou recusar, retomada em `pagamentos`.
-5. **Recuperação de falhas:** identificador, reenvio, prazo de 5 minutos, consulta à rede (`authorizationState` do USDC) e liberação da reserva.
-6. **AWS:** DynamoDB, KMS para mandatos e carteira, uma compra confirmada na Base Sepolia. Depende da frente de infraestrutura.
+| Passo | Entrega | Depende de |
+|---|---|---|
+| 1 | Emenda da spec (#111) | — |
+| 2 | Autorização e verificação em `mandatos/`, com dados em memória e assinador simulado (#112) | 1 |
+| 3 | Compra dentro do limite em `pagamentos/`, com vendedor, `mandatos` e assinador simulados (#114) | 2 |
+| 4 | `mandatos` no DynamoDB, no KMS e no histórico (#116) | 2 |
+| 5 | `pagamentos` na AWS e uma compra confirmada na Base Sepolia (#117) | 3, 4 e passo 5 da frente 2 |
+| 6 | Aprovar, recusar e reabrir em `mandatos` (#113) | 2 |
+| 7 | Retomada e consultas da tela em `pagamentos` (#115) | 3 e 6 |
+| 8 | Recuperação de falhas e evidência da confirmação perdida (#118) | 5 e 7 |
+
+A primeira compra na AWS sai antes da aprovação e das falhas. Os passos 4 e 6 mexem nos mesmos arquivos, e os passos 5 e 7 também: um de cada vez.
 
 ## Reaproveitar
 
@@ -17,7 +23,13 @@ Não repetir: liberar a reserva quando o vendedor responde erro depois da assina
 
 ## Cuidados do SDK do AP2
 
-Ver as notas do ADR 0004: `agent_recurrence` precisa ser convertido para JSON, `Budget.max` é em reais e `AmountRange.max` em centavos, e o log do mandato assinado precisa ser desligado.
+Além das notas do ADR 0004 e da evidência do KMS, conferidos na tag `v0.2.0` com chaves simuladas:
+
+- **Orçamento:** o SDK calcula `int(max * 100)` com ponto flutuante e pode perder 1 centavo: R$ 0,29 vira 28. Conferir em centavos inteiros e gravar em `Budget.max` um valor que volte ao mesmo número de centavos, com teste.
+- **Validade:** com `clock_skew_seconds=0`, o SDK ainda aceita o instante exato do vencimento. O código recusa a partir dele.
+- **Relógio:** com a mesma folga zero, um relógio 1 segundo atrasado recusa um mandato recém-criado (`iat` no futuro). Tratar sem dar folga ao vencimento.
+- **Compra:** o SDK só confere a chave da compra se receber `expected_transaction_id`.
+- **Pacote:** o `ap2` traz o `pytest` como dependência. Considerar isso ao empacotar para a Lambda.
 
 ## Para liberar a reserva
 
