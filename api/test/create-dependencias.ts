@@ -48,6 +48,7 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
         pedidos.push(pedido);
         return { ...exemplo, ...pedido };
       },
+      runComando: registrar('runComando', readContrato('exemplos/resultado-comando/valido-alerta-enviado.json')),
       listLeituras: async (pedido) => ({ leituras: [{ ...exemplo, ...pedido }] }),
     },
     historico: { listEventos: async () => [] },
@@ -65,6 +66,8 @@ export function createDependencias(mudancas: Partial<Dependencias> = {}) {
       resumeCompra: registrar('resumeCompra', readContrato('exemplos/resultado-compra/valido-confirmada.json')),
     },
     agente: { continueChamado: registrar('continueChamado', undefined) },
+    vendedor: { changeCenario: registrar('changeCenario', readContrato('exemplos/cenario-demonstracao/valido-compra-bloqueada.json')) },
+    demonstracao: { maquinaId: maquina.maquinaId },
     maquinas: MAQUINAS,
     origemDaTela: ORIGEM,
     prazoServicoMs: 1000,

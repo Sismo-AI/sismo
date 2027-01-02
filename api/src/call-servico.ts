@@ -4,7 +4,7 @@ import { withPrazo } from './with-prazo.ts';
 import { getTipoErro } from './write-registro.ts';
 
 export type Chamada<T> = {
-  servico: 'sensor' | 'mandatos' | 'pagamentos' | 'agente' | 'historico';
+  servico: 'sensor' | 'mandatos' | 'pagamentos' | 'agente' | 'historico' | 'vendedor';
   operacao: string;
   chamar: () => Promise<unknown>;
   toDados: (resposta: unknown) => T | null;

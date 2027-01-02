@@ -18,6 +18,7 @@ const configuracao = {
   funcaoLeitura: 'sensor-leitura',
   origemDaTela: ORIGEM,
   maquinas: MAQUINAS,
+  demonstracao: null,
 };
 
 const createCliente = (resposta: object) => {
@@ -38,6 +39,27 @@ test('liga cada configuração ao serviço certo', async () => {
   assert.deepEqual([banco.enviados[0]?.TableName, funcoes.enviados[0]?.FunctionName], ['contas', 'sensor-leitura']);
   assert.deepEqual([dependencias.origemDaTela, dependencias.maquinas], [ORIGEM, MAQUINAS]);
   assert.deepEqual(await dependencias.verifyToken('a.b.c'), { erro: 'token_invalido' });
+});
+
+test('com a demonstração ligada, cada comando vai para a função certa, só com o que o contrato pede', async () => {
+  const banco = createCliente({});
+  const funcoes = createCliente({});
+  const demonstracao = { maquinaId: 'maq-m204', funcaoComando: 'sensor-comando', funcaoCenario: 'vendedor-cenario' };
+  const { sensor, vendedor } = createDependencias({ ...configuracao, demonstracao }, { banco: banco.cliente, funcoes: funcoes.cliente });
+  await sensor.runComando({ ...maquina, acao: 'simular_falha' });
+  await vendedor.changeCenario({ cenario: 'compra_bloqueada' });
+  assert.deepEqual(funcoes.enviados, [
+    { FunctionName: 'sensor-comando', Payload: JSON.stringify({ ...maquina, acao: 'simular_falha' }) },
+    { FunctionName: 'vendedor-cenario', Payload: JSON.stringify({ cenario: 'compra_bloqueada' }) },
+  ]);
+});
+
+test('com a demonstração desligada, nenhum comando sai da api', async () => {
+  const funcoes = createCliente({});
+  const { sensor, vendedor } = createDependencias(configuracao, { banco: createCliente({}).cliente, funcoes: funcoes.cliente });
+  await assert.rejects(sensor.runComando({ ...maquina, acao: 'normalizar' }));
+  await assert.rejects(vendedor.changeCenario({ cenario: 'reparo_concluido' }));
+  assert.deepEqual(funcoes.enviados, []);
 });
 
 test('serviço da AWS que não responde é cancelado no prazo', { timeout: 5_000 }, async (contexto) => {

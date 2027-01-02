@@ -8,6 +8,7 @@ export type Cenario = (typeof CENARIOS)[number];
 export const CONTAS: Conta[] = [
   { nome: 'Ana', email: 'ana@fabrica.exemplo', papel: 'administrador' },
   { nome: 'Bia', email: 'bia@fabrica.exemplo', papel: 'comum' },
+  { nome: 'Davi', email: 'davi@sismo.exemplo', papel: 'desenvolvedor' },
   { nome: 'Nova', email: 'nova@fabrica.exemplo', papel: 'comum' },
 ];
 
@@ -56,7 +57,9 @@ function createPainel(cenario: Cenario, agora: number): Painel {
   };
 }
 
-export function createClienteSimulado(getToken: () => Promise<string | null>, getCenario: () => Cenario): ClienteApi {
+export function createClienteSimulado(getToken: () => Promise<string | null>, getInicial: () => Cenario): ClienteApi {
+  let comandado: Cenario | null = null;
+  const getCenario = () => (getInicial() === 'api-fora' ? 'api-fora' : (comandado ?? getInicial()));
   const getSituacao = () => {
     const cenario = getCenario();
     return cenario === 'api-fora' ? 'fora' : cenario === 'vazio' ? 'vazio' : 'normal';
@@ -68,6 +71,19 @@ export function createClienteSimulado(getToken: () => Promise<string | null>, ge
       const email = await getToken();
       const conta = CONTAS.find((item) => item.email === email);
       return conta ? { dados: conta } : { erro: 'sessao_encerrada' };
+    },
+    async getDemonstracao() {
+      const email = await getToken();
+      const isDesenvolvedor = CONTAS.some((conta) => conta.email === email && conta.papel === 'desenvolvedor');
+      return isDesenvolvedor ? { dados: { maquinaNome: 'Motor M-204' } } : { erro: 'sem_acesso' };
+    },
+    changeCenario: async (cenario) => ({ dados: { cenario } }),
+    async runComando(acao) {
+      const proximo = acao === 'simular_falha' ? 'alerta' : 'normal';
+      const isRepetido = getCenario() === proximo;
+      comandado = proximo;
+      if (acao === 'simular_falha') return { dados: { resultado: isRepetido ? 'alerta_ja_enviado' : 'alerta_enviado' } };
+      return { dados: { resultado: isRepetido ? 'ja_normal' : 'normalizada' } };
     },
     async getPainel() {
       const cenario = getCenario();

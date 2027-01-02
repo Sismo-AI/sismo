@@ -20,6 +20,7 @@ test('lê a configuração completa', () => {
     funcaoLeitura: 'sensor-leitura',
     origemDaTela: 'https://tela.exemplo',
     maquinas: MAQUINAS,
+    demonstracao: null,
   });
 });
 
@@ -57,5 +58,30 @@ test('grupo do Cognito malformado para a api, sem mostrar o valor', () => {
   assert.throws(
     () => readConfiguracao({ ...ambiente, COGNITO_USER_POOL_ID: 'segredo' }),
     (erro: Error) => erro.message.startsWith('COGNITO_USER_POOL_ID precisa') && !erro.message.includes('segredo'),
+  );
+});
+
+test('a demonstração só liga com a configuração dela completa e uma máquina conhecida', () => {
+  const demonstracao = {
+    DEMONSTRACAO_MAQUINA_ID: 'maq-m204',
+    SENSOR_COMANDO_FUNCAO_NOME: 'sensor-comando',
+    VENDEDOR_CENARIO_FUNCAO_NOME: 'vendedor-cenario',
+  };
+  assert.deepEqual(readConfiguracao({ ...ambiente, ...demonstracao }).demonstracao, {
+    maquinaId: 'maq-m204',
+    funcaoComando: 'sensor-comando',
+    funcaoCenario: 'vendedor-cenario',
+  });
+  assert.throws(() => readConfiguracao({ ...ambiente, DEMONSTRACAO_MAQUINA_ID: 'maq-m204' }), {
+    message: 'Configure as variáveis de ambiente: SENSOR_COMANDO_FUNCAO_NOME, VENDEDOR_CENARIO_FUNCAO_NOME.',
+  });
+  assert.throws(
+    () => readConfiguracao({ ...ambiente, ...demonstracao, DEMONSTRACAO_MAQUINA_ID: 'maq-nada' }),
+    /^Error: DEMONSTRACAO_MAQUINA_ID precisa ser/,
+  );
+  const emDuasEmpresas = JSON.stringify([...MAQUINAS, { empresaId: 'emp-outra', maquinaId: 'maq-m204', nome: 'Motor' }]);
+  assert.throws(
+    () => readConfiguracao({ ...ambiente, ...demonstracao, MAQUINAS: emDuasEmpresas }),
+    /^Error: DEMONSTRACAO_MAQUINA_ID precisa ser/,
   );
 });

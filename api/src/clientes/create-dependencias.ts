@@ -7,6 +7,7 @@ import type { Dependencias } from '../tipos.ts';
 import { createVerificadorCognito, createVerifyToken } from '../verify-token.ts';
 import { writeRegistro } from '../write-registro.ts';
 import { createServicoSensor } from './create-servico-sensor.ts';
+import { createServicoVendedor } from './create-servico-vendedor.ts';
 import { SERVICOS_NAO_LIGADOS } from './servicos-nao-ligados.ts';
 
 const createClientes = () => ({ banco: DynamoDBDocumentClient.from(new DynamoDBClient()), funcoes: new LambdaClient() });
@@ -15,7 +16,15 @@ export const createDependencias = (configuracao: Configuracao, { banco, funcoes 
   ...SERVICOS_NAO_LIGADOS,
   verifyToken: createVerifyToken(createVerificadorCognito(configuracao)),
   contas: createRepositorioContas(banco, { tabela: configuracao.tabelaContas, prazoMs: PRAZO_SERVICO_MS }),
-  sensor: createServicoSensor(funcoes, { funcaoLeitura: configuracao.funcaoLeitura, prazoMs: PRAZO_SERVICO_MS }),
+  sensor: createServicoSensor(funcoes, {
+    funcaoLeitura: configuracao.funcaoLeitura,
+    funcaoComando: configuracao.demonstracao?.funcaoComando,
+    prazoMs: PRAZO_SERVICO_MS,
+  }),
+  ...(configuracao.demonstracao
+    ? { vendedor: createServicoVendedor(funcoes, { funcaoCenario: configuracao.demonstracao.funcaoCenario, prazoMs: PRAZO_SERVICO_MS }) }
+    : {}),
+  demonstracao: configuracao.demonstracao,
   maquinas: configuracao.maquinas,
   origemDaTela: configuracao.origemDaTela,
   prazoServicoMs: PRAZO_SERVICO_MS,

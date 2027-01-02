@@ -4,6 +4,7 @@ import { TelaLogin } from './acesso/tela-login.tsx';
 import { TelaAprovacoes } from './aprovacoes/tela-aprovacoes.tsx';
 import { TelaChamado } from './chamados/tela-chamado.tsx';
 import { TelaChamados } from './chamados/tela-chamados.tsx';
+import { BarraDemonstracao } from './demonstracao/barra-demonstracao.tsx';
 import { TelaLimites } from './limites/tela-limites.tsx';
 import { Menu } from './menu.tsx';
 import { TelaPainel } from './painel/tela-painel.tsx';
@@ -58,6 +59,7 @@ export function App({ acesso, api }: { acesso: Acesso; api: ClienteApi }) {
     const construir = (titulo: string) => <TelaEmConstrucao titulo={titulo} texto={EM_CONSTRUCAO} menu={menu} />;
     return (
       <BrowserRouter>
+        {papel === 'desenvolvedor' && <BarraDemonstracao api={api} onSessaoEncerrada={avisarSessaoEncerrada} />}
         <Routes>
           <Route index element={<TelaPainel api={api} menu={menu} onSessaoEncerrada={avisarSessaoEncerrada} />} />
           <Route path="/chamados" element={<TelaChamados {...tela} />} />

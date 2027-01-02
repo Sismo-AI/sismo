@@ -1,6 +1,6 @@
 import { createMiddleware } from 'hono/factory';
-import { respondErro } from './respond-erro.ts';
-import type { Ambiente, Dependencias } from './tipos.ts';
+import { respondErro, type CodigoErro } from './respond-erro.ts';
+import type { Ambiente, Dependencias, Papel } from './tipos.ts';
 
 const CABECALHO = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/;
 
@@ -16,7 +16,11 @@ export const requireLogin = ({ verifyToken, contas }: Pick<Dependencias, 'verify
     return next();
   });
 
-export const requireAdministrador = createMiddleware<Ambiente>(async (contexto, next) => {
-  if (contexto.get('conta').papel !== 'administrador') return respondErro(contexto, 'sem_permissao');
-  return next();
-});
+const requirePapel = (papel: Papel, recusa: CodigoErro) =>
+  createMiddleware<Ambiente>(async (contexto, next) => {
+    if (contexto.get('conta').papel !== papel) return respondErro(contexto, recusa);
+    return next();
+  });
+
+export const requireAdministrador = requirePapel('administrador', 'sem_permissao');
+export const requireDesenvolvedor = requirePapel('desenvolvedor', 'so_desenvolvedor');
