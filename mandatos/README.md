@@ -37,6 +37,27 @@ O mandato leva em `risk_data` a autorização, a empresa, a máquina e o usuári
 
 `chave_externa.py` recebe a chave pública e um `Assinador`, e a chave privada nunca entra no processo. O assinador simulado existe só em `tests/`.
 
+### Versões trocadas por segurança
+
+O `ap2` `v0.2.0` exige versões exatas com falhas conhecidas: `cryptography` 46.0.5 (três de gravidade alta), `jwcrypto` 1.5.6 e `pytest` 9.0.2. Por isso, `override-dependencies`, no `pyproject.toml`, troca as três por versões corrigidas. Os testes de assinatura e verificação rodam com elas.
+
+Ao atualizar o `cryptography` ou o `jwcrypto`, mude a versão em `dependencies` e em `override-dependencies`: o override é o que vale. Quando o `ap2` aceitar versões corrigidas, remova o override.
+
+### Empacotar para a AWS
+
+O override só vale dentro deste projeto do `uv` e não vai nos metadados do pacote. Instale a partir do `uv.lock`, sem resolver as dependências de novo. Para uma Lambda em Python 3.13 e x86_64:
+
+```bash
+uv export --locked --no-dev --no-emit-project --prune pytest --prune py -o requirements.txt
+uv pip install --no-deps -r requirements.txt --target pacote --python-platform x86_64-manylinux_2_28 --python-version 3.13
+cp -r src/sismo_mandatos pacote/
+```
+
+- `--no-deps` é obrigatório: sem ele, as versões exigidas pelo `ap2` conflitam com as nossas, e a instalação falha.
+- `--prune` tira o `pytest` e o `py`, que o `ap2` pede, mas `mandatos` não usa ao rodar.
+
+O pacote foi montado assim localmente, mas ainda não foi publicado. A arquitetura e a versão do Python são definidas na #116.
+
 ## Verificar
 
 ```bash
