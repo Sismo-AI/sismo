@@ -31,6 +31,7 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: npm ci --ignore-scripts
+      - run: npm run instalar-servicos
       - run: npm test
       - name: Receber o acesso temporário da AWS
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
