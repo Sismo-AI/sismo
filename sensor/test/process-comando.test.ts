@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { PRAZO_ENVIO_MS } from '../src/configuracao.ts';
 import { processComando } from '../src/process-comando.ts';
 import { readMedida } from '../src/read-medida.ts';
+import { readUltimaHora } from '../src/read-ultima-hora.ts';
 import { createDependencias, maquina } from './create-dependencias.ts';
 import { createValidador, listExemplos } from './load-contratos.ts';
 
@@ -15,7 +16,7 @@ test('simular falha envia um alerta no formato do contrato e guarda o envio', as
   assert.deepEqual(await processComando(simular, dependencias), { resultado: 'alerta_enviado', chamadoId: 'cha-0001' });
   assert.equal(enviados.length, 1);
   assert.ok(isValido('alerta', enviados[0]));
-  assert.deepEqual(getEstado(), { situacao: 'falha', alerta: enviados[0], alertaEnviado: true });
+  assert.deepEqual(getEstado(), { situacao: 'falha', alerta: enviados[0], alertaEnviado: true, falhas: [] });
 });
 
 test('repetir simular falha não envia outro alerta', async () => {
@@ -318,7 +319,7 @@ test('simular falha avisa quando a máquina foi normalizada no meio', async () =
       },
     };
     assert.deepEqual(await processComando(simular, comTroca), { erro: 'estado_mudou' }, gravacao);
-    assert.deepEqual(getEstado(), { situacao: 'normal' });
+    assert.equal(getEstado().situacao, 'normal');
     assert.equal(enviados.length, 0);
   }
 });
@@ -338,7 +339,7 @@ for (const { nome, pedido, erro } of recusados) {
   test(`comando recusado, sem mudar o estado: ${nome}`, async () => {
     const { dependencias, enviados, getEstado } = createDependencias();
     assert.deepEqual(await processComando(pedido, dependencias), { erro });
-    assert.deepEqual(getEstado(), { situacao: 'normal' });
+    assert.deepEqual(getEstado(), { situacao: 'normal', falhas: [] });
     assert.equal(enviados.length, 0);
   });
 }
@@ -380,8 +381,9 @@ test('os exemplos de comando do contrato são aceitos ou recusados como o contra
 
 test('os exemplos de consulta do contrato são aceitos ou recusados como o contrato prevê', async () => {
   for (const { arquivo, dado } of listExemplos('consulta-maquina')) {
-    const resposta = await readMedida(dado, createDependencias().dependencias);
-    assert.equal('medida' in resposta, arquivo.startsWith('valido-'), arquivo);
+    const { dependencias } = createDependencias();
+    assert.equal('medida' in (await readMedida(dado, dependencias)), arquivo.startsWith('valido-'), arquivo);
+    assert.equal('leituras' in (await readUltimaHora(dado, dependencias)), arquivo.startsWith('valido-'), arquivo);
   }
 });
 
@@ -399,10 +401,63 @@ test('a leitura segue o contrato e acompanha a máquina', async () => {
   assert.equal(await readValor(), 2.1);
 });
 
-test('a leitura recusa pedido sem empresa, com comando ou de outra empresa', async () => {
-  const { dependencias, getEstado } = createDependencias();
-  assert.deepEqual(await readMedida({ maquinaId: maquina.maquinaId }, dependencias), { erro: 'pedido_invalido' });
-  assert.deepEqual(await readMedida(simular, dependencias), { erro: 'pedido_invalido' });
-  assert.deepEqual(await readMedida({ ...maquina, empresaId: 'emp-outra' }, dependencias), { erro: 'maquina_desconhecida' });
-  assert.deepEqual(getEstado(), { situacao: 'normal' });
+test('a última hora segue o contrato e mostra a falha simulada e a volta ao normal', async () => {
+  const { dependencias, advanceTempo } = createDependencias();
+  const readValores = async () => {
+    const resposta = await readUltimaHora(maquina, dependencias);
+    assert.ok(isValido('lista-leituras', resposta));
+    return 'leituras' in resposta ? resposta.leituras.map(({ medida }) => medida.valor) : [];
+  };
+  assert.ok((await readValores()).every((valor) => valor === 2.1));
+  await processComando(simular, dependencias);
+  assert.deepEqual((await readValores()).slice(-5), [2.1, 7.8, 7.8, 7.8, 7.8]);
+  advanceTempo(1_000);
+  await processComando(normalizar, dependencias);
+  assert.deepEqual((await readValores()).slice(-6), [2.1, 7.8, 7.8, 7.8, 7.8, 2.1]);
+  advanceTempo(1_000);
+  await processComando(simular, dependencias);
+  assert.deepEqual((await readValores()).slice(-4), [7.8, 7.8, 2.1, 7.8]);
+  advanceTempo(1_000);
+  assert.deepEqual((await readValores()).slice(-3), [2.1, 7.8, 7.8]);
 });
+
+test('simular falha com um estado velho não apaga uma falha encerrada no meio', async () => {
+  const { dependencias, getEstado, advanceTempo } = createDependencias();
+  const { repositorio } = dependencias;
+  const atrasado = {
+    ...dependencias,
+    repositorio: {
+      ...repositorio,
+      async openFalha(...pedido: Parameters<typeof repositorio.openFalha>) {
+        await processComando(simular, dependencias);
+        advanceTempo(1_000);
+        await processComando(normalizar, dependencias);
+        return repositorio.openFalha(...pedido);
+      },
+    },
+  };
+  assert.deepEqual(await processComando(simular, atrasado), { erro: 'estado_mudou' });
+  assert.deepEqual(getEstado(), {
+    situacao: 'normal',
+    falhas: [{ detectadoEm: '2026-12-31T12:00:00.000Z', fim: '2026-12-31T12:00:01.000Z' }],
+  });
+});
+
+const consultasRecusadas = [
+  { nome: 'sem empresa', pedido: { maquinaId: maquina.maquinaId }, erro: 'pedido_invalido' },
+  { nome: 'com comando', pedido: simular, erro: 'pedido_invalido' },
+  { nome: 'máquina de outra empresa', pedido: { ...maquina, empresaId: 'emp-outra' }, erro: 'maquina_desconhecida' },
+  { nome: 'máquina que não existe', pedido: { ...maquina, maquinaId: 'maq-outra' }, erro: 'maquina_desconhecida' },
+];
+
+for (const { nome, pedido, erro } of consultasRecusadas) {
+  test(`as consultas recusam no formato do contrato, sem mudar o estado: ${nome}`, async () => {
+    const { dependencias, getEstado } = createDependencias();
+    for (const consultar of [readMedida, readUltimaHora]) {
+      const resposta = await consultar(pedido, dependencias);
+      assert.deepEqual(resposta, { erro });
+      assert.ok(isValido('recusa-consulta', resposta));
+    }
+    assert.deepEqual(getEstado(), { situacao: 'normal', falhas: [] });
+  });
+}

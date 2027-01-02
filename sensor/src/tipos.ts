@@ -26,9 +26,13 @@ export type Alerta = Maquina &
     medida: Medida;
   };
 
-export type EstadoFalha = { situacao: 'falha'; alerta: Alerta; alertaEnviado: boolean };
+export type FalhaEncerrada = { detectadoEm: string; fim: string };
 
-export type EstadoMaquina = { situacao: 'normal' } | EstadoFalha;
+export type EstadoFalha = { situacao: 'falha'; alerta: Alerta; alertaEnviado: boolean; falhas: FalhaEncerrada[] };
+
+export type EstadoNormal = { situacao: 'normal'; falhas: FalhaEncerrada[] };
+
+export type EstadoMaquina = EstadoNormal | EstadoFalha;
 
 export type ResultadoDeteccao = {
   estado: EstadoMaquina;
@@ -61,11 +65,11 @@ export type EtapaChamado = Maquina & {
 export type LeitorEstado = { getEstado: (maquina: Maquina) => Promise<EstadoMaquina> };
 
 export type RepositorioEstado = LeitorEstado & {
-  openFalha: (alerta: Alerta, reserva: ReservaEnvio, etapa: EtapaChamado) => Promise<boolean>;
+  openFalha: (alerta: Alerta, reserva: ReservaEnvio, etapa: EtapaChamado, falhas: FalhaEncerrada[]) => Promise<boolean>;
   claimEnvio: (alerta: Alerta, reserva: ReservaEnvio) => Promise<boolean>;
   releaseEnvio: (alerta: Alerta, reserva: ReservaEnvio) => Promise<void>;
   confirmEnvio: (alerta: Alerta) => Promise<boolean>;
-  closeFalha: (estado: EstadoFalha, etapa: EtapaChamado) => Promise<boolean>;
+  closeFalha: (estado: EstadoFalha, etapa: EtapaChamado, falhas: FalhaEncerrada[]) => Promise<boolean>;
 };
 
 export type FilaAlertas = {
@@ -73,6 +77,8 @@ export type FilaAlertas = {
 };
 
 export type ResultadoLeitura = Leitura | ErroPedido;
+
+export type ResultadoUltimaHora = { leituras: Leitura[] } | ErroPedido;
 
 export type Registro = { evento: string } & Record<string, unknown>;
 
@@ -84,3 +90,5 @@ export type Dependencias = {
   createReservaId: () => string;
   writeRegistro: (registro: Registro) => void;
 };
+
+export type DependenciasConsulta = Pick<Dependencias, 'getInstante' | 'writeRegistro'> & { repositorio: LeitorEstado };

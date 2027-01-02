@@ -7,9 +7,11 @@ import {
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { ESPERAS_DISPUTA_MS, PRAZO_ENVIO_MS } from './configuracao.ts';
-import type { Alerta, EstadoFalha, EstadoMaquina, EtapaChamado, LeitorEstado, RepositorioEstado } from './tipos.ts';
+import type { Alerta, EstadoFalha, EtapaChamado, FalhaEncerrada, LeitorEstado, RepositorioEstado } from './tipos.ts';
 
 const MESMO_CHAMADO = 'situacao = :falha AND alerta.chamadoId = :chamadoId';
+
+const MESMAS_FALHAS = 'attribute_not_exists(empresaId) OR (situacao = :normal AND (attribute_not_exists(falhas) OR falhas = :falhas))';
 
 const MOTIVOS_ESPERADOS = ['None', 'ConditionalCheckFailed', 'TransactionConflict'];
 
@@ -74,7 +76,7 @@ export function createLeitorEstado(cliente: Cliente, tabela: string): LeitorEsta
   return {
     async getEstado({ empresaId, maquinaId }) {
       const { Item } = await cliente.send(new GetCommand({ TableName: tabela, Key: { empresaId, maquinaId }, ConsistentRead: true }));
-      return Item?.situacao === 'falha' ? toEstadoFalha(Item) : ({ situacao: 'normal' } satisfies EstadoMaquina);
+      return Item?.situacao === 'falha' ? toEstadoFalha(Item) : { situacao: 'normal', falhas: toFalhas(Item?.falhas) };
     },
   };
 }
@@ -84,7 +86,7 @@ export function createRepositorioEstado(cliente: Cliente, tabelas: { estado: str
   return {
     ...createLeitorEstado(cliente, tabela),
 
-    openFalha: (alerta, { reservaId, instante }, etapa) =>
+    openFalha: (alerta, { reservaId, instante }, etapa, falhas) =>
       applyTransacao(cliente, [
         {
           Put: {
@@ -94,11 +96,12 @@ export function createRepositorioEstado(cliente: Cliente, tabelas: { estado: str
               situacao: 'falha',
               alerta,
               alertaEnviado: false,
+              falhas,
               envioReservadoAte: instante.getTime() + PRAZO_ENVIO_MS,
               envioReservadoPor: reservaId,
             },
-            ConditionExpression: 'attribute_not_exists(empresaId) OR situacao = :normal',
-            ExpressionAttributeValues: { ':normal': 'normal' },
+            ConditionExpression: MESMAS_FALHAS,
+            ExpressionAttributeValues: { ':normal': 'normal', ':falhas': falhas },
           },
         },
         createGravacaoEtapa(tabelas.historico, etapa),
@@ -144,12 +147,12 @@ export function createRepositorioEstado(cliente: Cliente, tabelas: { estado: str
       return applyGravacao(() => cliente.send(gravacao));
     },
 
-    closeFalha: ({ alerta, alertaEnviado }, etapa) =>
+    closeFalha: ({ alerta, alertaEnviado }, etapa, falhas) =>
       applyTransacao(cliente, [
         {
           Put: {
             TableName: tabela,
-            Item: { ...getChave(alerta), situacao: 'normal' },
+            Item: { ...getChave(alerta), situacao: 'normal', falhas },
             ConditionExpression: `${MESMO_CHAMADO} AND alertaEnviado = :enviado`,
             ExpressionAttributeValues: { ':falha': 'falha', ':chamadoId': alerta.chamadoId, ':enviado': alertaEnviado },
           },
@@ -166,7 +169,22 @@ function isAlerta(valor: unknown): valor is Alerta {
   return textos.every((texto) => typeof texto === 'string' && texto !== '') && typeof campos.medida === 'object' && campos.medida !== null;
 }
 
-function toEstadoFalha({ alerta, alertaEnviado }: Record<string, unknown>): EstadoFalha {
+const isInstante = (valor: unknown): boolean => typeof valor === 'string' && !Number.isNaN(Date.parse(valor));
+
+function toFalhas(valor: unknown): FalhaEncerrada[] {
+  if (valor === undefined) return [];
+  const isValida = (item: unknown): item is FalhaEncerrada =>
+    typeof item === 'object' &&
+    item !== null &&
+    'detectadoEm' in item &&
+    'fim' in item &&
+    isInstante(item.detectadoEm) &&
+    isInstante(item.fim);
+  if (!Array.isArray(valor) || !valor.every(isValida)) throw new Error('O estado gravado da máquina tem uma falha encerrada inválida.');
+  return valor;
+}
+
+function toEstadoFalha({ alerta, alertaEnviado, falhas }: Record<string, unknown>): EstadoFalha {
   if (!isAlerta(alerta)) throw new Error('O estado gravado da máquina está sem um alerta válido.');
-  return { situacao: 'falha', alerta, alertaEnviado: alertaEnviado === true };
+  return { situacao: 'falha', alerta, alertaEnviado: alertaEnviado === true, falhas: toFalhas(falhas) };
 }
