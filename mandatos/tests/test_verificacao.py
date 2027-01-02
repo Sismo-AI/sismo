@@ -91,17 +91,46 @@ def test_validade_nao_tem_folga(ambiente: Ambiente, segundos: int, esperado: str
     assert ambiente.verify_compra()["motivo"] == esperado
 
 
-def test_validade_que_vence_durante_a_assinatura_e_negada(ambiente: Ambiente, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("segundos", [3600, 3605])
+def test_validade_que_vence_durante_a_assinatura_e_negada(
+    ambiente: Ambiente, monkeypatch: pytest.MonkeyPatch, segundos: int
+) -> None:
+    monkeypatch.setattr("time.time", lambda: ambiente.agora.timestamp())
     ambiente.create_autorizacao(validaAte=ambiente.get_instante(seconds=3600))
-    fechar = ambiente.cartorio.close_compra
+    assinar = ambiente.agente.sign
 
-    def close_devagar(*argumentos: Any) -> str:
-        fechado: str = fechar(*argumentos)
-        ambiente.agora += timedelta(seconds=3600)
-        return fechado
+    def sign_devagar(dados: bytes) -> bytes:
+        ambiente.agora += timedelta(seconds=segundos)
+        return assinar(dados)
 
-    monkeypatch.setattr(ambiente.cartorio, "close_compra", close_devagar)
-    assert ambiente.verify_compra()["motivo"] == "autorizacao_expirada"
+    monkeypatch.setattr(ambiente.agente, "sign", sign_devagar)
+    decisao = ambiente.verify_compra()
+    assert (decisao["decisao"], decisao["motivo"]) == ("negada", "autorizacao_expirada")
+
+
+def test_troca_durante_a_assinatura_e_negada(ambiente: Ambiente, monkeypatch: pytest.MonkeyPatch) -> None:
+    antiga = ambiente.create_autorizacao()
+    assinar = ambiente.agente.sign
+
+    def sign_e_replace(dados: bytes) -> bytes:
+        ambiente.create_autorizacao(limitePorCompraCentavos=1)
+        return assinar(dados)
+
+    monkeypatch.setattr(ambiente.agente, "sign", sign_e_replace)
+    assert ambiente.verify_compra() == {
+        "decisao": "negada",
+        "motivo": "autorizacao_revogada",
+        "autorizacaoId": antiga["autorizacaoId"],
+    }
+
+
+def test_assinatura_errada_dentro_do_prazo_termina_com_erro(
+    ambiente: Ambiente, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ambiente.create_autorizacao()
+    monkeypatch.setattr(ambiente.agente, "sign", ambiente.usuario.sign)
+    with pytest.raises(OperacaoRecusada, match="^mandato_invalido$"):
+        ambiente.verify_compra()
 
 
 def test_relogio_atrasado_nao_derruba_autorizacao_recem_criada(ambiente: Ambiente) -> None:

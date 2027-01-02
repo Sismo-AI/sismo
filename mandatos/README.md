@@ -25,7 +25,7 @@ Uma recusa sem formato no contrato termina com `OperacaoRecusada`. O log guarda 
 3. Fornecedor fora da lista: `negada`.
 4. Aprovação pendente para a mesma compra: devolve a mesma.
 5. Acima do limite ou do orçamento: `precisa_aprovacao`, válida por 30 minutos. Se passar dos dois, o motivo é o limite.
-6. Dentro de tudo: fecha o mandato da compra, confere pelo SDK e responde `autorizada`.
+6. Dentro de tudo: fecha o mandato da compra e o confere pelo SDK. Só responde `autorizada` se a autorização não venceu nem foi trocada durante a assinatura.
 
 Até a #113, um pedido que cite uma aprovação é `negada`, com `aprovacao_invalida`.
 

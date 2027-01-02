@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 
 from sismo_mandatos.instante import format_instante, is_vencida
-from sismo_mandatos.mandato_ap2 import CartorioAp2, Termos
+from sismo_mandatos.mandato_ap2 import CartorioAp2, MandatoInvalido, Termos
 from sismo_mandatos.repositorio import Repositorio
 from sismo_mandatos.tipos import (
     Aprovacao,
@@ -48,9 +48,16 @@ def verify_compra(
         if criada is None:
             return Negada(motivo="autorizacao_revogada", autorizacao_id=autorizacao_id)
         return _to_precisa_aprovacao(criada)
-    mandato_fechado = cartorio.close_compra(registro, pedido, fornecedor, agora)
+    try:
+        mandato_fechado = cartorio.close_compra(registro, pedido, fornecedor, agora)
+    except MandatoInvalido:
+        if get_agora().timestamp() < termos.vencimento:
+            raise
+        return Negada(motivo="autorizacao_expirada", autorizacao_id=autorizacao_id)
     if get_agora().timestamp() >= termos.vencimento:
         return Negada(motivo="autorizacao_expirada", autorizacao_id=autorizacao_id)
+    if repositorio.get_ultima_autorizacao(pedido.empresa_id, pedido.maquina_id) != registro:
+        return Negada(motivo="autorizacao_revogada", autorizacao_id=autorizacao_id)
     return Autorizada(
         autorizacao_id=autorizacao_id,
         orcamento_total_centavos=termos.orcamento_total_centavos,

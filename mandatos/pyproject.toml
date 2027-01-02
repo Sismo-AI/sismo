@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Autorizacoes de compra do Sismo em mandatos AP2"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "ap2",
+    "ap2 @ git+https://github.com/google-agentic-commerce/AP2@v0.2.0",
     "cryptography==46.0.5",
     "jwcrypto==1.5.6",
     "pydantic==2.12.5",
@@ -25,8 +25,8 @@ dev = [
     "types-jwcrypto>=1.5.0",
 ]
 
-[tool.uv.sources]
-ap2 = { git = "https://github.com/google-agentic-commerce/AP2", rev = "v0.2.0" }
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/sismo_mandatos"]
