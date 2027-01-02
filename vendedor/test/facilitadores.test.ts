@@ -35,7 +35,7 @@ test('facilitador http faz failover do primario (503) para o secundario (200) em
   const fetchMock: typeof fetch = async (entrada) => {
     const url = String(entrada);
     chamadas.push(url);
-    if (url.startsWith('https://primario.exemplo')) {
+    if (new URL(url).hostname === 'primario.exemplo') {
       return new Response(JSON.stringify({ erro: 'indisponivel' }), { status: 503 });
     }
     if (url.endsWith('/verify')) {
@@ -150,7 +150,7 @@ test('facilitador http le errorReason em 400 do settle, rejeita transaction vazi
 test('facilitador http trata recusa do secundario apos failover no settle como facilitador_indisponivel', async () => {
   const fetchMock: typeof fetch = async (entrada) => {
     const url = String(entrada);
-    if (url.startsWith('https://primario.exemplo')) {
+    if (new URL(url).hostname === 'primario.exemplo') {
       return new Response(JSON.stringify({ erro: 'timeout' }), { status: 503 });
     }
     return new Response(JSON.stringify({ success: false, errorReason: 'nonce_used' }), { status: 400 });
