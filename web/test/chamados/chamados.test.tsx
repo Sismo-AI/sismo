@@ -163,3 +163,10 @@ test('a data mostra o ano quando não é o atual', () => {
   expect(formatInstante('2027-01-01T13:00:00Z', agora)).toBe('às 10:00');
   expect(formatInstante('2026-01-01T13:00:00Z', agora)).toBe('em 01/01/2026 às 10:00');
 });
+
+test('o chamado traz a conversa dele com o agente', async () => {
+  const listMensagens = vi.fn<ClienteApi['listMensagens']>(async () => ({ dados: { mensagens: [] } }));
+  await abrir('/chamados/cha-1042', { listMensagens });
+  expect((await readRegiao('Converse com o agente')).getByRole('textbox', { name: 'Mensagem' })).toBeTruthy();
+  expect(listMensagens).toHaveBeenCalledWith('cha-1042');
+});

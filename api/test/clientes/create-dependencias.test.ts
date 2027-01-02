@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
-import { createDependencias } from '../../src/clientes/create-dependencias.ts';
+import { createDependencias, createDependenciasChat } from '../../src/clientes/create-dependencias.ts';
 import { createServicoSensor } from '../../src/clientes/create-servico-sensor.ts';
 import { createRepositorioContas } from '../../src/create-repositorio-contas.ts';
 import { CONTAS, exemplo, maquina, MAQUINAS, ORIGEM } from '../create-dependencias.ts';
@@ -16,6 +16,8 @@ const configuracao = {
   clientId: 'cliente',
   tabelaContas: 'contas',
   funcaoLeitura: 'sensor-leitura',
+  tabelaConversas: 'conversas',
+  funcaoResposta: 'chat-resposta',
   origemDaTela: ORIGEM,
   maquinas: MAQUINAS,
   demonstracao: null,
@@ -39,6 +41,21 @@ test('liga cada configuração ao serviço certo', async () => {
   assert.deepEqual([banco.enviados[0]?.TableName, funcoes.enviados[0]?.FunctionName], ['contas', 'sensor-leitura']);
   assert.deepEqual([dependencias.origemDaTela, dependencias.maquinas], [ORIGEM, MAQUINAS]);
   assert.deepEqual(await dependencias.verifyToken('a.b.c'), { erro: 'token_invalido' });
+});
+
+test('o chat usa a tabela de conversas e chama a segunda função sem esperar a resposta', async () => {
+  const banco = createCliente({});
+  const funcoes = createCliente({});
+  const { chat, conversa } = createDependencias(configuracao, { banco: banco.cliente, funcoes: funcoes.cliente });
+  const pedido = { empresaId: maquina.empresaId, chamadoId: 'cha-0001', mensagemId: 'msg-1', tentativaEm: '2026-12-29T12:10:00.000Z' };
+  await chat.startResposta(pedido);
+  await conversa.getMensagem(pedido);
+  await createDependenciasChat(configuracao, { banco: banco.cliente }).conversa.getMensagem(pedido);
+  assert.deepEqual(funcoes.enviados, [{ FunctionName: 'chat-resposta', InvocationType: 'Event', Payload: JSON.stringify(pedido) }]);
+  assert.deepEqual(
+    banco.enviados.map(({ TableName }) => TableName),
+    ['conversas', 'conversas'],
+  );
 });
 
 test('com a demonstração ligada, cada comando vai para a função certa, só com o que o contrato pede', async () => {

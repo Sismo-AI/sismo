@@ -15,22 +15,24 @@ O token precisa trazer a empresa em `custom:empresaId`. Papéis: `administrador`
 
 ## Rotas
 
-| Rota                                  | Quem pode     | Resposta                                                                                             |
-| ------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
-| `GET /conta`                          | Todos         | `{ nome, email, papel }`, para a tela montar o menu                                                  |
-| `GET /painel`                         | Todos         | `{ maquinas: [{ maquinaId, nome, leitura, ultimaHora, chamado }] }`, só com as máquinas da empresa   |
-| `GET /chamados`                       | Todos         | `{ chamados: [{ chamadoId, maquinaNome, abertoEm, resolvidoEm }] }`, do mais novo para o mais antigo |
-| `GET /chamados/{chamadoId}`           | Todos         | O chamado, com `situacao`, `etapas` e `compras`                                                      |
-| `GET /autorizacao?maquinaId=`         | Todos         | `{ autorizacao, gastos }` da máquina. Sem autorização, os dois vêm `null`                            |
-| `GET /fornecedores`                   | Todos         | `{ fornecedores }`, sem endereço de pagamento                                                        |
-| `POST /autorizacao`                   | Administrador | Cria a autorização que substitui a atual da máquina                                                  |
-| `GET /aprovacoes`                     | Todos         | `{ agora, aprovacoes }`, com a mais nova de cada compra, o estado da compra e a `acao` possível      |
-| `POST /aprovacoes/{id}/decisao`       | Administrador | Aprova ou recusa. Aprovar também retoma a compra                                                     |
-| `POST /aprovacoes/{id}/pedir-de-novo` | Todos         | Avisa o agente para conferir o preço e pedir de novo uma aprovação vencida                           |
-| `POST /aprovacoes/{id}/reabrir`       | Administrador | Reabre uma compra recusada e avisa o agente                                                          |
-| `GET /demonstracao`                   | Desenvolvedor | `{ maquinaNome }`. Responde 404 com a demonstração desligada                                         |
-| `POST /demonstracao/cenario`          | Desenvolvedor | Troca o cenário no `vendedor`                                                                        |
-| `POST /demonstracao/maquina`          | Desenvolvedor | Simula a falha ou normaliza a máquina da demonstração                                                |
+| Rota                                   | Quem pode     | Resposta                                                                                             |
+| -------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET /conta`                           | Todos         | `{ nome, email, papel }`, para a tela montar o menu                                                  |
+| `GET /painel`                          | Todos         | `{ maquinas: [{ maquinaId, nome, leitura, ultimaHora, chamado }] }`, só com as máquinas da empresa   |
+| `GET /chamados`                        | Todos         | `{ chamados: [{ chamadoId, maquinaNome, abertoEm, resolvidoEm }] }`, do mais novo para o mais antigo |
+| `GET /chamados/{chamadoId}`            | Todos         | O chamado, com `situacao`, `etapas` e `compras`                                                      |
+| `GET /chamados/{chamadoId}/mensagens`  | Todos         | `{ mensagens }`, da mais antiga para a mais nova                                                     |
+| `POST /chamados/{chamadoId}/mensagens` | Todos         | Recebe `{ mensagemId, texto }`, guarda a mensagem e pede a resposta ao agente                        |
+| `GET /autorizacao?maquinaId=`          | Todos         | `{ autorizacao, gastos }` da máquina. Sem autorização, os dois vêm `null`                            |
+| `GET /fornecedores`                    | Todos         | `{ fornecedores }`, sem endereço de pagamento                                                        |
+| `POST /autorizacao`                    | Administrador | Cria a autorização que substitui a atual da máquina                                                  |
+| `GET /aprovacoes`                      | Todos         | `{ agora, aprovacoes }`, com a mais nova de cada compra, o estado da compra e a `acao` possível      |
+| `POST /aprovacoes/{id}/decisao`        | Administrador | Aprova ou recusa. Aprovar também retoma a compra                                                     |
+| `POST /aprovacoes/{id}/pedir-de-novo`  | Todos         | Avisa o agente para conferir o preço e pedir de novo uma aprovação vencida                           |
+| `POST /aprovacoes/{id}/reabrir`        | Administrador | Reabre uma compra recusada e avisa o agente                                                          |
+| `GET /demonstracao`                    | Desenvolvedor | `{ maquinaNome }`. Responde 404 com a demonstração desligada                                         |
+| `POST /demonstracao/cenario`           | Desenvolvedor | Troca o cenário no `vendedor`                                                                        |
+| `POST /demonstracao/maquina`           | Desenvolvedor | Simula a falha ou normaliza a máquina da demonstração                                                |
 
 Cada parte do painel vem como `{ estado: "disponivel", dados }` ou `{ estado: "indisponivel" }`. Assim, um serviço fora do ar ou lento não derruba a tela nem as outras máquinas: depois de `prazoServicoMs`, a parte dele fica indisponível.
 
@@ -45,6 +47,17 @@ No chamado, `situacao` e `compras` seguem o mesmo formato. A `situacao` é calcu
 A `api` não guarda se o aviso chegou. Por isso, `GET /aprovacoes` informa em `decisaoRepetivel` a decisão que pode ser repetida para avisar o agente outra vez, mesmo depois de recarregar a página. O `eventoId` é o mesmo enquanto o resultado da compra não muda, então o agente ignora a repetição que já recebeu.
 
 Se a compra falhar depois da aprovação, aprovar de novo só refaz os passos 2 e 3. Uma retomada que não respondeu volta como `compra: "indisponivel"`, nunca como falha, porque o pagamento pode ter acontecido.
+
+## Conversar sobre o chamado
+
+1. A tela cria o `mensagemId` e manda só ele e o `texto`, de 1 a 500 caracteres. Empresa, pessoa, máquina e chamado são preenchidos aqui.
+2. A mensagem é guardada como `processando`, e a segunda função (`src/handler-chat.ts`) é chamada sem esperar o resultado. Ela recebe só os identificadores.
+3. A segunda função manda a mensagem e até 10 anteriores ao agente, e guarda a resposta. Estados: `processando`, `respondida` e `falhou`.
+
+A mensagem é dado: não aprova, não muda limite e não escolhe preço nem fornecedor.
+
+- **Reenviar:** repete o mesmo `mensagemId`. Só chama o agente de novo se a mensagem falhou ou está sem resposta há 2 minutos. O agente devolve a mesma resposta se já tratou aquela mensagem.
+- **Outra empresa:** a leitura usa a empresa do login. Conversa de outra empresa aparece vazia, e escrever nela responde 404.
 
 ## Normalizar a máquina
 
@@ -61,6 +74,7 @@ A resposta traz `agenteAvisado`: `false` se o aviso não chegou ou se não deu p
 | Pedir de novo | `4 × prazoServicoMs`                 | 28 s          |
 | Reabrir       | `5 × prazoServicoMs`                 | 28 s          |
 | Normalizar    | `4 × prazoServicoMs`                 | 28 s          |
+| Mensagem      | `6 × prazoServicoMs`                 | 28 s          |
 
 Some a leitura da conta e uma folga para a rede. Com `prazoServicoMs` de 2,5 segundos, `prazoCompraMs` pode ir até cerca de 15 segundos. O agente precisa confirmar o aviso dentro de `prazoServicoMs` e trabalhar em segundo plano.
 
@@ -82,6 +96,7 @@ Toda resposta de erro tem o formato `{ erro, mensagem }`. A mensagem pode ser mo
 | `envio_falhou`                                                     | 409    | A máquina está em falha, mas o alerta não chegou ao agente. Repetir envia o mesmo      |
 | `estado_mudou`                                                     | 409    | Dois comandos chegaram juntos ao sensor                                                |
 | `comando_recusado`                                                 | 409    | O sensor não conhece a máquina ou o pedido. A configuração está errada                 |
+| `mensagem_diferente`                                               | 409    | O mesmo `mensagemId` já foi usado com outro texto                                      |
 | `servico_indisponivel`                                             | 503    | Um serviço sem o qual a ação não pode continuar não respondeu                          |
 | `erro_interno`                                                     | 500    | Falha inesperada. O detalhe fica só no registro do serviço                             |
 
@@ -95,6 +110,8 @@ A entrada é `handler`, em `src/handler.ts`. Ela recebe o evento HTTP do API Gat
 | `COGNITO_CLIENT_ID`          | Cliente da tela no Cognito, sem segredo                                                            |
 | `CONTAS_TABELA_NOME`         | Tabela de contas, com partição `empresaId` e ordenação `usuarioId`                                 |
 | `SENSOR_LEITURA_FUNCAO_NOME` | Função de leitura do sensor                                                                        |
+| `CONVERSAS_TABELA_NOME`      | Tabela da conversa, com partição `empresaId` e ordenação `chave`, as duas em texto                 |
+| `CHAT_RESPOSTA_FUNCAO_NOME`  | Segunda função, que pede a resposta ao agente                                                      |
 | `TELA_ORIGEM`                | Endereço da tela, sem barra no fim, como `https://tela.exemplo`                                    |
 | `MAQUINAS`                   | Lista JSON: `[{"empresaId":"emp-alimentos-ficticia","maquinaId":"maq-m204","nome":"Motor M-204"}]` |
 
@@ -111,7 +128,8 @@ Estas três são opcionais. Sem nenhuma, a demonstração fica desligada. Com s�
 Permissões mínimas, além de gravar os próprios registros:
 
 - `dynamodb:GetItem` só na tabela de contas
-- `lambda:InvokeFunction` só na função de leitura do sensor e, com a demonstração ligada, nas de comando e de cenário
+- `dynamodb:Query`, `GetItem`, `PutItem` e `UpdateItem` só na tabela de conversas
+- `lambda:InvokeFunction` só na função de leitura do sensor, na que responde o chat e, com a demonstração ligada, nas de comando e de cenário
 
 Use 29 segundos como prazo da função: a tela espera até 28 por uma decisão, e o API Gateway corta em 30.
 
@@ -125,6 +143,14 @@ O pacote é escrito em TypeScript e precisa ser montado em um arquivo só antes 
 ```bash
 esbuild src/handler.ts --bundle --platform=node --format=esm --main-fields=module,main --outfile=pacote/index.mjs
 ```
+
+A função que responde o chat é montada do mesmo jeito, a partir de `src/handler-chat.ts`:
+
+- **Variável:** só `CONVERSAS_TABELA_NOME`.
+- **Permissões:** `dynamodb:Query` e `UpdateItem` na tabela de conversas. A chamada ao agente entra na ligação final.
+- **Prazo:** 110 segundos. Ela espera o agente por 90.
+- **Chamada assíncrona:** 0 em `MaximumRetryAttempts` e 60 em `MaximumEventAgeInSeconds`. Quem decide reenviar é a pessoa.
+- **Entrega atrasada:** um pedido que chega mais de 30 segundos depois vira falha sem chamar o agente. Assim, nada é executado depois de a tela mostrar "Não consegui responder".
 
 Sem `--main-fields`, a função não sobe. Não use `--minify`: ele troca os nomes dos erros que aparecem nos registros.
 
