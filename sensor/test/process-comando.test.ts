@@ -28,8 +28,27 @@ test('repetir simular falha não envia outro alerta', async () => {
 test('dois cliques ao mesmo tempo abrem um só chamado e enviam um só alerta', async () => {
   const { dependencias, enviados } = createDependencias();
   const resultados = await Promise.all([processComando(simular, dependencias), processComando(simular, dependencias)]);
-  assert.deepEqual(resultados, [{ resultado: 'alerta_enviado', chamadoId: 'cha-0001' }, { erro: 'estado_mudou' }]);
+  assert.deepEqual(resultados, [
+    { resultado: 'alerta_enviado', chamadoId: 'cha-0001' },
+    { resultado: 'alerta_ja_enviado', chamadoId: 'cha-0001' },
+  ]);
   assert.equal(enviados.length, 1);
+});
+
+test('um clique durante o envio de outro não envia nada e avisa que o estado mudou', async () => {
+  const { dependencias, enviados, registros } = createDependencias();
+  const comCliqueNoEnvio = {
+    ...dependencias,
+    fila: {
+      async sendAlerta(alerta: Parameters<typeof dependencias.fila.sendAlerta>[0]) {
+        assert.deepEqual(await processComando(simular, dependencias), { erro: 'estado_mudou' });
+        return dependencias.fila.sendAlerta(alerta);
+      },
+    },
+  };
+  assert.deepEqual(await processComando(simular, comCliqueNoEnvio), { resultado: 'alerta_enviado', chamadoId: 'cha-0001' });
+  assert.equal(enviados.length, 1);
+  assert.ok(registros.some((registro) => registro.evento === 'envio_em_andamento'));
 });
 
 test('dois cliques ao mesmo tempo depois de uma falha da fila reenviam um só alerta', async () => {
@@ -149,6 +168,83 @@ test('normalizar avisa quando outra falha abriu no meio', async () => {
   };
   assert.deepEqual(await processComando(normalizar, comTroca), { erro: 'estado_mudou' });
   assert.equal(getEstado().situacao, 'falha');
+});
+
+test('se a resposta da gravação se perder e ela for repetida, o mesmo clique envia o alerta', async () => {
+  for (const gravacao of ['openFalha', 'claimEnvio'] as const) {
+    const { dependencias, enviados } = createDependencias();
+    const { repositorio } = dependencias;
+    if (gravacao === 'claimEnvio') await processComando(simular, { ...dependencias, fila: { sendAlerta: async () => false } });
+    const comRepeticao = {
+      ...dependencias,
+      repositorio: {
+        ...repositorio,
+        async [gravacao](...pedido: Parameters<typeof repositorio.openFalha>) {
+          await repositorio[gravacao](...pedido);
+          return repositorio[gravacao](...pedido);
+        },
+      },
+    };
+    assert.deepEqual(await processComando(simular, comRepeticao), { resultado: 'alerta_enviado', chamadoId: 'cha-0001' }, gravacao);
+    assert.equal(enviados.length, 1);
+  }
+});
+
+test('o fim atrasado de um envio com falha não libera a reserva de outro clique', async () => {
+  const { dependencias, enviados, advanceTempo } = createDependencias();
+  const interrompido = { ...dependencias, fila: { sendAlerta: () => Promise.reject(new Error('Lambda interrompida')) } };
+  const comEnvioLento = {
+    ...dependencias,
+    fila: {
+      async sendAlerta() {
+        advanceTempo(PRAZO_ENVIO_MS);
+        await assert.rejects(processComando(simular, interrompido));
+        return false;
+      },
+    },
+  };
+  assert.deepEqual(await processComando(simular, comEnvioLento), { erro: 'envio_falhou' });
+  assert.deepEqual(await processComando(simular, dependencias), { erro: 'estado_mudou' });
+  assert.equal(enviados.length, 0);
+});
+
+test('quem perde a reserva porque o envio acabou de terminar recebe que o alerta já foi enviado', async () => {
+  const { dependencias, enviados, registros } = createDependencias();
+  const { repositorio } = dependencias;
+  await processComando(simular, { ...dependencias, fila: { sendAlerta: async () => false } });
+  const atrasado = {
+    ...dependencias,
+    repositorio: {
+      ...repositorio,
+      async claimEnvio(...pedido: Parameters<typeof repositorio.claimEnvio>) {
+        await processComando(simular, dependencias);
+        return repositorio.claimEnvio(...pedido);
+      },
+    },
+  };
+  assert.deepEqual(await processComando(simular, atrasado), { resultado: 'alerta_ja_enviado', chamadoId: 'cha-0001' });
+  assert.equal(enviados.length, 1);
+  assert.ok(!registros.some((registro) => registro.evento === 'envio_em_andamento'));
+});
+
+test('simular falha avisa quando a máquina foi normalizada no meio', async () => {
+  for (const gravacao of ['openFalha', 'claimEnvio'] as const) {
+    const { dependencias, enviados, getEstado } = createDependencias();
+    if (gravacao === 'claimEnvio') await processComando(simular, { ...dependencias, fila: { sendAlerta: async () => false } });
+    const comTroca = {
+      ...dependencias,
+      repositorio: {
+        ...dependencias.repositorio,
+        async [gravacao]() {
+          await processComando(normalizar, dependencias);
+          return false;
+        },
+      },
+    };
+    assert.deepEqual(await processComando(simular, comTroca), { erro: 'estado_mudou' }, gravacao);
+    assert.deepEqual(getEstado(), { situacao: 'normal' });
+    assert.equal(enviados.length, 0);
+  }
 });
 
 const recusados = [

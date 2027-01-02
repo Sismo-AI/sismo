@@ -22,7 +22,7 @@ export function createRepositorioEstado(cliente: Pick<DynamoDBDocumentClient, 's
       return Item?.situacao === 'falha' ? toEstadoFalha(Item) : ({ situacao: 'normal' } satisfies EstadoMaquina);
     },
 
-    async openFalha(alerta, instante) {
+    async openFalha(alerta, { reservaId, instante }) {
       const gravacao = cliente.send(
         new PutCommand({
           TableName: tabela,
@@ -32,6 +32,7 @@ export function createRepositorioEstado(cliente: Pick<DynamoDBDocumentClient, 's
             alerta,
             alertaEnviado: false,
             envioReservadoAte: instante.getTime() + PRAZO_ENVIO_MS,
+            envioReservadoPor: reservaId,
           },
           ConditionExpression: 'attribute_not_exists(empresaId) OR situacao = :normal',
           ExpressionAttributeValues: { ':normal': 'normal' },
@@ -40,16 +41,17 @@ export function createRepositorioEstado(cliente: Pick<DynamoDBDocumentClient, 's
       return (await applyCondicional(gravacao)) !== null;
     },
 
-    async claimEnvio(alerta, instante) {
+    async claimEnvio(alerta, { reservaId, instante }) {
       const gravacao = cliente.send(
         new UpdateCommand({
           TableName: tabela,
           Key: getChave(alerta),
-          UpdateExpression: 'SET envioReservadoAte = :prazo',
-          ConditionExpression: `${MESMO_CHAMADO} AND alertaEnviado = :enviado AND envioReservadoAte <= :agora`,
+          UpdateExpression: 'SET envioReservadoAte = :prazo, envioReservadoPor = :reservaId',
+          ConditionExpression: `${MESMO_CHAMADO} AND alertaEnviado = :enviado AND (envioReservadoAte <= :agora OR envioReservadoPor = :reservaId)`,
           ExpressionAttributeValues: {
             ':prazo': instante.getTime() + PRAZO_ENVIO_MS,
             ':agora': instante.getTime(),
+            ':reservaId': reservaId,
             ':enviado': false,
             ':falha': 'falha',
             ':chamadoId': alerta.chamadoId,
@@ -59,14 +61,14 @@ export function createRepositorioEstado(cliente: Pick<DynamoDBDocumentClient, 's
       return (await applyCondicional(gravacao)) !== null;
     },
 
-    async releaseEnvio(alerta) {
+    async releaseEnvio(alerta, { reservaId }) {
       const gravacao = cliente.send(
         new UpdateCommand({
           TableName: tabela,
           Key: getChave(alerta),
           UpdateExpression: 'SET envioReservadoAte = :livre',
-          ConditionExpression: MESMO_CHAMADO,
-          ExpressionAttributeValues: { ':livre': 0, ':falha': 'falha', ':chamadoId': alerta.chamadoId },
+          ConditionExpression: `${MESMO_CHAMADO} AND envioReservadoPor = :reservaId`,
+          ExpressionAttributeValues: { ':livre': 0, ':reservaId': reservaId, ':falha': 'falha', ':chamadoId': alerta.chamadoId },
         }),
       );
       await applyCondicional(gravacao);

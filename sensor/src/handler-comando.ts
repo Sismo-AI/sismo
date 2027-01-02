@@ -14,6 +14,7 @@ const dependencias: Dependencias = {
   fila: createFilaAlertas(new SQSClient(), readVariavel('ALERTAS_FILA_URL'), writeRegistro),
   getInstante: () => new Date(),
   createIdentificadores: () => ({ alertaId: `ale-${randomUUID()}`, chamadoId: `cha-${randomUUID()}` }),
+  createReservaId: randomUUID,
   writeRegistro,
 };
 

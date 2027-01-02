@@ -32,7 +32,7 @@ O relógio e os identificadores chegam como parâmetros, para os testes serem re
 Duas Lambdas internas, com permissões separadas: `comando` (simular falha e normalizar, chamada só pela `api`) e `leitura` (medida atual, chamada pela `api` e pelo `agente`).
 
 - **Estado:** uma linha por máquina no DynamoDB, com situação, chamado, alerta e se o envio terminou.
-- **Simular falha:** grava o estado só se a máquina estiver normal, envia o alerta e marca o envio, com a condição de o `chamadoId` ainda ser o mesmo. Se já houver falha sem envio concluído, repete o mesmo alerta.
+- **Simular falha:** grava o estado só se a máquina estiver normal, envia o alerta e marca o envio, com a condição de o `chamadoId` ainda ser o mesmo. Se já houver falha sem envio concluído, repete o mesmo alerta. O envio é reservado por 30 segundos, para cliques simultâneos enviarem um só alerta. Por isso, o tempo limite da Lambda de comando precisa ser menor que 30 segundos.
 - **Normalizar:** volta a máquina ao normal e libera uma nova falha. Se o alerta ainda não foi enviado, descarta e registra o motivo. A mudança só vale se o `chamadoId` ainda for o mesmo.
 - **Ler:** monta a leitura a partir do estado.
 - **Fila:** endereço em `ALERTAS_FILA_URL`, combinado com a frente 2.

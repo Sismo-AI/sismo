@@ -47,11 +47,13 @@ export type ResultadoComando =
   | { erro: 'envio_falhou' | 'estado_mudou' }
   | ErroPedido;
 
+export type ReservaEnvio = { reservaId: string; instante: Date };
+
 export type RepositorioEstado = {
   getEstado: (maquina: Maquina) => Promise<EstadoMaquina>;
-  openFalha: (alerta: Alerta, instante: Date) => Promise<boolean>;
-  claimEnvio: (alerta: Alerta, instante: Date) => Promise<boolean>;
-  releaseEnvio: (alerta: Alerta) => Promise<void>;
+  openFalha: (alerta: Alerta, reserva: ReservaEnvio) => Promise<boolean>;
+  claimEnvio: (alerta: Alerta, reserva: ReservaEnvio) => Promise<boolean>;
+  releaseEnvio: (alerta: Alerta, reserva: ReservaEnvio) => Promise<void>;
   confirmEnvio: (alerta: Alerta) => Promise<boolean>;
   closeFalha: (alerta: Alerta) => Promise<EstadoFalha | null>;
 };
@@ -69,5 +71,6 @@ export type Dependencias = {
   fila: FilaAlertas;
   getInstante: () => Date;
   createIdentificadores: () => Identificadores;
+  createReservaId: () => string;
   writeRegistro: (registro: Registro) => void;
 };

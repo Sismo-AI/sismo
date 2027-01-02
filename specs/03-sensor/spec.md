@@ -69,7 +69,7 @@ O manual, a máquina e as leituras são **fictícios**. O manual cita a ISO 2081
 - O estado da máquina fica gravado antes do envio do alerta. A gravação tem condição, para dois cliques juntos não criarem dois chamados.
 - Comando e leitura são funções separadas. Só a `api` chama a de comando. A `api` e o `agente` chamam a de leitura. Assim, o agente não consegue confirmar o próprio reparo.
 - A leitura exige empresa e máquina, preenchidas pelo código de quem chama. A máquina da demonstração e a empresa dona dela ficam em uma lista na configuração do pacote.
-- O envio é reservado por 30 segundos no estado da máquina, com condição. Só quem reserva envia. Se o envio for interrompido, outro clique pode retomá-lo depois do prazo.
+- O envio é reservado por 30 segundos no estado da máquina, com condição. Só quem reserva envia, e só quem reservou libera. Cada reserva tem um identificador, para uma gravação repetida por falha de rede não travar o próprio clique. O tempo limite da Lambda de comando precisa ser menor que esses 30 segundos. Se o envio for interrompido, outro clique pode retomá-lo depois do prazo.
 - A fila pode entregar o mesmo alerta mais de uma vez, com os mesmos identificadores. A chave da compra em `pagamentos` impede a segunda cobrança. Evitar a segunda investigação cabe a quem recebe.
 - As respostas do comando seguem `resultado-comando`, e a leitura recebe `consulta-maquina`, os dois de `contratos/`. Um clique que encontra outro envio em andamento recebe `estado_mudou`.
 - O sensor não compra, não consulta o mandato e não acessa a carteira.

@@ -7,7 +7,9 @@ export function createDependencias() {
   let estado: EstadoMaquina = { situacao: 'normal' };
   let sequencia = 0;
   let instante = new Date('2026-12-31T12:00:00Z');
+  let reservas = 0;
   let reservadoAte = 0;
+  let reservadoPor = '';
   const enviados: Alerta[] = [];
   const registros: Registro[] = [];
   const isMesmoChamado = (alerta: Alerta) => estado.situacao === 'falha' && estado.alerta.chamadoId === alerta.chamadoId;
@@ -15,19 +17,22 @@ export function createDependencias() {
   const dependencias: Dependencias = {
     repositorio: {
       getEstado: async () => structuredClone(estado),
-      async openFalha(alerta, agora) {
+      async openFalha(alerta, { reservaId, instante: agora }) {
         if (estado.situacao === 'falha') return false;
         estado = { situacao: 'falha', alerta, alertaEnviado: false };
         reservadoAte = agora.getTime() + PRAZO_ENVIO_MS;
+        reservadoPor = reservaId;
         return true;
       },
-      async claimEnvio(alerta, agora) {
-        if (estado.situacao !== 'falha' || !isMesmoChamado(alerta) || estado.alertaEnviado || reservadoAte > agora.getTime()) return false;
+      async claimEnvio(alerta, { reservaId, instante: agora }) {
+        if (estado.situacao !== 'falha' || !isMesmoChamado(alerta) || estado.alertaEnviado) return false;
+        if (reservadoAte > agora.getTime() && reservadoPor !== reservaId) return false;
         reservadoAte = agora.getTime() + PRAZO_ENVIO_MS;
+        reservadoPor = reservaId;
         return true;
       },
-      async releaseEnvio(alerta) {
-        if (isMesmoChamado(alerta)) reservadoAte = 0;
+      async releaseEnvio(alerta, { reservaId }) {
+        if (isMesmoChamado(alerta) && reservadoPor === reservaId) reservadoAte = 0;
       },
       async confirmEnvio(alerta) {
         if (estado.situacao !== 'falha' || !isMesmoChamado(alerta)) return false;
@@ -52,6 +57,7 @@ export function createDependencias() {
       sequencia += 1;
       return { alertaId: `ale-000${sequencia}`, chamadoId: `cha-000${sequencia}` };
     },
+    createReservaId: () => `reserva-${(reservas += 1)}`,
     writeRegistro: (registro) => registros.push(registro),
   };
 
